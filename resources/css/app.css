@@ -655,6 +655,9 @@ button, a { -webkit-tap-highlight-color: transparent; }
     .location-grid { grid-template-columns: 1fr; }
     .location-map { height: 280px; }
     .instagram-panel { grid-template-columns: 1fr 1fr; }
+    .team-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .footer-main { grid-template-columns: 1.3fr 1fr 1fr; }
+    .footer-brand { grid-column: 1 / -1; }
 }
 
 @media (max-width: 560px) {
@@ -711,12 +714,17 @@ button, a { -webkit-tap-highlight-color: transparent; }
     .team-card > img, .team-image-placeholder { height: 250px; }
     .form-grid { grid-template-columns: 1fr; }
     .form-full { grid-column: auto; }
+    .appointment-aside { grid-template-columns: 1fr; }
     .appointment-form { padding: 19px; }
     .appointment-section { padding-block: 60px; }
     .location-card { padding: 17px; }
     .location-map { height: 235px; }
     .instagram-panel { grid-template-columns: 1fr; padding: 22px 18px; }
     .instagram-panel h2 { font-size: 25px; }
+    .footer-main { grid-template-columns: 1fr 1fr; gap: 30px 20px; padding-block: 42px 32px; }
+    .footer-brand, .footer-contact { grid-column: 1 / -1; }
+    .footer-bottom { align-items: flex-start; flex-direction: column; gap: 8px; padding-block: 16px; }
+    .footer-bottom p:nth-child(2) { max-width: 300px; }
     .footer-cta-inner { align-items: flex-start; flex-direction: column; }
     .floating-contact-actions { right: 14px; bottom: 14px; }
 }

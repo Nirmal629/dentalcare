@@ -85,18 +85,11 @@ if (storyGrid && carouselDots && previousButton && nextButton) {
     let pageStarts = [];
 
     const getCurrentPage = () => {
-        const currentIndex = storyCards.reduce((closest, card, index) => {
-            const currentDistance = Math.abs(card.offsetLeft - storyCards[0].offsetLeft - storyGrid.scrollLeft);
-            const closestDistance = Math.abs(storyCards[closest].offsetLeft - storyCards[0].offsetLeft - storyGrid.scrollLeft);
+        const maxScroll = storyGrid.scrollWidth - storyGrid.clientWidth;
 
-            return currentDistance < closestDistance ? index : closest;
-        }, 0);
-
-        return Math.max(0, pageStarts.findIndex((start, index) => {
-            const end = pageStarts[index + 1] ?? storyCards.length;
-
-            return currentIndex >= start && currentIndex < end;
-        }));
+        return maxScroll > 0 && pageStarts.length > 1
+            ? Math.round((storyGrid.scrollLeft / maxScroll) * (pageStarts.length - 1))
+            : 0;
     };
 
     const updateCarousel = () => {
@@ -117,19 +110,23 @@ if (storyGrid && carouselDots && previousButton && nextButton) {
             pageStarts.push(index);
         }
 
-        carouselDots.replaceChildren(...pageStarts.map((start, pageIndex) => {
-            const dot = document.createElement('button');
-            dot.type = 'button';
-            dot.setAttribute('aria-label', `Show patient story page ${pageIndex + 1}`);
-            dot.addEventListener('click', () => {
-                storyGrid.scrollTo({
-                    left: storyCards[start].offsetLeft - storyCards[0].offsetLeft,
-                    behavior: 'smooth',
-                });
-            });
+        if (carouselDots.childElementCount !== pageStarts.length) {
+            carouselDots.replaceChildren(...pageStarts.map((_, pageIndex) => {
+                const dot = document.createElement('button');
+                dot.type = 'button';
+                dot.setAttribute('aria-label', `Show patient story page ${pageIndex + 1}`);
+                dot.addEventListener('click', () => {
+                    const maxScroll = storyGrid.scrollWidth - storyGrid.clientWidth;
 
-            return dot;
-        }));
+                    storyGrid.scrollTo({
+                        left: pageStarts.length > 1 ? maxScroll * pageIndex / (pageStarts.length - 1) : 0,
+                        behavior: 'smooth',
+                    });
+                });
+
+                return dot;
+            }));
+        }
 
         const currentPage = getCurrentPage();
         const dots = Array.from(carouselDots.querySelectorAll('button'));
@@ -144,22 +141,21 @@ if (storyGrid && carouselDots && previousButton && nextButton) {
 
     previousButton.addEventListener('click', () => {
         const pageIndex = getCurrentPage() - 1;
-        const target = pageStarts[pageIndex];
 
-        if (target !== undefined) {
+        if (pageIndex >= 0) {
             storyGrid.scrollTo({
-                left: storyCards[target].offsetLeft - storyCards[0].offsetLeft,
+                left: (storyGrid.scrollWidth - storyGrid.clientWidth) * pageIndex / (pageStarts.length - 1),
                 behavior: 'smooth',
             });
         }
     });
 
     nextButton.addEventListener('click', () => {
-        const target = pageStarts[getCurrentPage() + 1];
+        const pageIndex = getCurrentPage() + 1;
 
-        if (target !== undefined) {
+        if (pageStarts[pageIndex] !== undefined) {
             storyGrid.scrollTo({
-                left: storyCards[target].offsetLeft - storyCards[0].offsetLeft,
+                left: (storyGrid.scrollWidth - storyGrid.clientWidth) * pageIndex / (pageStarts.length - 1),
                 behavior: 'smooth',
             });
         }
