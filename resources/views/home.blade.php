@@ -51,7 +51,10 @@
     <meta name="description" content="{{ $homepage['seo']['description'] }}">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="{{ route('home') }}">
-    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon-32.png') }}?v=2">
+    <link rel="icon" type="image/png" sizes="192x192" href="{{ asset('favicon-192.png') }}?v=2">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('apple-touch-icon.png') }}?v=2">
+    <link rel="shortcut icon" href="{{ asset('favicon.ico') }}?v=2">
 
     <meta property="og:type" content="website">
     <meta property="og:title" content="{{ $homepage['seo']['title'] }}">

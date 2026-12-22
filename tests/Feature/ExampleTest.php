@@ -19,7 +19,7 @@ class ExampleTest extends TestCase
             ->assertSee('name="description"', false)
             ->assertSee('schema.org', false)
             ->assertSee(config('homepage.services.0.title'))
-            ->assertSee('favicon.svg')
+            ->assertSee('favicon-32.png')
             ->assertSee('Hear from our real patients')
             ->assertSee('patient-story-carousel')
             ->assertSee('Smile transformations')
