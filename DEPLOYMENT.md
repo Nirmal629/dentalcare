@@ -17,6 +17,8 @@ The appointment form currently opens the visitor's email application; it is not 
    ```
 
 3. In cPanel's **Domains** settings, set the domain's document root to the project's `public` directory. For the primary domain, if cPanel does not let you change its document root, ask GoDaddy support to change it or use a subdomain/addon domain whose document root can be set to this directory. Do not expose the Laravel project directory as the document root.
+
+   If the repository is already deployed as a subfolder such as `/home/CPANEL_USER/public_html/endocare`, keep the project structure intact and retain the repository-root `.htaccess`. It internally routes `/endocare/...` through `public/`; do not move `public/index.php`. In the production `.env`, set `APP_URL=https://casainfotech.com/endocare` (without a trailing slash) so generated links and assets use the subfolder URL, then run `php artisan config:clear` from the project directory. Pointing the domain document root directly to `endocare/public` remains the preferred, more isolated setup when cPanel allows it.
 4. Deploy the repository with cPanel Git Version Control. Since Git intentionally ignores `vendor/`, run `composer install --no-dev --optimize-autoloader` in the project directory using cPanel Terminal. If the account does not provide Composer or Terminal, prepare a release package with `vendor/` for the server; do not expect Git to deploy that ignored directory.
 5. In the project directory, configure `.env` for production:
 
