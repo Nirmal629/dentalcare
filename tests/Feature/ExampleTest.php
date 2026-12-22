@@ -33,4 +33,17 @@ class ExampleTest extends TestCase
             ->assertSee('instagram-image-grid')
             ->assertSee('data-whatsapp-url="https://wa.me/7022076011"', false);
     }
+
+    public function test_homepage_renders_without_a_database_connection(): void
+    {
+        config([
+            'database.default' => 'sqlite',
+            'database.connections.sqlite.database' => database_path('missing-cpanel-test/database.sqlite'),
+            'session.driver' => 'file',
+            'cache.default' => 'file',
+            'queue.default' => 'sync',
+        ]);
+
+        $this->get('/')->assertOk();
+    }
 }

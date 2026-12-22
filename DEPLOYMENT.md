@@ -8,7 +8,7 @@ The appointment form currently opens the visitor's email application; it is not 
 
 ## cPanel setup
 
-1. In cPanel, select PHP 8.2 or newer for the domain and enable the PHP extensions required by Laravel, including `ctype`, `curl`, `fileinfo`, `mbstring`, `openssl`, `pdo_mysql`, and `tokenizer`.
+1. In cPanel, select PHP 8.2 or newer for the domain and enable the PHP extensions required by Laravel, including `ctype`, `curl`, `fileinfo`, `mbstring`, `openssl`, and `tokenizer`. Enable `pdo_mysql` as well if you configure database-backed features.
 2. Keep the Laravel project outside the publicly served directory, for example:
 
    ```text
@@ -31,17 +31,11 @@ The appointment form currently opens the visitor's email application; it is not 
    CLINIC_EMAIL=your_clinic_email
    CLINIC_ADDRESS="Your clinic address, Lucknow"
    CLINIC_HOURS="Add the clinic's opening hours"
-   DB_CONNECTION=mysql
-   DB_HOST=localhost
-   DB_PORT=3306
-   DB_DATABASE=your_cpanel_database
-   DB_USERNAME=your_cpanel_database_user
-   DB_PASSWORD=your_database_password
    ```
 
-   Use the database name and user created in cPanel's **MySQL Database Wizard**. Set a unique `APP_KEY` with `php artisan key:generate --force` on the server, or preserve the key generated for this deployment. Never commit or share the production `.env`.
-6. Make `storage/` and `bootstrap/cache/` writable by the PHP process. From the project directory, run `php artisan migrate --force` if the app has database migrations.
+   The current homepage does not need a database: keep `SESSION_DRIVER=file`, `CACHE_STORE=file`, and `QUEUE_CONNECTION=sync` so requests do not depend on database tables. Only configure `DB_CONNECTION=mysql` and the database credentials created in cPanel if you add database-backed features. If `.env` does not exist, copy `.env.example` to `.env` in cPanel File Manager and set the production values. If cPanel Terminal is unavailable, run `php artisan key:generate --show` on a trusted local copy of the project and paste its output as the server's `APP_KEY` value in `.env`; this command prints a key without changing the local `.env`. If `bootstrap/cache/config.php` exists after changing `.env`, delete that single cache file in File Manager so Laravel reloads the settings. Keep the generated `APP_KEY` for future deployments; replacing it invalidates encrypted sessions and data. Never commit or share the production `.env` or its key.
+6. Make `storage/` and `bootstrap/cache/` writable by the PHP process. For database-backed features, configure the database and run `php artisan migrate --force`.
 
 For frontend assets, build with `npm run build` before deployment if Node.js is unavailable on the server. `public/build/` is deliberately not ignored so the compiled assets can be committed and deployed; `node_modules/` remains ignored.
 
-The document root should serve the contents of `public/`; Laravel's application files and `.env` must remain outside it. The included `public/.htaccess` handles normal Laravel URL routing on Apache.
+With a dedicated public document root, serve the contents of `public/`; Laravel's application files and `.env` should remain outside it. The included `public/.htaccess` handles normal Laravel URL routing on Apache. For the subfolder layout, the repository-root `.htaccess` and `index.php` shim are required in addition to `public/.htaccess`.
