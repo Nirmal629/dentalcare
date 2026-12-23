@@ -119,6 +119,8 @@
                 </div>
                 <div class="portrait">
                     <div class="halo"></div>
+                    <span class="dental-float dental-float-one" aria-hidden="true"><svg class="icon"><use href="#icon-tooth"/></svg></span>
+                    <span class="dental-float dental-float-two" aria-hidden="true"><svg class="icon"><use href="#icon-spark"/></svg></span>
                     <svg class="icon glint"><use href="#icon-spark"/></svg>
                     <img src="{{ asset($homepage['hero']['image']) }}" alt="{{ $homepage['hero']['image_alt'] }}" fetchpriority="high">
                     @if (!empty($homepage['dentists'][0]))

@@ -66,6 +66,7 @@
                         </div>
                     </div>
                     <div class="page-hero-visual">
+                        <span class="dental-float page-dental-float" aria-hidden="true"><svg class="icon"><use href="#icon-tooth"/></svg></span>
                         <img src="{{ asset($page['hero_image'] ?? 'images/clinic-hero.webp') }}" alt="{{ $page['hero_image_alt'] ?? '' }}" width="768" height="512" fetchpriority="high">
                         <span class="page-hero-caption"><svg class="icon"><use href="#icon-shield"/></svg> Thoughtful, specialist-led dental care</span>
                     </div>
