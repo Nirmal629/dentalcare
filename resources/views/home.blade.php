@@ -47,7 +47,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#08294a">
+    <meta name="theme-color" content="#0b2b45">
     <meta name="description" content="{{ $homepage['seo']['description'] }}">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="{{ route('home') }}">
@@ -101,51 +101,64 @@
     @include('partials.site-header')
 
     <main id="main-content">
-        <section class="hero" id="home">
-            <div class="container hero-grid">
-                <div class="hero-copy">
-                    <h1>{{ $homepage['hero']['title_prefix'] }}<span>{{ $homepage['hero']['title_highlight'] }}</span>{{ $homepage['hero']['title_suffix'] }}</h1>
-                    <p class="hero-description">{{ $homepage['hero']['description'] }}</p>
-                    <div class="hero-actions">
-                        <a class="button button-primary hero-book-button" href="#contact"><svg class="icon"><use href="#icon-calendar"/></svg>Book Appointment</a>
-                        @if ($phoneLink)
-                            <a class="button button-ghost" href="tel:{{ $phoneLink }}"><svg class="icon"><use href="#icon-phone"/></svg>Call {{ $clinic['phone'] }}</a>
-                        @endif
+        <section class="welcome" id="home">
+            <div class="container welcome-grid">
+                <div class="welcome-copy">
+                    <p class="kicker"><svg class="icon"><use href="#icon-pin"/></svg> Specialist dental care in {{ $clinic['city'] }}</p>
+                    <h1>Your smile, <br>in <em>expert hands.</em></h1>
+                    <p class="welcome-description">From your child&rsquo;s first check-up to implants and smile design, meet the specialists who will care for your whole family.</p>
+                    <div class="welcome-actions">
+                        <a class="button button-primary" href="#contact"><svg class="icon"><use href="#icon-calendar"/></svg>Book Appointment</a>
+                        <a href="#services">Explore services <svg class="icon"><use href="#icon-arrow"/></svg></a>
                     </div>
-                    <div class="hero-highlights">
-                        @foreach ($homepage['hero_highlights'] as $highlight)
-                            <div><strong>{{ $highlight['value'] }}</strong><small>{{ $highlight['label'] }}</small></div>
-                        @endforeach
-                    </div>
+                    <a class="rating-line" href="{{ $homepage['reviews_url'] }}"><strong>{{ $homepage['stories']['review_score'] }}/5</strong> <span aria-hidden="true">&#9733;&#9733;&#9733;&#9733;&#9733;</span> {{ $homepage['stories']['review_count'] }} Google reviews</a>
                 </div>
+                <div class="portrait">
+                    <div class="halo"></div>
+                    <svg class="icon glint"><use href="#icon-spark"/></svg>
+                    <img src="{{ asset($homepage['hero']['image']) }}" alt="{{ $homepage['hero']['image_alt'] }}" fetchpriority="high">
+                    @if (!empty($homepage['dentists'][0]))
+                        <a href="#team" class="signature"><svg class="icon"><use href="#icon-check"/></svg><span>MEET YOUR SPECIALIST<strong>{{ $homepage['dentists'][0]['name'] }}</strong></span></a>
+                    @endif
+                </div>
+            </div>
+        </section>
+        <div class="container finder">
+            <svg class="icon"><use href="#icon-tooth"/></svg>
+            <label for="treatment">Find a treatment</label>
+            <select id="treatment">
+                <option value="{{ route('services') }}">All dental services</option>
+                @foreach (config('pages.services') as $slug => $service)
+                    <option value="{{ route('service.show', ['slug' => $slug]) }}">{{ $service['nav_title'] }}</option>
+                @endforeach
+            </select>
+            <a class="button button-primary" href="{{ route('services') }}">View details <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
+        </div>
 
-                <div class="hero-visual">
-                    <img class="hero-doctor" src="{{ asset($homepage['hero']['image']) }}" alt="{{ $homepage['hero']['image_alt'] }}" width="768" height="980" fetchpriority="high">
-                    <div class="hero-google-card">
-                        <div class="hero-google-score"><strong>{{ $homepage['stories']['review_score'] }}</strong><span aria-label="5 stars">★★★★★</span><small>Rating on Google</small></div>
-                        <ul>
-                            <li>Painless treatment</li>
-                            <li>Clear expectations</li>
-                            <li>Smooth process</li>
-                        </ul>
-                    </div>
+        <section class="care-selector section" aria-labelledby="care-selector-title">
+            <div class="container">
+                <div class="section-heading compact-heading">
+                    <div><p class="eyebrow"><span class="eyebrow-dot"></span>Start where you are</p><h2 id="care-selector-title">What would you like help with?</h2></div>
+                    <p class="section-intro">Choose a starting point and we’ll guide you to the right care.</p>
+                </div>
+                <div class="care-selector-grid">
+                    <a class="care-choice" href="#services"><span class="care-choice-icon"><svg class="icon"><use href="#icon-heart"/></svg></span><span><strong>I have a dental problem</strong><small>Comfortable, expert treatment</small></span><svg class="icon" aria-hidden="true"><use href="#icon-arrow-up-right"/></svg></a>
+                    <a class="care-choice" href="{{ route('service.show', ['slug' => 'smile-design']) }}"><span class="care-choice-icon"><svg class="icon"><use href="#icon-spark"/></svg></span><span><strong>I want to improve my smile</strong><small>Explore cosmetic options</small></span><svg class="icon" aria-hidden="true"><use href="#icon-arrow-up-right"/></svg></a>
+                    <a class="care-choice" href="{{ route('service.show', ['slug' => 'pediatric-dentistry']) }}"><span class="care-choice-icon"><svg class="icon"><use href="#icon-child"/></svg></span><span><strong>I’m booking for my child</strong><small>Gentle family dentistry</small></span><svg class="icon" aria-hidden="true"><use href="#icon-arrow-up-right"/></svg></a>
                 </div>
             </div>
         </section>
 
-        <div class="container hero-contact-strip">
-            @if ($phoneLink)
-                <a class="hero-contact-item" href="tel:{{ $phoneLink }}">
-                    <span class="hero-contact-icon"><svg class="icon"><use href="#icon-phone"/></svg></span>
-                    <span><small>Need dental services</small><strong>{{ $clinic['phone'] }}</strong></span>
-                </a>
-            @endif
-            <div class="hero-contact-item hero-hours">
-                <span class="hero-contact-icon"><svg class="icon"><use href="#icon-clock"/></svg></span>
-                <span><small>Opening hours</small><strong>{{ $clinic['hours'] }}</strong></span>
+        <section class="visit-guide section" aria-labelledby="visit-guide-title">
+            <div class="container visit-guide-grid">
+                <div><p class="eyebrow"><span class="eyebrow-dot"></span>A calmer first visit</p><h2 id="visit-guide-title">Know what to expect before you arrive.</h2><p class="body-copy">Every first visit is a conversation. We make space for your questions, explain what we find and help you choose your next step with confidence.</p><a class="button button-primary" href="#contact">Book your first visit <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a></div>
+                <div class="visit-steps"><article><b>01</b><h3>Meet your dentist</h3><p>Tell us what brings you in and what matters most.</p></article><article><b>02</b><h3>Understand your options</h3><p>Get clear explanations in simple, reassuring language.</p></article><article><b>03</b><h3>Leave with a plan</h3><p>Know your next step, timeline and expected investment.</p></article></div>
             </div>
-            <a class="button button-primary" href="#contact">Book an appointment <svg class="icon"><use href="#icon-arrow"/></svg></a>
-        </div>
+        </section>
+
+        <section class="results-section section" id="smile-results">
+            <div class="container results-highlight"><div><p class="eyebrow"><span class="eyebrow-dot"></span>Real transformations</p><h2>Small changes can make a big difference.</h2><p class="body-copy">Explore a few of the smiles our team has helped restore and refine.</p><a class="button button-outline" href="{{ route('gallery') }}">See more results <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a></div><div class="before-after-card"><div class="before-after-images"><img src="{{ asset('images/result-before-1.webp') }}" alt="Before treatment smile" loading="lazy"><img src="{{ asset('images/result-after-1.webp') }}" alt="After treatment smile" loading="lazy"><span class="before-label">Before</span><span class="after-label">After</span><input type="range" min="10" max="90" value="50" aria-label="Compare before and after result"></div></div></div>
+        </section>
 
         <section class="section about-section" id="about">
             <div class="container about-grid">
@@ -183,21 +196,23 @@
                         <h2>Comprehensive dental care, tailored for every smile.</h2>
                         <p class="section-intro">Start with what matters to you. We’ll help you understand the available care and choose a comfortable next step.</p>
                     </div>
-                    <a class="button button-outline" href="#contact">Ask about a treatment <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
+                    <a class="button button-outline" href="{{ route('services') }}">Explore all services <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
                 </div>
 
                 <div class="service-grid">
                     @foreach ($homepage['services'] as $service)
                         <article class="service-card">
-                            <div class="service-image"><img src="{{ asset($service['image']) }}" alt="" loading="lazy" width="720" height="360"></div>
+                            <a class="service-image" href="{{ route('service.show', ['slug' => $service['slug']]) }}" aria-label="Learn about {{ $service['title'] }}">
+                                <img src="{{ asset($service['image']) }}" alt="" loading="lazy" width="720" height="360">
+                            </a>
                             <div class="service-card-top">
                                 <span class="service-icon tone-{{ $service['tone'] }}"><svg class="icon"><use href="#{{ $service['icon'] }}"/></svg></span>
                                 <span class="service-index">{{ str_pad($loop->iteration, 2, '0', STR_PAD_LEFT) }}</span>
                             </div>
-                            <h3>{{ $service['title'] }}</h3>
+                            <h3><a href="{{ route('service.show', ['slug' => $service['slug']]) }}">{{ $service['title'] }}</a></h3>
                             <span class="service-price">{{ $service['price'] }} <small>Consultation confirms final cost</small></span>
                             <p>{{ $service['description'] }}</p>
-                            <a class="card-link" href="#contact" aria-label="Ask about {{ $service['title'] }}">Learn more <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
+                            <a class="card-link" href="{{ route('service.show', ['slug' => $service['slug']]) }}" aria-label="Learn about {{ $service['title'] }}">Explore treatment <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
                         </article>
                     @endforeach
                 </div>

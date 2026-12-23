@@ -253,3 +253,44 @@ if (storyGrid && carouselDots && previousButton && nextButton) {
     window.addEventListener('resize', updateCarousel);
     updateCarousel();
 }
+
+const treatment = document.querySelector('#treatment');
+if (treatment) {
+    const details = document.querySelector('.finder a');
+    const syncTreatment = () => { details.href = treatment.value; };
+    treatment.addEventListener('change', syncTreatment);
+    window.addEventListener('pageshow', syncTreatment);
+}
+
+const portrait = document.querySelector('.portrait');
+if (portrait && matchMedia('(hover:hover) and (prefers-reduced-motion:no-preference)').matches) {
+    const tilt = amount => {
+        portrait.style.setProperty('--turn', amount * 7 + 'deg');
+        portrait.style.setProperty('--shift', amount * 12 + 'px');
+    };
+    portrait.addEventListener('pointermove', event => {
+        const bounds = portrait.getBoundingClientRect();
+        tilt(2 * (event.clientX - bounds.left) / bounds.width - 1);
+    });
+    portrait.addEventListener('pointerleave', () => tilt(0));
+}
+
+const beforeAfter = document.querySelector('.before-after-images');
+const comparison = beforeAfter?.querySelector('input[type="range"]');
+if (beforeAfter && comparison) {
+    const updateComparison = () => {
+        const amount = comparison.value;
+        beforeAfter.style.setProperty('--comparison', `${amount}%`);
+        beforeAfter.querySelector('img:nth-child(2)').style.clipPath = `inset(0 0 0 ${amount}%)`;
+        beforeAfter.style.setProperty('--comparison-line', `${amount}%`);
+    };
+    comparison.addEventListener('input', updateComparison);
+    updateComparison();
+}
+
+const finder = document.querySelector('.finder');
+if (finder && 'IntersectionObserver' in window) {
+    new IntersectionObserver(([entry]) => {
+        document.body.classList.toggle('finder-visible', entry.isIntersecting);
+    }).observe(finder);
+}

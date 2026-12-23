@@ -1,8 +1,23 @@
 @php
     $footerPhoneLink = $clinic['phone'] ? preg_replace('/[^0-9+]/', '', $clinic['phone']) : null;
     $footerWhatsappLink = $footerPhoneLink ? 'https://wa.me/'.preg_replace('/\D/', '', $clinic['phone']) : null;
+    $footerMapLink = $homepage['location']['map_url'] ?: 'https://www.google.com/maps/search/?api=1&query='.rawurlencode($clinic['address']);
 @endphp
 <footer class="site-footer">
+    <section class="footer-cta" aria-label="Book an appointment">
+        <div class="container footer-cta-inner">
+            <div>
+                <h2>Thoughtful dental care starts with a conversation.</h2>
+                <p>Talk with our team about your needs and the right next step.</p>
+            </div>
+            <div class="footer-cta-actions">
+                <a class="button button-light" href="{{ route('contact') }}#appointment">Book an appointment <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
+                @if ($footerPhoneLink)
+                    <a class="button button-ghost" href="tel:{{ $footerPhoneLink }}"><svg class="icon"><use href="#icon-phone"/></svg>Call us</a>
+                @endif
+            </div>
+        </div>
+    </section>
     <div class="container footer-main">
         <div class="footer-brand">
             <a class="brand brand-footer" href="{{ route('home') }}">
@@ -28,10 +43,12 @@
             <h2>Help</h2>
             <a href="{{ route('locations') }}">Locations</a>
             <a href="{{ route('contact') }}#appointment">Book appointment</a>
+            <a href="{{ $homepage['instagram']['url'] }}" target="_blank" rel="noopener noreferrer">Instagram {{ $homepage['instagram']['handle'] }}</a>
         </div>
         <div class="footer-column footer-contact">
             <h2>Visit us</h2>
             <p><svg class="icon"><use href="#icon-pin"/></svg>{{ $clinic['address'] }}</p>
+            <a href="{{ $footerMapLink }}" target="_blank" rel="noopener noreferrer">Get directions <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
             @if ($footerPhoneLink)
                 <a href="tel:{{ $footerPhoneLink }}"><svg class="icon"><use href="#icon-phone"/></svg>{{ $clinic['phone'] }}</a>
             @endif

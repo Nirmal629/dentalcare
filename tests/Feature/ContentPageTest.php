@@ -41,6 +41,22 @@ class ContentPageTest extends TestCase
         $this->get('/location/not-a-location/')->assertNotFound();
     }
 
+    public function test_home_service_cards_and_booking_ctas_link_to_their_destinations(): void
+    {
+        $home = $this->get('/')
+            ->assertOk()
+            ->assertSee('Explore all services')
+            ->assertSee('MEET YOUR SPECIALIST');
+
+        foreach (config('homepage.services') as $service) {
+            $home->assertSee(route('service.show', ['slug' => $service['slug']]), false);
+        }
+
+        $this->get('/contact/')
+            ->assertOk()
+            ->assertSee('id="appointment"', false);
+    }
+
     public function test_gallery_blog_and_contact_match_their_page_features(): void
     {
         $this->get('/gallery/')

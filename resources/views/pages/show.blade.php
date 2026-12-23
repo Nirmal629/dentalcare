@@ -33,13 +33,14 @@
                 <span aria-current="page">{{ $page['hero_title'] ?? $page['title'] }}</span>
             </nav>
             @if (in_array($pageType, ['services', 'gallery', 'blog', 'contact'], true))
+                <img class="reference-photo" src="{{ asset($page['hero_image'] ?? 'images/clinic-interior.webp') }}" alt="{{ $page['hero_image_alt'] ?? '' }}" fetchpriority="high">
                 <div class="page-reference-hero">
                     <p class="eyebrow"><span class="eyebrow-dot"></span>{{ $page['hero_eyebrow'] }}</p>
                     <h1>{{ $page['hero_title'] ?? $page['title'] }}</h1>
                     <p class="page-reference-description">{{ $page['hero_description'] }}</p>
                     <div class="page-reference-rating">
-                        <strong><span aria-hidden="true">G ★</span> {{ $page['review_score'] ?? '4.9' }}/5 <span>avg.</span></strong>
-                        <span>{{ $page['review_count'] ?? '211' }} Google reviews from patients in Lucknow</span>
+                        <strong><span aria-hidden="true">G ★</span> {{ $homepage['stories']['review_score'] }}/5 <span>avg.</span></strong>
+                        <span>{{ $homepage['stories']['review_count'] }} Google reviews from patients in Lucknow</span>
                     </div>
                     <div class="page-hero-actions">
                         @if ($pageType !== 'contact')
@@ -468,7 +469,7 @@
                         <div class="page-blog-question">
                             <p>Have a question about your teeth?</p>
                             <strong>4.9/5 <span>★</span></strong>
-                            <small>211 Google reviews from patients in Lucknow</small>
+                            <small>{{ $homepage['stories']['review_count'] }} Google reviews from patients in Lucknow</small>
                             <a href="{{ route('contact') }}#appointment">Book Appointment</a>
                         </div>
                     </aside>
@@ -498,7 +499,7 @@
             </div>
         </section>
     @elseif ($pageType === 'contact')
-        <section class="page-contact-section section">
+        <section class="page-contact-section section" id="appointment">
             <div class="container">
                 <div class="page-contact-grid">
                     <div class="page-contact-info">

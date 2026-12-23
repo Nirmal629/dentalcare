@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#08294a">
+    <meta name="theme-color" content="#0b2b45">
     <meta name="description" content="{{ $page['seo']['description'] }}">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="{{ rtrim(url()->current(), '/') }}/">
