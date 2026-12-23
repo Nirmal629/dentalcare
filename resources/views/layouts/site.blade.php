@@ -29,6 +29,10 @@
     @stack('head')
 </head>
 <body>
+    <div class="brand-loader" role="status" aria-label="Loading Endocare Dental">
+        <div class="brand-loader-orbit"><img src="{{ asset('images/endocare-logo.svg') }}" alt=""></div>
+        <span>Preparing your smile care</span>
+    </div>
     <a class="skip-link" href="#main-content">Skip to content</a>
     @include('partials.icon-library')
     @include('partials.site-header')

@@ -46,6 +46,16 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .container { width: min(1280px, calc(100% - 80px)); margin-inline: auto; }
 .skip-link { position: fixed; z-index: 1000; top: 10px; left: 10px; padding: 10px 14px; color: #fff; background: var(--navy); border-radius: 8px; transform: translateY(-160%); }
 .skip-link:focus { transform: translateY(0); }
+.brand-loader { position:fixed; inset:0; z-index:2000; display:grid; place-content:center; gap:22px; color:#dff8ee; background:#092e2c; transition:opacity .5s ease,visibility .5s ease; }
+.brand-loader.is-ready { opacity:0; visibility:hidden; pointer-events:none; }
+.brand-loader-orbit { position:relative; display:grid; width:132px; height:132px; place-items:center; border:1px solid #70debd88; border-radius:50%; animation:loader-spin 2.8s linear infinite; }
+.brand-loader-orbit::before,.brand-loader-orbit::after { position:absolute; inset:-12px; border:1px solid #70debd44; border-radius:50%; content:''; transform:rotateX(68deg) rotateY(-18deg); }
+.brand-loader-orbit::after { inset:10px; border-color:#70debd99; transform:rotateX(68deg) rotateY(18deg); }
+.brand-loader img { width:90px; height:auto; filter:brightness(0) invert(1); animation:loader-pulse 1.5s ease-in-out infinite; }
+.brand-loader span { color:#b9e8d7; font-size:11px; letter-spacing:.15em; text-align:center; text-transform:uppercase; }
+@keyframes loader-spin { to { transform:rotate(360deg); } }
+@keyframes loader-pulse { 50% { transform:scale(1.06); } }
+@media(prefers-reduced-motion:reduce){ .brand-loader-orbit,.brand-loader img { animation:none; } }
 
 .topline { color: #d7e8f4; background: var(--navy-deep); font-size: 12px; }
 .topline-inner { display: flex; min-height: 36px; align-items: center; justify-content: space-between; gap: 20px; }
@@ -1359,6 +1369,43 @@ main .page-reference-hero .eyebrow-dot { background:var(--teal); }
     }
 }
 @keyframes depart { to { opacity:0; } }
+
+/* Art direction pass: quieter surfaces, editorial type, and deliberate rhythm. */
+body { background:#fbfcfa; color:#173d39; }
+.site-header { background:rgba(251,252,250,.88); border-bottom-color:#d8e9e2; }
+.nav-wrap { min-height:72px; }
+.brand-logo { width:min(205px,20vw); }
+.primary-navigation { gap:clamp(12px,1.8vw,24px); }
+.primary-navigation > a,.nav-dropdown summary { font-size:13px; letter-spacing:.01em; }
+.section { padding-block:clamp(76px,9vw,124px); }
+.section-heading { margin-bottom:48px; }
+.section-heading h2,.about-copy h2,.faq-intro h2 { font-size:clamp(36px,4.4vw,62px); font-weight:560; letter-spacing:-.065em; }
+.eyebrow { letter-spacing:.16em; font-size:10px; }
+.services-section,.visit-guide,.care-selector { background:#f3faf7; }
+.service-grid { gap:22px; }
+.service-card { min-height:290px; padding:27px; border:1px solid #dbece5; border-radius:8px; box-shadow:none; }
+.service-card:hover { transform:translateY(-8px); box-shadow:0 20px 45px #1550441a; }
+.service-image { border-radius:4px; }
+.service-card h3 { font-size:19px; }
+.care-choice { border-radius:8px; background:#fff; box-shadow:none; }
+.care-choice:hover { box-shadow:0 20px 45px #1550441a; }
+.visit-steps article { border-radius:8px; box-shadow:none; border:1px solid #dcece6; }
+.results-section { background:#fbfcfa; }
+.before-after-card { border-radius:8px; box-shadow:none; border:1px solid #dcece6; }
+.about-section { background:#fbfcfa; }
+.about-visual img { border-radius:8px; }
+.hero-contact-strip { border-radius:8px; box-shadow:0 18px 45px #1550441c; }
+.section::before { pointer-events:none; }
+@media(min-width:961px){
+    .welcome-copy { padding-block:88px 130px; }
+    .welcome h1 { font-size:clamp(58px,7vw,104px); }
+    .welcome-description { max-width:525px; }
+}
+@media(max-width:720px){
+    .nav-wrap { min-height:64px; }
+    .brand-logo { width:140px; }
+    .section-heading { margin-bottom:30px; }
+}
 
 .care-selector { padding-block: 72px 58px; background: #fff; }
 .compact-heading { align-items:end; margin-bottom:25px; }

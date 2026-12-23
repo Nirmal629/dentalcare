@@ -1,5 +1,12 @@
 import './bootstrap';
 
+const brandLoader = document.querySelector('.brand-loader');
+if (brandLoader) {
+    const finishLoading = () => window.setTimeout(() => brandLoader.classList.add('is-ready'), 220);
+    if (document.readyState === 'complete') finishLoading();
+    else window.addEventListener('load', finishLoading, { once: true });
+}
+
 const menuButton = document.querySelector('.menu-toggle');
 const navigation = document.querySelector('.primary-navigation');
 
