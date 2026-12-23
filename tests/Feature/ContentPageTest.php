@@ -1,0 +1,61 @@
+<?php
+
+namespace Tests\Feature;
+
+use Tests\TestCase;
+
+class ContentPageTest extends TestCase
+{
+    public function test_menu_pages_and_service_pages_render(): void
+    {
+        foreach ([
+            '/about/',
+            '/services/',
+            '/gallery/',
+            '/locations/',
+            '/location/chinhat/',
+            '/blog/',
+            '/contact/',
+        ] as $path) {
+            $this->get($path)->assertOk();
+        }
+
+        foreach (array_keys(config('pages.services')) as $slug) {
+            $page = config('pages.services.'.$slug);
+
+            $this->assertFileExists(public_path($page['hero_image']));
+            $this->get('/service/'.$slug.'/')
+                ->assertOk()
+                ->assertSee($page['hero_title'] ?? $page['title'])
+                ->assertSee($page['hero_image']);
+        }
+
+        foreach (config('pages.gallery.images') as $image) {
+            $this->assertFileExists(public_path($image['image']));
+        }
+    }
+
+    public function test_unknown_service_and_location_pages_return_not_found(): void
+    {
+        $this->get('/service/not-a-service/')->assertNotFound();
+        $this->get('/location/not-a-location/')->assertNotFound();
+    }
+
+    public function test_gallery_blog_and_contact_match_their_page_features(): void
+    {
+        $this->get('/gallery/')
+            ->assertOk()
+            ->assertSee('Inside Endocare Dental')
+            ->assertSee('data-gallery-filter="teeth whitening"', false);
+
+        $this->get('/blog/')
+            ->assertOk()
+            ->assertSee('Latest articles')
+            ->assertSee('data-blog-search', false);
+
+        $this->get('/contact/')
+            ->assertOk()
+            ->assertSee('Get in touch with us.')
+            ->assertSee('data-contact-form', false);
+    }
+}

@@ -37,16 +37,24 @@ if (appointmentForm) {
         event.preventDefault();
 
         const formData = new FormData(appointmentForm);
-        const fields = [
-            ['First name', formData.get('first_name')],
-            ['Last name', formData.get('last_name')],
-            ['Phone', formData.get('phone')],
-            ['Email', formData.get('email')],
-            ['Clinic', formData.get('clinic')],
-            ['Concern', formData.get('concern')],
-        ];
+        const isContactForm = appointmentForm.hasAttribute('data-contact-form');
+        const fields = isContactForm
+            ? [
+                ['Full name', formData.get('full_name')],
+                ['Email', formData.get('email')],
+                ['Phone', formData.get('phone')],
+                ['Message', formData.get('message')],
+            ]
+            : [
+                ['First name', formData.get('first_name')],
+                ['Last name', formData.get('last_name')],
+                ['Phone', formData.get('phone')],
+                ['Email', formData.get('email')],
+                ['Clinic', formData.get('clinic')],
+                ['Concern', formData.get('concern')],
+            ];
         const message = [
-            'Hello, I would like to request an appointment.',
+            isContactForm ? 'Hello, I would like to contact Endocare Dental.' : 'Hello, I would like to request an appointment.',
             ...fields
                 .filter(([, value]) => typeof value === 'string' && value.trim() !== '')
                 .map(([label, value]) => `${label}: ${value}`),
@@ -57,6 +65,86 @@ if (appointmentForm) {
             '_blank',
             'noopener,noreferrer',
         );
+    });
+}
+
+const galleryCards = Array.from(document.querySelectorAll('[data-gallery-item]'));
+
+if (galleryCards.length > 0) {
+    document.querySelectorAll('[data-gallery-filter]').forEach((button) => {
+        button.addEventListener('click', () => {
+            const category = button.dataset.galleryFilter;
+
+            document.querySelectorAll('[data-gallery-filter]').forEach((filter) => {
+                filter.setAttribute('aria-pressed', String(filter === button));
+            });
+
+            galleryCards.forEach((card) => {
+                card.hidden = category !== 'all' && card.dataset.galleryItem !== category;
+            });
+        });
+    });
+}
+
+const galleryLightbox = document.querySelector('[data-gallery-lightbox]');
+
+if (galleryLightbox instanceof HTMLDialogElement) {
+    const lightboxImage = galleryLightbox.querySelector('[data-gallery-lightbox-image]');
+    const lightboxCaption = galleryLightbox.querySelector('[data-gallery-lightbox-caption]');
+
+    document.querySelectorAll('[data-gallery-image]').forEach((link) => {
+        link.addEventListener('click', (event) => {
+            if (!galleryLightbox.showModal || !lightboxImage || !lightboxCaption) {
+                return;
+            }
+
+            event.preventDefault();
+            lightboxImage.src = link.href;
+            lightboxImage.alt = link.dataset.galleryAlt || '';
+            lightboxCaption.textContent = link.dataset.galleryAlt || '';
+            galleryLightbox.showModal();
+        });
+    });
+}
+
+const blogCards = Array.from(document.querySelectorAll('[data-blog-card]'));
+
+if (blogCards.length > 0) {
+    const searchInput = document.querySelector('[data-blog-search]');
+    const searchButton = document.querySelector('[data-blog-search-button]');
+    const categoryButtons = Array.from(document.querySelectorAll('[data-blog-category]'));
+    const emptyMessage = document.querySelector('[data-blog-empty]');
+    let activeCategory = 'all';
+
+    const updateBlogResults = () => {
+        const searchTerm = searchInput instanceof HTMLInputElement ? searchInput.value.trim().toLowerCase() : '';
+        let visibleCount = 0;
+
+        blogCards.forEach((card) => {
+            const matchesCategory = activeCategory === 'all' || card.dataset.category === activeCategory;
+            const matchesSearch = !searchTerm || card.dataset.searchText.includes(searchTerm);
+            const isVisible = matchesCategory && matchesSearch;
+
+            card.hidden = !isVisible;
+            visibleCount += Number(isVisible);
+        });
+
+        if (emptyMessage) {
+            emptyMessage.hidden = visibleCount > 0;
+        }
+    };
+
+    searchInput?.addEventListener('input', updateBlogResults);
+    searchButton?.addEventListener('click', updateBlogResults);
+
+    categoryButtons.forEach((button) => {
+        button.addEventListener('click', () => {
+            activeCategory = button.dataset.blogCategory || 'all';
+            categoryButtons.forEach((categoryButton) => {
+                categoryButton.setAttribute('aria-pressed', String(categoryButton === button));
+            });
+            updateBlogResults();
+        });
     });
 }
 
