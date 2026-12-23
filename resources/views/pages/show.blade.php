@@ -294,6 +294,23 @@
             </div>
         </section>
 
+        @if (!empty($page['includes']))
+            <section class="service-includes section">
+                <div class="container service-includes-grid">
+                    <div class="page-section-heading">
+                        <p class="eyebrow"><span class="eyebrow-dot"></span>What your visit can include</p>
+                        <h2>Simple steps that protect your smile.</h2>
+                        <p>We tailor preventive care to your age, dental history and risk factors. Your dentist will recommend only what is useful for you.</p>
+                    </div>
+                    <div class="service-includes-list">
+                        @foreach ($page['includes'] as $include)
+                            <div><span><svg class="icon"><use href="#icon-check"/></svg></span><strong>{{ $include }}</strong></div>
+                        @endforeach
+                    </div>
+                </div>
+            </section>
+        @endif
+
         <section class="page-symptoms section">
             <div class="container">
                 <div class="page-section-heading">
