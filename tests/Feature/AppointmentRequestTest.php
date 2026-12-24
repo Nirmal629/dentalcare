@@ -186,7 +186,7 @@ class AppointmentRequestTest extends TestCase
         $organization = Organization::create(['name' => 'Synthetic Group', 'slug' => 'synthetic-group']);
         $clinic = $organization->clinics()->create(['name' => 'Synthetic Clinic', 'slug' => 'synthetic-clinic']);
         $role = Role::create(['organization_id' => $organization->id, 'name' => 'Front Desk', 'key' => 'front-desk']);
-        $permissionIds = collect(['appointments.view', 'appointments.checkin'])->map(fn ($key) => Permission::firstOrCreate(['key' => $key], ['description' => 'Appointment desk permission'])->id);
+        $permissionIds = collect(['appointments.view', 'appointments.checkin', 'patients.view', 'patients.manage'])->map(fn ($key) => Permission::firstOrCreate(['key' => $key], ['description' => 'Appointment desk permission'])->id);
         $role->permissions()->attach($permissionIds->all());
         $user = User::factory()->create();
         $organization->users()->attach($user, ['role_id' => $role->id, 'clinic_id' => $clinic->id, 'is_active' => true]);

@@ -1,7 +1,7 @@
 ﻿# Known Issues and Incomplete Work
 
 - Appointment requests do not reserve slots or detect schedule conflicts; availability configuration and concurrency-safe booking are absent.
-- Patient accounts, clinical records, diagnosis, prescriptions, follow-up scheduling, billing, payment, ledger, reminders, leads, SEO workflows, messaging and integrations remain unimplemented.
+- Patient login/self-service history, historical patient identity reconciliation, structured prescriptions, billing, payment, ledger, leads, SEO workflows, messaging and integrations remain unimplemented. Appointment requests, consultations, basic patient profiles and follow-up reminders exist.
 - Privileged-account MFA and administrative session revocation are not implemented.
 - Local migration state is applied, but MySQL-specific migration behavior has not been exercised by the isolated automated suite.
 - Browser-level workflows were not run.

@@ -3,6 +3,7 @@
 @section('heading', 'Patient consultation')
 @section('intro', 'Record this visit for the assigned patient.')
 @section('content')
+@if($errors->any())<div class="workspace-error dashboard-alert" role="alert">{{ $errors->first() }}</div>@endif
 <section class="dashboard-card">
     <div class="dashboard-card-heading"><div><p class="eyebrow">{{ $appointmentRequest->clinic->name }} · {{ $appointmentRequest->reference }}</p><h2>{{ $appointmentRequest->patient_name }}</h2><p>{{ $appointmentRequest->preferred_date?->format('d M Y') }} at {{ $appointmentRequest->preferred_time }}</p></div><span class="request-status status-pending">{{ ucfirst($appointmentRequest->status) }}</span></div>
     @if (session('status'))<div class="form-success" role="status">{{ session('status') }}</div>@endif
@@ -15,4 +16,9 @@
         <button class="button" type="submit">Save consultation</button>
     </form>
 </section>
+@if($patientHistory->isNotEmpty())
+<section class="dashboard-card patient-history-card doctor-patient-history"><div class="dashboard-card-heading"><div><p class="eyebrow">Assigned patient history</p><h2>Previous visits you handled</h2></div><span class="admin-count">{{ $patientHistory->count() }} visits</span></div>
+    <div class="patient-history-list">@foreach($patientHistory as $history)<article><div><strong>{{ $history->completed_at?->format('d M Y') }}</strong><small>{{ $history->clinic->name }} · {{ $history->appointmentRequest->reference }}</small></div><div><span>Diagnosis</span><p>{{ $history->diagnosis }}</p>@if($history->recommendations)<small>Recommendations: {{ $history->recommendations }}</small>@endif @if($history->medicines)<small>Medicines: {{ $history->medicines }}</small>@endif</div></article>@endforeach</div>
+</section>
+@endif
 @endsection

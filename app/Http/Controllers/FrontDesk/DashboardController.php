@@ -24,7 +24,12 @@ class DashboardController extends Controller
             'followUpCount' => (clone $requests)->where('request_type', 'follow_up')->where('status', 'pending')->count(),
             'recentRequests' => $pending->with('clinic')->latest()->limit(5)->get(),
             'recentFollowUps' => $recentFollowUps,
-            'navItems' => [['label' => 'Overview', 'url' => route('frontdesk.dashboard'), 'active' => true], ['label' => 'Appointment requests', 'url' => route('organization.appointments.index', $organization->slug)], ['label' => 'Public website', 'url' => route('home')]],
+            'navItems' => array_values(array_filter([
+                ['label' => 'Overview', 'url' => route('frontdesk.dashboard'), 'active' => true],
+                ['label' => 'Appointment requests', 'url' => route('organization.appointments.index', $organization->slug)],
+                auth()->user()->hasPermissionInOrganization('patients.view', $organization->id) ? ['label' => 'Patients', 'url' => route('organization.patients.index', $organization->slug)] : null,
+                ['label' => 'Public website', 'url' => route('home')],
+            ])),
         ]);
     }
 }

@@ -17,6 +17,7 @@ use App\Http\Controllers\PublicAppointmentRequestController;
 use App\Http\Controllers\OrganizationAppointmentRequestController;
 use App\Http\Middleware\EnsureWorkspaceRole;
 use App\Http\Controllers\PatientFollowUpActionController;
+use App\Http\Controllers\PatientDirectoryController;
 
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
@@ -80,6 +81,16 @@ Route::middleware(['auth', \App\Http\Middleware\RequirePasswordChange::class, En
     ->group(function (): void {
         Route::get('/', [OrganizationAppointmentRequestController::class, 'index'])->name('index');
         Route::put('/{appointmentRequest}', [OrganizationAppointmentRequestController::class, 'update'])->name('update');
+    });
+
+Route::middleware(['auth', \App\Http\Middleware\RequirePasswordChange::class, EnsureOrganizationMembership::class])
+    ->prefix('/workspace/{organization:slug}/patients')->name('organization.patients.')
+    ->group(function (): void {
+        Route::get('/', [PatientDirectoryController::class, 'index'])->middleware('organization.permission:patients.view')->name('index');
+        Route::get('/create', [PatientDirectoryController::class, 'create'])->middleware('organization.permission:patients.manage')->name('create');
+        Route::post('/', [PatientDirectoryController::class, 'store'])->middleware('organization.permission:patients.manage')->name('store');
+        Route::get('/{patient}', [PatientDirectoryController::class, 'show'])->middleware('organization.permission:patients.view')->name('show');
+        Route::put('/{patient}', [PatientDirectoryController::class, 'update'])->middleware('organization.permission:patients.manage')->name('update');
     });
 
 Route::get('/', HomeController::class)->name('home');

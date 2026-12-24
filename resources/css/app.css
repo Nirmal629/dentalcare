@@ -1724,6 +1724,27 @@ body { background:#fbfcfa; color:#173d39; }
 .patient-privacy-note { display:flex; align-items:flex-start; gap:8px; margin:14px 2px 0; color:#76877f; font-size:10px; line-height:1.5; }
 .patient-privacy-note>span { display:grid; width:16px; height:16px; flex:none; place-items:center; border:1px solid #dce7e1; border-radius:50%; color:#58766a; font-size:9px; font-weight:700; }
 .admin-metrics-three { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.patient-search-form { display:grid; gap:7px; max-width:540px; margin:0 0 18px; }
+.patient-search-form label { color:#415f55; font-size:11px; font-weight:700; }
+.patient-search-form>div { display:flex; gap:8px; }
+.patient-search-form input { min-width:0; flex:1; padding:10px 12px; border:1px solid #d6e4dd; border-radius:7px; color:#21453b; background:#fff; }
+.patient-form-card { max-width:760px; }
+.patient-form-actions { display:flex; align-items:center; gap:9px; margin-top:8px; }
+.patient-profile-grid { display:grid; grid-template-columns:minmax(250px,.8fr) minmax(0,1.6fr); align-items:start; gap:14px; }
+.patient-profile-card,.patient-history-card { padding:20px; }
+.patient-contact-details { display:grid; gap:0; }
+.patient-contact-details p { display:grid; gap:3px; margin:0; padding:12px 0; border-top:1px solid #edf1ef; }
+.patient-contact-details span,.patient-contact-details strong { font-size:11px; }
+.patient-contact-details span { color:#82928c; }.patient-contact-details strong { color:#274a41; font-weight:650; }
+.patient-history-list { display:grid; }
+.patient-history-list article { display:grid; grid-template-columns:minmax(115px,.65fr) minmax(130px,1fr) auto; align-items:start; gap:13px; padding:13px 0; border-top:1px solid #edf1ef; }
+.patient-history-list article>div { display:grid; gap:4px; min-width:0; }
+.patient-history-list article strong,.patient-history-list article span { color:#274a41; font-size:11px; font-weight:650; }
+.patient-history-list article small { color:#82928c; font-size:10px; line-height:1.45; }
+.patient-history-list article p { margin:0; color:#536b63; font-size:11px; line-height:1.5; }
+.doctor-patient-history { margin-top:14px; }
+@media(max-width:900px) { .patient-profile-grid { grid-template-columns:1fr; } }
+@media(max-width:600px) { .patient-history-list article { grid-template-columns:1fr; gap:8px; } .patient-form-actions { align-items:stretch; flex-direction:column; } }
 @media(max-width:760px) {
     .role-workspace-card { align-items:flex-start; flex-direction:column; gap:14px; padding:19px; }
     .role-workspace-icon { width:45px; height:45px; border-radius:12px; }

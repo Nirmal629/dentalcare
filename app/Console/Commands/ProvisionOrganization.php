@@ -48,6 +48,8 @@ class ProvisionOrganization extends Command
                 ['key' => 'audit.view', 'description' => 'View organization security audit records'],
                 ['key' => 'appointments.view', 'description' => 'View and handle appointment requests'],
                 ['key' => 'appointments.checkin', 'description' => 'Check in patients at the clinic'],
+                ['key' => 'patients.view', 'description' => 'View patient profiles and appointment history'],
+                ['key' => 'patients.manage', 'description' => 'Create patient profiles and link appointments'],
             ])->map(fn (array $permission) => Permission::firstOrCreate(['key' => $permission['key']], ['description' => $permission['description']])->id);
             $role->permissions()->sync($permissions);
             $user = User::create(['name' => $adminName, 'email' => $email, 'password' => Hash::make($password), 'must_change_password' => true]);

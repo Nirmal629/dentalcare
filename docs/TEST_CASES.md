@@ -18,3 +18,5 @@ Latest automated run: 25 passed, 175 assertions. Browser workflows and concurren
 - Delivery records move to sent after the mailable send succeeds; stale appointments are suppressed. Reminder email rendering is checked for the action link and absence of diagnosis content.
 - Expired and cross-organization signed links are denied. Cancellation and rescheduling are audited and one-time; replay is denied.
 - Rescheduling changes the requested date/time, invalidates the prior token version and returns the request to Front Desk confirmation.
+
+Patient database test cases: confirming a new appointment creates and links a profile; existing same-clinic profile links by patient number; other-organization or other-clinic numbers are rejected; patient directory and profile routes require permission and clinic scope; staff create/update writes audit entries; doctors see only prior linked visits assigned to themselves.

@@ -23,6 +23,13 @@ class ConsultationController extends Controller
             'organization' => $organization,
             'appointmentRequest' => $appointmentRequest,
             'consultation' => Consultation::where('appointment_request_id', $appointmentRequest->id)->first(),
+            'patientHistory' => $appointmentRequest->patient_id
+                ? Consultation::query()->where('doctor_user_id', auth()->id())
+                    ->where('appointment_request_id', '!=', $appointmentRequest->id)
+                    ->whereHas('appointmentRequest', fn ($query) => $query->where('patient_id', $appointmentRequest->patient_id)->where('organization_id', $organization->id))
+                    ->with(['appointmentRequest.clinic'])
+                    ->orderByDesc('completed_at')->limit(10)->get()
+                : collect(),
             'navItems' => [['label' => 'Overview', 'url' => route('doctor.dashboard')], ['label' => 'Waiting patients', 'url' => route('doctor.waiting'), 'active' => true]],
         ]);
     }
@@ -75,6 +82,7 @@ class ConsultationController extends Controller
                     $followUp ??= new AppointmentRequest([
                         'organization_id' => $organization->id,
                         'clinic_id' => $lockedAppointment->clinic_id,
+                        'patient_id' => $lockedAppointment->patient_id,
                         'doctor_user_id' => $request->user()->id,
                         'reference' => 'FU-'.Str::upper(Str::random(12)),
                         'request_type' => 'follow_up',

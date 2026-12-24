@@ -58,3 +58,7 @@ All organization operations pages now extend `resources/views/dashboard/layout.b
 ## Reminder delivery path
 
 The daily scheduler selects eligible organization-scoped follow-ups, writes an idempotent `appointment_reminder_deliveries` record and dispatches `SendFollowUpReminder`. The job revalidates consent/status/date immediately before sending, then updates delivery outcome. Patient actions use expiring signed URLs and transaction row locks, and write audit records. A reschedule re-enters the existing Front Desk confirmation queue because provider availability is not modeled.
+
+## Patient and visit linkage
+
+`patients` is clinic scoped within an organization. Appointment confirmation creates a patient profile from the appointment snapshot unless an authorized Front Desk user selects a same-clinic profile. Follow-up requests inherit the parent appointment's patient link. Consultation history is queried only for linked appointments assigned to the authenticated doctor. The system does not infer identity matches or merge records automatically.

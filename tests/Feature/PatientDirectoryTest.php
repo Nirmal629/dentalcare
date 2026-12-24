@@ -1,0 +1,185 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AppointmentRequest;
+use App\Models\Consultation;
+use App\Models\Organization;
+use App\Models\Patient;
+use App\Models\Permission;
+use App\Models\Role;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class PatientDirectoryTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_confirming_appointment_creates_a_patient_profile_and_links_the_visit(): void
+    {
+        [$organization, $clinic, $staff, $doctor] = $this->tenant();
+        $appointment = $this->appointment($organization, $clinic);
+
+        $this->actingAs($staff)->put(route('organization.appointments.update', [$organization->slug, $appointment->id]), [
+            'status' => 'confirmed', 'doctor_user_id' => $doctor->id,
+        ])->assertRedirect();
+
+        $appointment->refresh();
+        $this->assertNotNull($appointment->patient_id);
+        $this->assertDatabaseHas('patients', [
+            'id' => $appointment->patient_id, 'organization_id' => $organization->id,
+            'clinic_id' => $clinic->id, 'full_name' => 'Synthetic Patient', 'phone' => '+919999999999',
+        ]);
+        $this->assertDatabaseHas('security_audit_logs', ['action' => 'patient.created_from_appointment', 'subject_id' => (string) $appointment->patient_id]);
+    }
+
+    public function test_front_desk_can_link_an_existing_same_clinic_profile_without_creating_a_duplicate(): void
+    {
+        [$organization, $clinic, $staff, $doctor] = $this->tenant();
+        $profile = $this->profile($organization, $clinic, ['full_name' => 'Returning Patient']);
+        $appointment = $this->appointment($organization, $clinic);
+
+        $this->actingAs($staff)->put(route('organization.appointments.update', [$organization->slug, $appointment->id]), [
+            'status' => 'confirmed', 'doctor_user_id' => $doctor->id, 'patient_number' => $profile->patient_number,
+        ])->assertRedirect();
+
+        $this->assertSame($profile->id, $appointment->fresh()->patient_id);
+        $this->assertDatabaseCount('patients', 1);
+    }
+
+    public function test_cross_organization_patient_cannot_be_linked_to_an_appointment(): void
+    {
+        [$organization, $clinic, $staff, $doctor] = $this->tenant();
+        $otherOrganization = Organization::create(['name' => 'Other Group', 'slug' => 'other-group']);
+        $otherClinic = $otherOrganization->clinics()->create(['name' => 'Other Clinic', 'slug' => 'other-clinic']);
+        $foreignPatient = $this->profile($otherOrganization, $otherClinic);
+        $appointment = $this->appointment($organization, $clinic);
+
+        $this->actingAs($staff)->put(route('organization.appointments.update', [$organization->slug, $appointment->id]), [
+            'status' => 'confirmed', 'doctor_user_id' => $doctor->id, 'patient_number' => $foreignPatient->patient_number,
+        ])->assertNotFound();
+
+        $this->assertSame('pending', $appointment->fresh()->status);
+        $this->assertNull($appointment->fresh()->patient_id);
+
+        $otherClinic = $organization->clinics()->create(['name' => 'Second Clinic', 'slug' => 'second-clinic']);
+        $wrongClinicPatient = $this->profile($organization, $otherClinic, ['patient_number' => 'PT-WRONGCLINIC']);
+        $this->put(route('organization.appointments.update', [$organization->slug, $appointment->id]), [
+            'status' => 'confirmed', 'doctor_user_id' => $doctor->id, 'patient_number' => $wrongClinicPatient->patient_number,
+        ])->assertNotFound();
+        $this->assertSame('pending', $appointment->fresh()->status);
+    }
+
+    public function test_patient_directory_is_permission_and_clinic_scoped(): void
+    {
+        [$organization, $clinic, $staff] = $this->tenant();
+        $otherClinic = $organization->clinics()->create(['name' => 'Second Clinic', 'slug' => 'second-clinic']);
+        $visible = $this->profile($organization, $clinic, ['full_name' => 'Visible Patient']);
+        $hidden = $this->profile($organization, $otherClinic, ['full_name' => 'Hidden Patient']);
+
+        $this->actingAs($staff)->get(route('organization.patients.index', $organization->slug))->assertOk()->assertSee('Visible Patient')->assertDontSee('Hidden Patient');
+        $this->get(route('organization.patients.show', [$organization->slug, $hidden->id]))->assertNotFound();
+        $this->get(route('organization.patients.show', [$organization->slug, $visible->id]))->assertOk()->assertSee($visible->patient_number);
+
+        $role = Role::create(['organization_id' => $organization->id, 'name' => 'Limited Desk', 'key' => 'limited-desk']);
+        $appointmentsView = Permission::where('key', 'appointments.view')->firstOrFail();
+        $role->permissions()->attach($appointmentsView->id);
+        $limitedUser = User::factory()->create();
+        $organization->users()->attach($limitedUser, ['role_id' => $role->id, 'clinic_id' => $clinic->id, 'is_active' => true]);
+        $this->actingAs($limitedUser)->get(route('organization.patients.index', $organization->slug))->assertForbidden();
+    }
+
+    public function test_staff_can_create_and_update_a_patient_profile_with_audit_records(): void
+    {
+        [$organization, $clinic, $staff] = $this->tenant();
+        $response = $this->actingAs($staff)->post(route('organization.patients.store', $organization->slug), [
+            'clinic_id' => $clinic->id, 'full_name' => 'Directory Patient',
+            'phone' => '9998887777', 'email' => 'directory@example.test',
+        ])->assertRedirect();
+        $patient = Patient::firstOrFail();
+        $this->assertSame(route('organization.patients.show', [$organization->slug, $patient->id]), $response->headers->get('Location'));
+        $this->assertDatabaseHas('security_audit_logs', ['action' => 'patient.created', 'subject_id' => (string) $patient->id]);
+
+        $this->put(route('organization.patients.update', [$organization->slug, $patient->id]), [
+            'full_name' => 'Updated Directory Patient', 'phone' => '9998887776', 'email' => 'updated@example.test',
+        ])->assertRedirect();
+        $this->assertDatabaseHas('patients', ['id' => $patient->id, 'full_name' => 'Updated Directory Patient', 'phone' => '9998887776']);
+        $this->assertDatabaseHas('security_audit_logs', ['action' => 'patient.profile_updated', 'subject_id' => (string) $patient->id]);
+    }
+
+    public function test_doctor_history_contains_only_prior_visits_assigned_to_that_doctor(): void
+    {
+        [$organization, $clinic, , $doctor] = $this->tenant();
+        $patient = $this->profile($organization, $clinic);
+        $prior = $this->appointment($organization, $clinic, [
+            'patient_id' => $patient->id, 'doctor_user_id' => $doctor->id,
+            'reference' => 'AR-PRIOR0000001', 'status' => 'completed',
+        ]);
+        Consultation::create([
+            'organization_id' => $organization->id, 'clinic_id' => $clinic->id,
+            'appointment_request_id' => $prior->id, 'doctor_user_id' => $doctor->id,
+            'diagnosis' => 'Prior synthetic diagnosis', 'recommendations' => 'Prior synthetic care',
+            'status' => 'completed', 'completed_at' => now()->subMonth(),
+        ]);
+        $otherDoctor = User::factory()->create();
+        $doctorRole = Role::where('organization_id', $organization->id)->where('key', 'doctor')->firstOrFail();
+        $organization->users()->attach($otherDoctor, ['role_id' => $doctorRole->id, 'clinic_id' => $clinic->id, 'is_active' => true]);
+        $otherVisit = $this->appointment($organization, $clinic, [
+            'patient_id' => $patient->id, 'doctor_user_id' => $otherDoctor->id,
+            'reference' => 'AR-OTHERDOC0001', 'status' => 'completed',
+        ]);
+        Consultation::create([
+            'organization_id' => $organization->id, 'clinic_id' => $clinic->id,
+            'appointment_request_id' => $otherVisit->id, 'doctor_user_id' => $otherDoctor->id,
+            'diagnosis' => 'Other doctor private diagnosis', 'status' => 'completed', 'completed_at' => now()->subWeeks(2),
+        ]);
+        $current = $this->appointment($organization, $clinic, [
+            'patient_id' => $patient->id, 'doctor_user_id' => $doctor->id,
+            'reference' => 'AR-CURRENT00001', 'status' => 'present',
+        ]);
+
+        $this->actingAs($doctor)->get(route('doctor.consultations.edit', [$organization->slug, $current->id]))
+            ->assertOk()->assertSee('Prior synthetic diagnosis')->assertDontSee('Other doctor private diagnosis');
+    }
+
+    private function tenant(): array
+    {
+        $organization = Organization::create(['name' => 'Synthetic Group', 'slug' => 'synthetic-group']);
+        $clinic = $organization->clinics()->create(['name' => 'Synthetic Clinic', 'slug' => 'synthetic-clinic']);
+        $permissions = collect(['appointments.view', 'appointments.checkin', 'patients.view', 'patients.manage'])->map(fn ($key) => Permission::firstOrCreate(['key' => $key], ['description' => 'Synthetic permission']));
+        $frontDeskRole = Role::create(['organization_id' => $organization->id, 'name' => 'Front Desk', 'key' => 'front-desk']);
+        $frontDeskRole->permissions()->attach($permissions->pluck('id')->all());
+        $staff = User::factory()->create();
+        $organization->users()->attach($staff, ['role_id' => $frontDeskRole->id, 'clinic_id' => $clinic->id, 'is_active' => true]);
+        $doctorRole = Role::create(['organization_id' => $organization->id, 'name' => 'Doctor', 'key' => 'doctor']);
+        $consultPermission = Permission::where('key', 'consultations.manage')->firstOrFail();
+        $doctorRole->permissions()->attach($consultPermission->id);
+        $doctor = User::factory()->create();
+        $organization->users()->attach($doctor, ['role_id' => $doctorRole->id, 'clinic_id' => $clinic->id, 'is_active' => true]);
+        return [$organization, $clinic, $staff, $doctor];
+    }
+
+    private function profile(Organization $organization, $clinic, array $overrides = []): Patient
+    {
+        static $number = 0;
+        $number++;
+        return Patient::create(array_merge([
+            'organization_id' => $organization->id, 'clinic_id' => $clinic->id,
+            'patient_number' => sprintf('PT-SYNTH%04d', $number), 'full_name' => 'Synthetic Patient',
+            'phone' => '9999999999', 'email' => 'patient@example.test', 'status' => 'active',
+        ], $overrides));
+    }
+
+    private function appointment(Organization $organization, $clinic, array $overrides = []): AppointmentRequest
+    {
+        static $number = 0;
+        $number++;
+        return AppointmentRequest::create(array_merge([
+            'organization_id' => $organization->id, 'clinic_id' => $clinic->id,
+            'reference' => sprintf('AR-SYNTH%08d', $number), 'patient_name' => 'Synthetic Patient',
+            'patient_phone' => '+919999999999', 'patient_email' => 'patient@example.test',
+            'preferred_date' => today(), 'preferred_time' => '10:30', 'status' => 'pending', 'contact_consent_at' => now(),
+        ], $overrides));
+    }
+}
