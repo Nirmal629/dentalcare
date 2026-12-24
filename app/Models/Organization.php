@@ -20,6 +20,17 @@ class Organization extends Model
         return $this->hasMany(Clinic::class);
     }
 
+    public static function forWebsite(string $host): ?self
+    {
+        $tenants = static::all(['id', 'settings', 'status', 'slug']);
+        $matches = $tenants->filter(fn ($tenant) => in_array($host, $tenant->settings['website_domains'] ?? [], true));
+        if ($matches->isEmpty() && $tenants->count() === 1 && empty($tenants->first()->settings['website_domains'])) {
+            $matches = $tenants;
+        }
+
+        return $matches->count() === 1 && $matches->first()->status === 'active' ? $matches->first() : null;
+    }
+
     public function leadTeam(int $clinic): BelongsToMany
     {
         return $this->users()->join('roles', 'roles.id', '=', 'organization_user.role_id')
@@ -35,3 +46,4 @@ class Organization extends Model
         return $this->belongsToMany(User::class)->withPivot(['role_id', 'clinic_id', 'is_active'])->withTimestamps();
     }
 }
+

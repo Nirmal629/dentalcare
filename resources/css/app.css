@@ -1793,3 +1793,5 @@ body { background:#fbfcfa; color:#173d39; }
     .seo-page-action { font-size:0; }
     .seo-page-action .icon { width:16px; }
 }
+
+.analytics-choice {padding:14px 5%;text-align:center;background:#f3f7fa;color:#32475a;font-size:13px}.analytics-choice input {vertical-align:middle;accent-color:#067365}

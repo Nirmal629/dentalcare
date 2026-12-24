@@ -31,6 +31,8 @@ Route::middleware('guest')->group(function (): void {
 });
 Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->middleware('auth')->name('logout');
 Route::middleware(['auth', \App\Http\Middleware\RequirePasswordChange::class])->group(function (): void {
+    Route::put('/superadmin/analytics', [\App\Http\Controllers\WebsiteAnalyticsController::class, 'update'])
+        ->middleware(EnsureWorkspaceRole::class.':super-admin')->name('analytics.update');
     Route::get('/superadmin', \App\Http\Controllers\SuperAdmin\DashboardController::class)->middleware(EnsureWorkspaceRole::class.':super-admin')->name('superadmin.dashboard');
     Route::get('/doctor', \App\Http\Controllers\Doctor\DashboardController::class)->middleware(EnsureWorkspaceRole::class.':doctor')->name('doctor.dashboard');
     Route::get('/frontdesk', \App\Http\Controllers\FrontDesk\DashboardController::class)->middleware(EnsureWorkspaceRole::class.':front-desk')->name('frontdesk.dashboard');
@@ -55,6 +57,8 @@ Route::get('/follow-up/{organization:slug}/{appointmentRequest}/manage', [Patien
 Route::post('/follow-up/{organization:slug}/{appointmentRequest}/cancel', [PatientFollowUpActionController::class, 'cancel'])->middleware('signed:relative')->name('appointments.followups.cancel');
 Route::post('/follow-up/{organization:slug}/{appointmentRequest}/reschedule', [PatientFollowUpActionController::class, 'reschedule'])->middleware('signed:relative')->name('appointments.followups.reschedule');
 Route::get('/follow-up/updated', [PatientFollowUpActionController::class, 'result'])->name('appointments.followups.result');
+Route::post('/website/events', [\App\Http\Controllers\WebsiteAnalyticsController::class, 'store'])
+    ->middleware(['signed', 'throttle:90,1'])->name('website.events');
 Route::post('/leads', [PublicLeadController::class, 'store'])->middleware('throttle:5,1')->name('leads.store');
 Route::middleware(['auth', \App\Http\Middleware\RequirePasswordChange::class])->group(function (): void {
     Route::get('/account/password', [PasswordController::class, 'edit'])->name('password.change.edit');
@@ -115,3 +119,5 @@ Route::get('/locations/', [ContentPageController::class, 'locations'])->name('lo
 Route::get('/location/{slug}/', [ContentPageController::class, 'location'])->name('location.show');
 Route::get('/blog/', [ContentPageController::class, 'blog'])->name('blog');
 Route::get('/contact/', [ContentPageController::class, 'contact'])->name('contact');
+
+

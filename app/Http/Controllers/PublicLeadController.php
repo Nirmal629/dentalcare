@@ -29,7 +29,7 @@ class PublicLeadController extends Controller
             'contact_consent' => ['accepted'],
             'company' => ['nullable', 'size:0'],
         ]);
-        $organization = $this->websiteOrganization($request);
+        $organization = Organization::forWebsite($request->getHost());
         abort_unless($organization, 404);
         $clinic = Clinic::query()->whereKey($data['clinic_id'])->where('organization_id', $organization->id)->where('status', 'active')->firstOrFail();
 
@@ -87,11 +87,4 @@ class PublicLeadController extends Controller
         return Str::limit($request->getPathInfo(), 2048, '');
     }
 
-    private function websiteOrganization(Request $request): ?Organization
-    {
-        if (! Schema::hasTable('organizations')) return null;
-        $organizations = Organization::where('status', 'active')->get();
-        $tenant = $organizations->first(fn (Organization $organization) => in_array($request->getHost(), data_get($organization->settings, 'website_domains', []), true));
-        return $tenant ?: ($organizations->count() === 1 ? $organizations->first() : null);
-    }
 }

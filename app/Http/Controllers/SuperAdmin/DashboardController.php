@@ -8,6 +8,27 @@ use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
+    private function report(Organization $tenant): array
+    {
+        $timezone = $tenant->settings['analytics_timezone'] ?? config('app.timezone');
+        $threshold = (int) ($tenant->settings['drop_threshold'] ?? 20);
+        $today = now($timezone)->toImmutable();
+        $start = $today->startOfMonth()->toDateString();
+        $cutoff = $today->subMonthNoOverflow()->toDateString();
+        $events = \Illuminate\Support\Facades\DB::table('website_events')->where('organization_id', $tenant->id)
+            ->whereBetween('day', [$today->startOfMonth()->subMonth()->toDateString(), $today->toDateString()]);
+        $daily = (clone $events)->where('kind', 'click')->selectRaw('day, count(*) as total')->groupBy('day')->orderByDesc('day')->pluck('total', 'day');
+        $current = $daily->filter(fn ($n, $day) => $day >= $start)->sum();
+        $prior = $daily->sum() - $current;
+        $matched = $daily->filter(fn ($n, $day) => $day <= $cutoff)->sum();
+        $change = $matched ? 100 * ($current - $matched) / $matched : null;
+        $pages = $events->where('day', '>=', $start)->groupBy('page')
+            ->selectRaw("page, count(distinct visitor) as reach, sum(case when kind = 'click' then 1 else 0 end) as clicks")
+            ->orderByDesc('clicks')->limit(10)->get();
+
+        return compact('today', 'timezone', 'threshold', 'daily', 'current', 'prior', 'matched', 'change', 'pages');
+    }
+
     public function __invoke(): View
     {
         $organization = auth()->user()->activeOrganizations()->firstOrFail();
@@ -25,6 +46,7 @@ class DashboardController extends Controller
 
         return view('superadmin.dashboard', [
             'organization' => $organization,
+            'analytics' => $organization->pivot->clinic_id ? null : $this->report($organization),
             'clinicCount' => $organization->clinics()->count(),
             'userCount' => $organization->users()->count(),
             'requestCount' => \App\Models\AppointmentRequest::where('organization_id', $organization->id)->where('status', 'pending')->count(),

@@ -301,3 +301,26 @@ if (finder && 'IntersectionObserver' in window) {
         document.body.classList.toggle('finder-visible', entry.isIntersecting);
     }).observe(finder);
 }
+
+const analyticsChoice = document.querySelector('.analytics-choice');
+if (analyticsChoice && window.crypto?.randomUUID) {
+    const consent = analyticsChoice.querySelector('input');
+    const record = (kind) => {
+        if (!consent.checked) return;
+        fetch(analyticsChoice.dataset.endpoint, {
+            method: 'POST', keepalive: true, referrerPolicy: 'no-referrer',
+            headers: {'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': analyticsChoice.dataset.token},
+            body: JSON.stringify({event_id: crypto.randomUUID(), consent: true, kind}),
+        }).catch(() => {});
+    };
+    analyticsChoice.hidden = false;
+    try { consent.checked = localStorage.getItem('website-analytics') === 'yes'; } catch {}
+    consent.addEventListener('change', () => {
+        try { localStorage.setItem('website-analytics', consent.checked ? 'yes' : 'no'); } catch {}
+        record('view');
+    });
+    document.addEventListener('click', event => {
+        if (event.isTrusted && event.target.closest?.('a[href]')) record('click');
+    });
+    record('view');
+}

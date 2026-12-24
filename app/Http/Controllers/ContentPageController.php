@@ -58,10 +58,7 @@ class ContentPageController extends Controller
         $leadClinics = collect();
         try {
             if (Schema::hasTable('organizations') && Schema::hasTable('clinics')) {
-                $organizations = Organization::where('status', 'active')->with(['clinics' => fn ($query) => $query->where('status', 'active')->orderBy('name')])->get();
-                $tenant = $organizations->first(fn (Organization $organization) => in_array($request->getHost(), data_get($organization->settings, 'website_domains', []), true));
-                if (! $tenant && $organizations->count() === 1) $tenant = $organizations->first();
-                $leadClinics = $tenant?->clinics ?? collect();
+                $leadClinics = Organization::forWebsite($request->getHost())?->clinics()->where("status", "active")->orderBy("name")->get() ?? collect();
             }
         } catch (Throwable) {
             $leadClinics = collect();
@@ -83,3 +80,4 @@ class ContentPageController extends Controller
         ], $extra));
     }
 }
+

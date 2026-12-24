@@ -71,3 +71,9 @@
         </a>
     </nav>
 @endif
+
+    @if(request()->routeIs('home','about','services','service.show','gallery','locations','location.show','blog','contact'))
+        <div class="analytics-choice" hidden data-endpoint="{{ URL::temporarySignedRoute('website.events', now()->addHours(2), ['page' => request()->path()]) }}" data-token="{{ csrf_token() }}">
+            <label><input type="checkbox"> Share page views and link clicks to help improve this website</label>
+        </div>
+    @endif

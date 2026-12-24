@@ -144,6 +144,34 @@ class LeadPipelineTest extends TestCase
         $this->assertDatabaseCount('lead_call_logs', 0);
     }
 
+    public function test_website_metrics_are_consented_deduplicated_scoped_and_compared(): void
+    {
+        [$org, $clinic, $caller, $admin] = $this->tenantWithLeads('localhost');
+        $other = $this->tenant('other', 'other.test');
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-03-15 10:00:00', 'UTC'));
+        $this->get('/')->assertOk()->assertSee('analytics-choice');
+        $url = \Illuminate\Support\Facades\URL::temporarySignedRoute('website.events', now()->addHour(), ['page' => 'services']);
+        $payload = ['event_id' => (string) \Illuminate\Support\Str::uuid(), 'kind' => 'click'];
+        $this->postJson($url, $payload)->assertUnprocessable();
+        $payload['consent'] = true;
+        $this->postJson($url.'&extra=1', $payload)->assertForbidden();
+        $this->postJson($url, $payload)->assertNoContent();
+        $this->postJson($url, $payload)->assertNoContent();
+        $this->assertDatabaseCount('website_events', 1);
+        $this->assertDatabaseHas('website_events', ['organization_id' => $org->id, 'day' => '2026-03-15']);
+        foreach ([$org, $org, $other] as $tenant) {
+            \Illuminate\Support\Facades\DB::table('website_events')->insert([
+                'organization_id' => $tenant->id, 'event_id' => (string) \Illuminate\Support\Str::uuid(),
+                'page' => 'services', 'visitor' => 'example', 'kind' => 'click', 'day' => '2026-02-10',
+            ]);
+        }
+        $this->actingAs($caller)->put('/superadmin/analytics', [])->assertForbidden();
+        $this->actingAs($admin)->get('/superadmin')->assertOk()->assertSee('Traffic drop alert')->assertSee('-50.0%');
+        $this->put('/superadmin/analytics', ['drop_threshold' => 60, 'analytics_timezone' => 'Asia/Kolkata'])->assertSessionHasNoErrors();
+        $this->get('/superadmin')->assertOk()->assertDontSee('Traffic drop alert');
+        $this->assertSame(['localhost'], $org->fresh()->settings['website_domains']);
+    }
+
     private function tenant(string $slug, string $host): Organization
     {
         return Organization::create(['name' => str($slug)->headline(), 'slug' => $slug, 'settings' => ['website_domains' => [$host]]]);
