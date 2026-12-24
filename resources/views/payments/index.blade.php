@@ -1,0 +1,41 @@
+@extends('dashboard.layout')
+@section('title', 'Payments')
+@section('heading', 'Cash counter')
+@section('intro', 'Record cash received for completed visits and review daily receipts.')
+@section('content')
+@if($errors->any())<p class="workspace-error" role="alert">{{ $errors->first() }}</p>@endif
+<section class="dashboard-card admin-section">
+    <div class="dashboard-card-heading">
+        <div><p class="eyebrow">Cash received ? {{ $day->format('d M Y') }}</p>
+        <h2>INR {{ intdiv($total,100) }}.{{ sprintf('%02d',$total%100) }} ? {{ $receipts->total() }} receipts</h2></div>
+        <form><label>Report date ({{ $zone }}) <input type="date" name="day" value="{{ $day->toDateString() }}" required></label>
+        <button class="button button-small button-secondary">View day</button></form>
+    </div>
+    <div class="audit-table-wrap"><table class="audit-table admin-table">
+    <thead><tr><th>Time</th><th>Clinic</th><th>Patient</th><th>Cash (INR)</th><th>Receipt</th></tr></thead><tbody>
+    @forelse($receipts as $entry)
+        <tr><td>{{ \Carbon\Carbon::parse($entry->paid_at,'UTC')->setTimezone($zone)->format('H:i') }}</td>
+        <td>{{ $entry->clinic_name }}</td><td>{{ $entry->patient_name }}</td>
+        <td>{{ intdiv($entry->amount_paise,100) }}.{{ sprintf('%02d',$entry->amount_paise%100) }}</td>
+        <td><a href="{{ route('payments.receipt',[$organization->slug,$entry->receipt]) }}">Open receipt</a></td></tr>
+    @empty<tr><td colspan="5">No cash receipts for this date.</td></tr>@endforelse
+    </tbody></table></div>{{ $receipts->links() }}
+</section>
+@if($visits)
+<section class="dashboard-card admin-section">
+    <div class="dashboard-card-heading"><h2>Unpaid completed visits</h2><span class="admin-count">All dates ? {{ $visits->total() }}</span></div>
+    @forelse($visits as $visit)
+        <details>
+            <summary>{{ $visit->patient_name }} ? {{ $visit->clinic->name }} ? {{ $visit->preferred_date->format('d M Y') }} {{ substr($visit->preferred_time,0,5) }} ? {{ $visit->reference }}</summary>
+            <form class="lead-assign-form" method="post" action="{{ route('payments.store',[$organization->slug,$visit->id]) }}">
+                @csrf
+                <label>Full amount (INR) <input type="number" name="amount" min="0.01" max="99999999.99" step="0.01" required></label>
+                <label><input type="checkbox" name="received" value="1" required> I received this amount in cash for this visit.</label>
+                <button class="button button-primary button-small">Record cash and open receipt</button>
+            </form>
+        </details>
+    @empty<p>No completed visits awaiting payment.</p>@endforelse
+    {{ $visits->links() }}
+</section>
+@endif
+@endsection

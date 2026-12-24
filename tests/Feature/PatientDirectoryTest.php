@@ -143,6 +143,36 @@ class PatientDirectoryTest extends TestCase
             ->assertOk()->assertSee('Prior synthetic diagnosis')->assertDontSee('Other doctor private diagnosis');
     }
 
+    public function test_counter_receipts_are_exact_scoped_and_idempotent(): void
+    {
+        [$org, $clinic, $staff, $doctor] = $this->tenant();
+        $patient = $this->profile($org, $clinic);
+        $visit = $this->appointment($org, $clinic, ['patient_id' => $patient->id, 'status' => 'completed']);
+        $url = route('payments.store', [$org->slug, $visit->id]);
+        $payload = ['amount' => '125.05', 'received' => '1'];
+        $this->actingAs($staff)->post($url, $payload)->assertForbidden();
+        $role = Role::where('key', 'front-desk')->firstOrFail();
+        $role->permissions()->attach(Permission::whereIn('key', ['payments.view','payments.collect'])->pluck('id'));
+        $this->get(route('payments.index',$org->slug))->assertOk()->assertSee($visit->reference);
+        $this->post($url, ['amount' => '1.001','received' => '1'])->assertSessionHasErrors('amount');
+        $this->post($url, ['amount' => '1'])->assertSessionHasErrors('received');
+        $this->post($url, $payload)->assertRedirect();
+        $payment = \Illuminate\Support\Facades\DB::table('visit_payments')->first();
+        $this->assertSame(12505, $payment->amount_paise);
+        $receipt = route('payments.receipt', [$org->slug, $payment->receipt]);
+        $this->post($url, $payload)->assertRedirect($receipt);
+        $this->post($url, ['amount' => '10','received' => '1'])->assertConflict();
+        $this->assertDatabaseCount('visit_payments', 1);
+        $this->assertDatabaseHas('security_audit_logs', ['action' => 'payment.cash_received']);
+        $this->get($receipt)->assertOk()->assertSee('125.05');
+        $this->get(route('payments.index',$org->slug))->assertOk()->assertSee('125.05')->assertDontSee($visit->reference);
+        $other = $org->clinics()->create(['name' => 'Other', 'slug' => 'other']);
+        $org->users()->updateExistingPivot($staff->id, ['clinic_id' => $other->id]);
+        $this->get($receipt)->assertNotFound();
+        $this->post($url, $payload)->assertNotFound();
+        $this->get(route('payments.index',$org->slug))->assertDontSee('125.05');
+    }
+
     private function tenant(): array
     {
         $organization = Organization::create(['name' => 'Synthetic Group', 'slug' => 'synthetic-group']);

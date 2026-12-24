@@ -1,0 +1,86 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AppointmentRequest;
+use App\Models\Organization;
+use App\Models\SecurityAuditLog;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+class VisitPaymentController extends Controller
+{
+    private function scoped($query, Organization $organization, Request $request)
+    {
+        $clinic = $organization->users()->whereKey($request->user()->id)->firstOrFail()->pivot->clinic_id;
+        return $query->where('organization_id', $organization->id)->when($clinic, fn ($q) => $q->where('clinic_id', $clinic));
+    }
+
+    private function visits(Organization $organization, Request $request)
+    {
+        return $this->scoped(AppointmentRequest::query(), $organization, $request)
+            ->where('status', 'completed')->whereNotNull('patient_id')
+            ->whereHas('clinic', fn ($q) => $q->where('status', 'active'));
+    }
+
+    public function index(Request $request, Organization $organization)
+    {
+        $request->validate(['day' => 'nullable|date_format:Y-m-d']);
+        $zone = $organization->settings['billing_timezone'] ?? 'Asia/Kolkata';
+        $day = CarbonImmutable::parse($request->input('day') ?: 'today', $zone)->startOfDay();
+        $payments = $this->scoped(DB::table('visit_payments'), $organization, $request)
+            ->where('channel', 'cash')->where('paid_at', '>=', $day->utc())->where('paid_at', '<', $day->addDay()->utc());
+        $collect = $request->user()->hasPermissionInOrganization('payments.collect', $organization->id);
+        $visits = $collect ? $this->visits($organization, $request)->with('clinic')
+            ->whereNotIn('id', DB::table('visit_payments')->select('appointment_request_id'))
+            ->latest('id')->paginate(15, ['*'], 'visits')->withQueryString() : null;
+        $total = (int) (clone $payments)->sum('amount_paise');
+        $receipts = $payments->latest('id')->paginate(20)->withQueryString();
+
+        return response()->view('payments.index', compact('organization','day','zone','visits','receipts','total'))
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    public function store(Request $request, Organization $organization, int $visit)
+    {
+        $data = $request->validate(['amount' => ['required','string','regex:/^(0|[1-9][0-9]{0,7})(\.[0-9]{1,2})?$/D'], 'received' => 'accepted']);
+        [$whole, $fraction] = array_pad(explode('.', $data['amount']), 2, '');
+        $paise = (int) $whole * 100 + (int) str_pad($fraction, 2, '0');
+        if (! $paise) return back()->withErrors(['amount' => 'Enter an amount greater than zero.']);
+        $receipt = DB::transaction(function () use ($request, $organization, $visit, $paise) {
+            $record = $this->visits($organization, $request)->whereKey($visit)->lockForUpdate()->firstOrFail();
+            $existing = DB::table('visit_payments')->where('appointment_request_id', $record->id)->first();
+            if ($existing) {
+                abort_unless((int) $existing->amount_paise === $paise && $existing->channel === 'cash', 409, 'Payment already recorded.');
+                return $existing->receipt;
+            }
+            $receipt = (string) Str::uuid();
+            $id = DB::table('visit_payments')->insertGetId([
+                'organization_id' => $organization->id, 'clinic_id' => $record->clinic_id, 'patient_id' => $record->patient_id,
+                'appointment_request_id' => $record->id, 'recorded_by' => $request->user()->id,
+                'patient_name' => $record->patient_name, 'clinic_name' => $record->clinic->name,
+                'slot' => $record->preferred_date->toDateString().' '.substr($record->preferred_time, 0, 5),
+                'channel' => 'cash', 'account' => 'clinic:'.$record->clinic_id.':cash',
+                'amount_paise' => $paise, 'paid_at' => now('UTC'), 'receipt' => $receipt,
+            ]);
+            SecurityAuditLog::create([
+                'organization_id' => $organization->id, 'actor_user_id' => $request->user()->id,
+                'action' => 'payment.cash_received', 'subject_type' => 'VisitPayment', 'subject_id' => (string) $id,
+                'metadata' => ['receipt' => $receipt, 'amount_paise' => $paise], 'ip_address' => $request->ip(),
+            ]);
+            return $receipt;
+        }, 3);
+
+        return redirect()->route('payments.receipt', [$organization->slug, $receipt]);
+    }
+
+    public function receipt(Request $request, Organization $organization, string $receipt)
+    {
+        $payment = $this->scoped(DB::table('visit_payments'), $organization, $request)->where('receipt', $receipt)->first();
+        abort_unless($payment, 404);
+
+        return response()->view('payments.receipt', compact('organization','payment'))->header('Cache-Control', 'private, no-store');
+    }
+}

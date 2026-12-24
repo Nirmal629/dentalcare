@@ -26,6 +26,9 @@
             }
             $dashboardNavItems[] = ['label' => 'Public website', 'url' => route('home')];
         }
+        if (auth()->user()->hasPermissionInOrganization('payments.view', $organization->id)) {
+            $dashboardNavItems[] = ['label' => 'Payments', 'url' => route('payments.index', $organization->slug), 'active' => request()->routeIs('payments.*')];
+        }
     @endphp
     <aside class="dashboard-sidebar">
         <a class="dashboard-brand" href="{{ route('home') }}"><img src="{{ asset('images/endocare-logo.svg') }}" alt="Endocare Dental"></a>

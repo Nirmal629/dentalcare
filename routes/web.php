@@ -124,3 +124,11 @@ Route::get('/blog/', [ContentPageController::class, 'blog'])->name('blog');
 Route::get('/contact/', [ContentPageController::class, 'contact'])->name('contact');
 
 
+
+Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordChange::class, EnsureOrganizationMembership::class, 'organization.permission:payments.view'])
+    ->prefix('/workspace/{organization:slug}/payments')->name('payments.')->controller(\App\Http\Controllers\VisitPaymentController::class)
+    ->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/visits/{visit}', 'store')->whereNumber('visit')->middleware('organization.permission:payments.collect')->name('store');
+        Route::get('/receipts/{receipt}', 'receipt')->whereUuid('receipt')->name('receipt');
+    });
