@@ -3,6 +3,84 @@
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ContentPageController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\OrganizationDashboardController;
+use App\Http\Middleware\EnsureOrganizationMembership;
+use App\Models\Organization;
+use App\Http\Controllers\OrganizationClinicController;
+use App\Http\Controllers\OrganizationAccessController;
+use App\Http\Controllers\Auth\PasswordController;
+use App\Http\Controllers\Auth\PasswordResetLinkController;
+use App\Http\Controllers\Auth\NewPasswordController;
+use App\Http\Controllers\OrganizationAuditController;
+use App\Http\Controllers\PublicAppointmentRequestController;
+use App\Http\Controllers\OrganizationAppointmentRequestController;
+use App\Http\Middleware\EnsureWorkspaceRole;
+use App\Http\Controllers\PatientFollowUpActionController;
+
+Route::middleware('guest')->group(function (): void {
+    Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
+    Route::post('/login', [AuthenticatedSessionController::class, 'store'])->middleware('throttle:6,1')->name('login.store');
+    Route::get('/forgot-password', [PasswordResetLinkController::class, 'create'])->name('password.request');
+    Route::post('/forgot-password', [PasswordResetLinkController::class, 'store'])->middleware('throttle:3,1')->name('password.email');
+    Route::get('/reset-password/{token}', [NewPasswordController::class, 'create'])->name('password.reset');
+    Route::post('/reset-password', [NewPasswordController::class, 'store'])->middleware('throttle:5,1')->name('password.update');
+});
+Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->middleware('auth')->name('logout');
+Route::middleware(['auth', \App\Http\Middleware\RequirePasswordChange::class])->group(function (): void {
+    Route::get('/superadmin', \App\Http\Controllers\SuperAdmin\DashboardController::class)->middleware(EnsureWorkspaceRole::class.':super-admin')->name('superadmin.dashboard');
+    Route::get('/doctor', \App\Http\Controllers\Doctor\DashboardController::class)->middleware(EnsureWorkspaceRole::class.':doctor')->name('doctor.dashboard');
+    Route::get('/frontdesk', \App\Http\Controllers\FrontDesk\DashboardController::class)->middleware(EnsureWorkspaceRole::class.':front-desk')->name('frontdesk.dashboard');
+    Route::get('/lead-executive', \App\Http\Controllers\LeadExecutive\DashboardController::class)->middleware(EnsureWorkspaceRole::class.':lead-executive')->name('lead.dashboard');
+    Route::get('/seo-executive', \App\Http\Controllers\SeoExecutive\DashboardController::class)->middleware(EnsureWorkspaceRole::class.':seo-executive')->name('seo.dashboard');
+    Route::get('/chartered-accountant', \App\Http\Controllers\CharteredAccountant\DashboardController::class)->middleware(EnsureWorkspaceRole::class.':chartered-accountant')->name('accountant.dashboard');
+    Route::get('/patient', \App\Http\Controllers\Patient\DashboardController::class)->middleware(EnsureWorkspaceRole::class.':patient')->name('patient.dashboard');
+    Route::get('/doctor/waiting', [\App\Http\Controllers\Doctor\DashboardController::class, 'waiting'])->middleware(EnsureWorkspaceRole::class.':doctor')->name('doctor.waiting');
+    Route::get('/doctor/{organization:slug}/appointments/{appointmentRequest}/consultation', [\App\Http\Controllers\Doctor\ConsultationController::class, 'edit'])
+        ->middleware([EnsureWorkspaceRole::class.':doctor', EnsureOrganizationMembership::class, 'organization.permission:consultations.manage'])->name('doctor.consultations.edit');
+    Route::post('/doctor/{organization:slug}/appointments/{appointmentRequest}/consultation', [\App\Http\Controllers\Doctor\ConsultationController::class, 'store'])
+        ->middleware([EnsureWorkspaceRole::class.':doctor', EnsureOrganizationMembership::class, 'organization.permission:consultations.manage'])->name('doctor.consultations.store');
+    Route::post('/frontdesk/{organization:slug}/appointments/{appointmentRequest}/check-in', [\App\Http\Controllers\OrganizationAppointmentRequestController::class, 'checkIn'])
+        ->middleware([EnsureWorkspaceRole::class.':front-desk|super-admin', EnsureOrganizationMembership::class, 'organization.permission:appointments.checkin'])->name('frontdesk.appointments.checkin');
+});
+Route::prefix('/book/{organization:slug}/{clinic:slug}')->name('appointments.')->group(function (): void {
+    Route::get('/', [PublicAppointmentRequestController::class, 'create'])->name('create');
+    Route::post('/', [PublicAppointmentRequestController::class, 'store'])->middleware('throttle:8,1')->name('store');
+    Route::get('/requested/{reference}', [PublicAppointmentRequestController::class, 'requested'])->name('requested');
+});
+Route::get('/follow-up/{organization:slug}/{appointmentRequest}/manage', [PatientFollowUpActionController::class, 'show'])->middleware('signed:relative')->name('appointments.followups.manage');
+Route::post('/follow-up/{organization:slug}/{appointmentRequest}/cancel', [PatientFollowUpActionController::class, 'cancel'])->middleware('signed:relative')->name('appointments.followups.cancel');
+Route::post('/follow-up/{organization:slug}/{appointmentRequest}/reschedule', [PatientFollowUpActionController::class, 'reschedule'])->middleware('signed:relative')->name('appointments.followups.reschedule');
+Route::get('/follow-up/updated', [PatientFollowUpActionController::class, 'result'])->name('appointments.followups.result');
+Route::middleware(['auth', \App\Http\Middleware\RequirePasswordChange::class])->group(function (): void {
+    Route::get('/account/password', [PasswordController::class, 'edit'])->name('password.change.edit');
+    Route::put('/account/password', [PasswordController::class, 'update'])->name('password.change.update');
+});
+Route::get('/workspace/{organization:slug}', OrganizationDashboardController::class)
+    ->middleware(['auth', \App\Http\Middleware\RequirePasswordChange::class, EnsureOrganizationMembership::class])
+    ->name('organization.dashboard');
+Route::middleware(['auth', \App\Http\Middleware\RequirePasswordChange::class, EnsureOrganizationMembership::class, 'organization.permission:clinics.manage'])
+    ->prefix('/workspace/{organization:slug}/settings/clinics')
+    ->name('organization.clinics.')
+    ->group(function (): void {
+        Route::get('/', [OrganizationClinicController::class, 'index'])->name('index');
+        Route::post('/', [OrganizationClinicController::class, 'store'])->name('store');
+        Route::put('/{clinic}', [OrganizationClinicController::class, 'update'])->name('update');
+    });
+Route::middleware(['auth', \App\Http\Middleware\RequirePasswordChange::class, EnsureOrganizationMembership::class])->prefix('/workspace/{organization:slug}/settings')->name('organization.access.')->group(function (): void {
+    Route::get('/access', [OrganizationAccessController::class, 'index'])->middleware('organization.permission:users.manage')->name('index');
+    Route::post('/access/roles', [OrganizationAccessController::class, 'storeRole'])->middleware('organization.permission:roles.manage')->name('roles.store');
+    Route::put('/access/roles/{role}', [OrganizationAccessController::class, 'updateRole'])->middleware('organization.permission:roles.manage')->name('roles.update');
+    Route::post('/access/users', [OrganizationAccessController::class, 'storeUser'])->middleware('organization.permission:users.manage')->name('users.store');
+    Route::put('/access/users/{user}/status', [OrganizationAccessController::class, 'setUserStatus'])->middleware('organization.permission:users.manage')->name('users.status');
+    Route::get('/audit', OrganizationAuditController::class)->middleware('organization.permission:audit.view')->name('audit');
+});
+Route::middleware(['auth', \App\Http\Middleware\RequirePasswordChange::class, EnsureOrganizationMembership::class, 'organization.permission:appointments.view'])
+    ->prefix('/workspace/{organization:slug}/appointments')->name('organization.appointments.')
+    ->group(function (): void {
+        Route::get('/', [OrganizationAppointmentRequestController::class, 'index'])->name('index');
+        Route::put('/{appointmentRequest}', [OrganizationAppointmentRequestController::class, 'update'])->name('update');
+    });
 
 Route::get('/', HomeController::class)->name('home');
 Route::get('/about/', [ContentPageController::class, 'about'])->name('about');

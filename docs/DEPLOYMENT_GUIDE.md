@@ -1,0 +1,5 @@
+﻿# Deployment Guide Status
+
+The current local Laravel app uses MySQL and remains accessible at the existing local URL/port. Migrations are additive and applied locally. For production, configure a least-privilege MySQL account, `APP_DEBUG=false`, secure session/cookie settings, HTTPS, `storage:link` only where public assets need it, queue workers for database notifications and reset email, scheduler process, secure backups, and environment secrets outside version control. Run migrations as a controlled release step. This is a status note, not an approved production deployment procedure; hosting-specific values and rollback steps remain to be documented and reviewed.
+
+Reminder operations: production must configure a supported mail transport, run a persistent queue worker, and invoke `php artisan schedule:run` every minute in the application timezone. Monitor `appointment_reminder_deliveries` for `failed` and `unknown` states; unknown indicates transport outcome could not be determined and must be reviewed before any manual resend. No production transport or monitoring integration has been configured or verified.

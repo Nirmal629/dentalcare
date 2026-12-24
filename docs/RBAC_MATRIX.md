@@ -1,0 +1,27 @@
+﻿# RBAC Matrix â€” Current Implementation
+
+| Module / action | Platform Administrator | Organization Super Admin | Doctor | Front Desk | Lead Executive | SEO Executive | Chartered Accountant | Patient |
+|---|---|---|---|---|---|---|---|---|
+| Tenant provisioning | CLI only, no platform UI | No | No | No | No | No | No | No |
+| Organization/clinic settings | Not implemented | `clinics.manage` for own org | No | No | No | No | No | No |
+| Role and permission management | No UI | No UI | No | No | No | No | No | No |
+| Appointment requests | No module | `appointments.view`; may confirm/cancel and assign active same-clinic doctor | Assigned waiting queue only | `appointments.view`; clinic-scoped queue; check-in requires `appointments.checkin` | No | No | No | Public request submission |
+| Consultations/patient records | No module | No module | No module | No module | No | No | No | No module |
+| Payments/ledger/exports | No module | No module | No module | No module | No | No | No module | No module |
+| Leads | No module | No module | No | No | No module | No | No | Submission not implemented |
+| Website/SEO/blog | Public site only | No admin UI | No draft UI | No | No | No SEO UI | No | Public only |
+| Product sales | No module | No module | No | No | No | No | No | No module |
+
+Authentication is available to provisioned users. Organization workspaces require active membership. Clinic settings require `clinics.manage`, enforced by middleware. Role/permission storage and lookup exist, but no role management UI or module-level grants beyond clinic settings exist. Matrix entries marked â€œNo moduleâ€ are unimplemented, not denied after a completed authorization design.
+
+
+Appointment request routes require ppointments.view; check-in additionally requires ppointments.checkin. Role and user management screens exist. Organization and clinic scoping applies to request lists, updates, doctor assignment and check-in. Other matrix entries marked ‘No module’ remain unimplemented.
+
+
+Implementation correction: user and role management screens are present under `/workspace/{organization}/settings/access`. Appointment request routes require `appointments.view`; check-in additionally requires `appointments.checkin`. Super Admin and organization-wide memberships can access all clinics in their organization. Clinic-scoped memberships are filtered for appointment lists, dashboard counts, check-in and doctor assignment.
+
+| Consultations | No module | No module | `consultations.manage` plus exact assigned-doctor check | No | No | No | No | No |
+
+Follow-up requests inherit appointment-request authorization: the assigned doctor sees their own follow-up queue; staff with appointment view permission see only authorized organization/clinic records and can confirm/cancel only pending requests. Direct actions still require server-side permission and clinic checks.
+
+| Role dashboard panels | Super Admin: organization metrics and request queue | Assigned doctor queue, visit and follow-up requests | Clinic-scoped request and arrival queues | No lead records; clear unavailable state | Public service content inventory; no SEO editing | No ledger; clear unavailable state | Active clinic booking entry points; personal visit history not connected |

@@ -10,8 +10,12 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
+    ->withCommands([\App\Console\Commands\DispatchFollowUpReminders::class])
     ->withMiddleware(function (Middleware $middleware) {
-        //
+        $middleware->alias([
+            'organization.permission' => \App\Http\Middleware\EnsureOrganizationPermission::class,
+            'workspace.role' => \App\Http\Middleware\EnsureWorkspaceRole::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //

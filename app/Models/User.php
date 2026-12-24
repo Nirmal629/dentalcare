@@ -6,11 +6,44 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class User extends Authenticatable
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasFactory, Notifiable;
+
+    public function organizations(): BelongsToMany
+    {
+        return $this->belongsToMany(Organization::class)->withPivot(['role_id', 'clinic_id', 'is_active'])->withTimestamps();
+    }
+
+    public function activeOrganizations()
+    {
+        return $this->organizations()->wherePivot('is_active', true)->where('organizations.status', 'active');
+    }
+
+    public function hasActiveMembershipIn(int $organizationId): bool
+    {
+        return $this->activeOrganizations()->where('organizations.id', $organizationId)->exists();
+    }
+
+    public function isOrganizationSuperAdmin(int $organizationId): bool
+    {
+        $membership = $this->activeOrganizations()->where('organizations.id', $organizationId)->first();
+        return $membership !== null && Role::query()->whereKey($membership->pivot->role_id)->where('key', 'super-admin')->where('organization_id', $organizationId)->exists();
+    }
+
+    public function hasPermissionInOrganization(string $permission, int $organizationId): bool
+    {
+        $membership = $this->activeOrganizations()->where('organizations.id', $organizationId)->first();
+
+        return $membership !== null && Role::query()
+            ->whereKey($membership->pivot->role_id)
+            ->where(fn ($query) => $query->whereNull('organization_id')->orWhere('organization_id', $organizationId))
+            ->whereHas('permissions', fn ($query) => $query->where('key', $permission))
+            ->exists();
+    }
 
     /**
      * The attributes that are mass assignable.
@@ -21,6 +54,7 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'must_change_password',
     ];
 
     /**
@@ -43,6 +77,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'must_change_password' => 'boolean',
         ];
     }
 }

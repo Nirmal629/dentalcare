@@ -1,0 +1,136 @@
+<?php
+
+namespace App\Http\Controllers\Doctor;
+
+use App\Http\Controllers\Controller;
+use App\Models\AppointmentRequest;
+use App\Models\Consultation;
+use App\Models\Organization;
+use App\Models\SecurityAuditLog;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
+
+class ConsultationController extends Controller
+{
+    public function edit(Organization $organization, AppointmentRequest $appointmentRequest): View
+    {
+        $this->authorizeAppointment($organization, $appointmentRequest);
+        return view('doctor.consultation', [
+            'organization' => $organization,
+            'appointmentRequest' => $appointmentRequest,
+            'consultation' => Consultation::where('appointment_request_id', $appointmentRequest->id)->first(),
+            'navItems' => [['label' => 'Overview', 'url' => route('doctor.dashboard')], ['label' => 'Waiting patients', 'url' => route('doctor.waiting'), 'active' => true]],
+        ]);
+    }
+
+    public function store(Request $request, Organization $organization, AppointmentRequest $appointmentRequest): RedirectResponse
+    {
+        $this->authorizeAppointment($organization, $appointmentRequest);
+        $data = $request->validate([
+            'diagnosis' => ['required', 'string', 'max:20000'],
+            'recommendations' => ['nullable', 'string', 'max:20000'],
+            'medicines' => ['nullable', 'string', 'max:20000'],
+            'follow_up_date' => ['nullable', 'date', 'after_or_equal:today', 'before_or_equal:+12 months'],
+            'follow_up_time' => ['nullable', 'date_format:H:i', 'required_with:follow_up_date'],
+            'follow_up_consent' => ['nullable', 'accepted'],
+        ]);
+        if (! empty($data['follow_up_date']) && ! $request->boolean('follow_up_consent')) {
+            return back()->withErrors(['follow_up_consent' => 'Record the patientâ€™s agreement before creating a follow-up request.'])->withInput();
+        }
+
+        DB::transaction(function () use ($request, $organization, $appointmentRequest, $data): void {
+            $lockedAppointment = AppointmentRequest::whereKey($appointmentRequest->id)->lockForUpdate()->firstOrFail();
+            $this->authorizeAppointment($organization, $lockedAppointment);
+            $visit = Consultation::where('appointment_request_id', $appointmentRequest->id)->lockForUpdate()->first();
+            abort_if($visit && $visit->doctor_user_id !== $request->user()->id, 404);
+            $visit ??= new Consultation([
+                'organization_id' => $organization->id,
+                'clinic_id' => $appointmentRequest->clinic_id,
+                'appointment_request_id' => $appointmentRequest->id,
+                'doctor_user_id' => $request->user()->id,
+            ]);
+            $visit->fill([
+                'diagnosis' => $data['diagnosis'],
+                'recommendations' => $data['recommendations'] ?? null,
+                'medicines' => $data['medicines'] ?? null,
+                'status' => 'completed',
+                'completed_at' => $visit->completed_at ?? now(),
+            ]);
+            $visit->save();
+            $lockedAppointment->update(['status' => 'completed']);
+
+            $followUpRecorded = false;
+            if (! empty($data['follow_up_date'])) {
+                $followUp = AppointmentRequest::where('parent_appointment_request_id', $lockedAppointment->id)->lockForUpdate()->first();
+                $followUpDateChanged = ! $followUp
+                    || $followUp->preferred_date->toDateString() !== $data['follow_up_date']
+                    || substr($followUp->preferred_time, 0, 5) !== $data['follow_up_time'];
+                abort_if($followUp && $followUp->status !== 'pending' && $followUpDateChanged, 409, 'This follow-up has already been confirmed or handled. Ask Front Desk to arrange a change.');
+
+                if (! $followUp || $followUp->status === 'pending') {
+                    $followUp ??= new AppointmentRequest([
+                        'organization_id' => $organization->id,
+                        'clinic_id' => $lockedAppointment->clinic_id,
+                        'doctor_user_id' => $request->user()->id,
+                        'reference' => 'FU-'.Str::upper(Str::random(12)),
+                        'request_type' => 'follow_up',
+                        'parent_appointment_request_id' => $lockedAppointment->id,
+                        'patient_name' => $lockedAppointment->patient_name,
+                        'patient_email' => $lockedAppointment->patient_email,
+                        'patient_phone' => $lockedAppointment->patient_phone,
+                        'service_key' => $lockedAppointment->service_key,
+                        'status' => 'pending',
+                        'contact_consent_at' => now(),
+                    ]);
+                    $followUp->fill([
+                        'preferred_date' => $data['follow_up_date'],
+                        'preferred_time' => $data['follow_up_time'],
+                        'contact_consent_at' => now(),
+                    ]);
+                    $followUp->save();
+                    $visit->update([
+                        'follow_up_date' => $data['follow_up_date'],
+                        'follow_up_time' => $data['follow_up_time'],
+                        'follow_up_consented_at' => now(),
+                    ]);
+                    $followUpRecorded = $followUpDateChanged;
+                }
+            }
+
+            SecurityAuditLog::create([
+                'organization_id' => $organization->id,
+                'actor_user_id' => $request->user()->id,
+                'action' => 'consultation.completed',
+                'subject_type' => 'Consultation',
+                'subject_id' => (string) $visit->id,
+                'metadata' => ['appointment_reference' => $appointmentRequest->reference],
+                'ip_address' => $request->ip(),
+            ]);
+            if ($followUpRecorded) {
+                SecurityAuditLog::create([
+                    'organization_id' => $organization->id,
+                    'actor_user_id' => $request->user()->id,
+                    'action' => 'consultation.follow_up_requested',
+                    'subject_type' => 'AppointmentRequest',
+                    'subject_id' => (string) $followUp->id,
+                    'metadata' => ['parent_reference' => $appointmentRequest->reference],
+                    'ip_address' => $request->ip(),
+                ]);
+            }
+        });
+
+        return redirect()->route('doctor.consultations.edit', [$organization->slug, $appointmentRequest->id])->with('status', 'Consultation saved.');
+    }
+
+    private function authorizeAppointment(Organization $organization, AppointmentRequest $appointmentRequest): void
+    {
+        abort_unless($appointmentRequest->organization_id === $organization->id, 404);
+        abort_unless($appointmentRequest->doctor_user_id === auth()->id(), 404);
+        abort_unless(in_array($appointmentRequest->status, ['present', 'completed'], true), 409, 'The patient must be checked in before consultation.');
+    }
+}
+

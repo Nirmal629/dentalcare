@@ -1,0 +1,33 @@
+# Security Report — SaaS Foundation
+
+## Implemented and tested
+
+- Organization, clinic, role, permission, role-permission and organization-user tables.
+- Composite foreign key prevents membership from referencing a clinic owned by another organization.
+- Permission lookup requires active membership in the requested organization and a role owned by it or the global catalog.
+- Session login/logout, per-email/IP attempt throttling, session regeneration/invalidation and active-membership workspace guard.
+- Clinic settings routes require the `clinics.manage` permission server-side. Cross-tenant organization URLs return 404 and missing permission returns 403.
+- CLI provisioning command creates an organization-scoped first Super Admin without public registration.
+- Synthetic multi-organization tests cover permission denial and clinic ownership integrity.
+
+## Outstanding
+
+- Password reset, MFA and privileged step-up authentication are absent.
+- No user, role or permission management screens, and no audit log, exist yet. Role-assignment escalation controls therefore remain unimplemented.
+- Fine-grained policies for business actions and permissions for appointments, clinical records, payments, exports and files are absent.
+- Tenant isolation must be enforced on every future query and command. The current foundation does not provide complete business-record isolation.
+- Platform provisioning and support access need a documented secure workflow.
+
+This is not production-ready authentication or authorization.
+
+## Appointment workflow update — 2026-12-25
+
+Appointment request list, update and check-in verify organization membership and clinic scope. Confirmation requires an active doctor membership in the organization and clinic match (or an organization-wide doctor). Check-in accepts only confirmed assigned requests, takes a row lock, records actor/time, creates a database notification for the assigned doctor and records an audit event. Automated coverage includes cross-organization and cross-clinic denial plus wrong-clinic doctor assignment. MFA and session revocation remain outstanding; no browser security workflow has been completed.
+
+Consultation records require the Doctor role, active organization membership, `consultations.manage`, and exact appointment assignment to the signed-in doctor. Cross-organization appointments return 404. Writes lock the appointment row and enforce a unique consultation per request. Audit metadata excludes diagnosis and other clinical text. Consultation pages and route rendering have automated isolated SQLite tests; browser and production privacy review remain outstanding.
+
+Follow-up requests are created only when the doctor records patient agreement. Creation/update is within the locked consultation transaction, uses the original organization and clinic, retains the assigned doctor, and records consent and an audit event without patient contact details in audit metadata. The request remains pending for staff confirmation; availability/collision checks are not implemented.
+
+Patient follow-up actions use expiring relative signed URLs, verify organization/request/type/version/status, lock the appointment request and apply each action once. Cancellation and reschedule outcomes are audited without storing clinical details. Reminder eligibility requires recorded consent and a patient email; the reminder template contains appointment logistics only. Stale uncertain mail delivery is not automatically resent. Production mail transport and browser privacy review remain outstanding.
+
+The shared dashboard hides the check-in action unless the organization role is Front Desk or Super Admin and the user has `appointments.checkin`. The route independently enforces the same roles and permission. Automated test covers the Super Admin path.

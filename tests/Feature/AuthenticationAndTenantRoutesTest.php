@@ -1,0 +1,183 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Organization;
+use App\Models\Permission;
+use App\Models\Role;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class AuthenticationAndTenantRoutesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_valid_login_opens_only_an_active_organization_workspace(): void
+    {
+        [$organization, $user] = $this->makeMember();
+
+        $this->post('/login', ['email' => $user->email, 'password' => 'correct-password'])
+            ->assertRedirect(route('superadmin.dashboard'));
+        $this->assertAuthenticatedAs($user);
+        $this->get(route('organization.dashboard', $organization->slug))->assertOk()->assertSee($organization->name);
+    }
+
+    public function test_invalid_credentials_are_rejected_and_guest_cannot_open_workspace(): void
+    {
+        [$organization] = $this->makeMember();
+
+        $this->post('/login', ['email' => 'nobody@example.test', 'password' => 'wrong-password'])
+            ->assertSessionHasErrors('email');
+        $this->get(route('organization.dashboard', $organization->slug))->assertRedirect(route('login'));
+    }
+
+    public function test_membership_deactivation_and_cross_organization_url_are_denied(): void
+    {
+        [$organization, $user] = $this->makeMember();
+        $other = Organization::create(['name' => 'Synthetic Other', 'slug' => 'synthetic-other']);
+
+        $this->actingAs($user)->get(route('organization.dashboard', $other->slug))->assertNotFound();
+
+        $organization->users()->updateExistingPivot($user->id, ['is_active' => false]);
+        auth()->logout();
+        $this->post('/login', ['email' => $user->email, 'password' => 'correct-password'])
+            ->assertSessionHasErrors('email');
+    }
+
+    public function test_logout_invalidates_authenticated_session(): void
+    {
+        [, $user] = $this->makeMember();
+        $this->actingAs($user)->post('/logout')->assertRedirect(route('login'));
+        $this->assertGuest();
+    }
+
+    public function test_clinic_admin_screen_requires_permission_and_stays_in_tenant(): void
+    {
+        [$organization, $user, $role] = $this->makeMember();
+        $permission = Permission::firstOrCreate(['key' => 'clinics.manage'], ['description' => 'Manage clinics']);
+        $other = Organization::create(['name' => 'Synthetic Other', 'slug' => 'synthetic-other']);
+
+        $this->actingAs($user)->get(route('organization.clinics.index', $organization->slug))->assertOk();
+        $this->post(route('organization.clinics.store', $organization->slug), [
+            'name' => 'Ajalganj', 'slug' => 'ajalganj', 'status' => 'active',
+        ])->assertRedirect();
+        $this->assertDatabaseHas('clinics', ['organization_id' => $organization->id, 'slug' => 'ajalganj']);
+        $this->get(route('organization.clinics.index', $other->slug))->assertNotFound();
+
+        $role->permissions()->detach($permission);
+        $this->get(route('organization.clinics.index', $organization->slug))->assertForbidden();
+    }
+
+    public function test_organization_admin_pages_use_the_shared_dashboard_shell(): void
+    {
+        [$organization, $user] = $this->makeMember();
+        $paths = [
+            route('organization.dashboard', $organization->slug),
+            route('organization.clinics.index', $organization->slug),
+            route('organization.access.index', $organization->slug),
+            route('organization.appointments.index', $organization->slug),
+            route('organization.access.audit', $organization->slug),
+        ];
+
+        foreach ($paths as $path) {
+            $this->actingAs($user)->get($path)->assertOk()->assertSee('dashboard-sidebar')->assertSee('dashboard-main')->assertSee(route('superadmin.dashboard'))->assertDontSee('workspace-bar');
+        }
+    }
+
+    public function test_super_admin_can_create_roles_and_users_with_audit_records(): void
+    {
+        [$organization, $admin] = $this->makeMember();
+        $permission = Permission::firstOrCreate(['key' => 'appointments.view'], ['description' => 'View appointments']);
+        $this->actingAs($admin)->post(route('organization.access.roles.store', $organization->slug), [
+            'name' => 'Front Desk', 'key' => 'front-desk', 'permissions' => [$permission->id],
+        ])->assertRedirect();
+        $role = \App\Models\Role::where('organization_id', $organization->id)->where('key', 'front-desk')->firstOrFail();
+
+        $this->post(route('organization.access.users.store', $organization->slug), [
+            'name' => 'Synthetic Staff', 'email' => 'staff@example.test', 'password' => 'long-test-password',
+            'password_confirmation' => 'long-test-password', 'role_id' => $role->id,
+        ])->assertRedirect();
+        $this->assertDatabaseHas('organization_user', ['organization_id' => $organization->id, 'role_id' => $role->id]);
+        $this->assertDatabaseHas('security_audit_logs', ['organization_id' => $organization->id, 'action' => 'role.created']);
+        $this->assertDatabaseHas('security_audit_logs', ['organization_id' => $organization->id, 'action' => 'user.created']);
+    }
+
+    public function test_user_management_rejects_a_role_from_another_organization(): void
+    {
+        [$organization, $admin] = $this->makeMember();
+        $other = Organization::create(['name' => 'Other Group', 'slug' => 'other-group']);
+        $otherRole = Role::create(['organization_id' => $other->id, 'name' => 'Other Admin', 'key' => 'other-admin']);
+
+        $this->actingAs($admin)->post(route('organization.access.users.store', $organization->slug), [
+            'name' => 'Synthetic Staff', 'email' => 'staff@example.test', 'password' => 'long-test-password',
+            'password_confirmation' => 'long-test-password', 'role_id' => $otherRole->id,
+        ])->assertNotFound();
+    }
+
+    public function test_initial_password_requires_change_before_workspace_access(): void
+    {
+        [$organization, $user] = $this->makeMember();
+        $user->forceFill(['must_change_password' => true])->save();
+        $this->post('/login', ['email' => $user->email, 'password' => 'correct-password'])
+            ->assertRedirect(route('password.change.edit'));
+        $this->get(route('organization.dashboard', $organization->slug))->assertRedirect(route('password.change.edit'));
+        $this->put(route('password.change.update'), [
+            'current_password' => 'correct-password', 'password' => 'replacement-password-123',
+            'password_confirmation' => 'replacement-password-123',
+        ])->assertRedirect(route('superadmin.dashboard'));
+        $this->assertFalse($user->fresh()->must_change_password);
+    }
+
+    public function test_audit_screen_requires_permission_and_is_organization_scoped(): void
+    {
+        [$organization, $user] = $this->makeMember();
+        $permission = Permission::where('key', 'audit.view')->firstOrFail();
+        $userRole = Role::whereKey($organization->users()->whereKey($user->id)->firstOrFail()->pivot->role_id)->firstOrFail();
+        $userRole->permissions()->detach($permission);
+        $this->actingAs($user)->get(route('organization.access.audit', $organization->slug))->assertForbidden();
+        $userRole->permissions()->attach($permission);
+        $this->get(route('organization.access.audit', $organization->slug))->assertOk();
+        $other = Organization::create(['name' => 'Unrelated', 'slug' => 'unrelated']);
+        $this->get(route('organization.access.audit', $other->slug))->assertNotFound();
+    }
+
+    public function test_role_dashboard_urls_are_separate_and_reject_wrong_roles(): void
+    {
+        [, $superAdmin] = $this->makeMember();
+        $this->actingAs($superAdmin)->get('/superadmin')->assertOk()->assertSee('Good to see you.');
+        $this->get('/doctor')->assertForbidden();
+    }
+
+    public function test_each_staff_and_patient_dashboard_renders_the_shared_shell(): void
+    {
+        [$organization] = $this->makeMember();
+        $dashboards = [
+            'doctor' => '/doctor',
+            'front-desk' => '/frontdesk',
+            'lead-executive' => '/lead-executive',
+            'seo-executive' => '/seo-executive',
+            'chartered-accountant' => '/chartered-accountant',
+            'patient' => '/patient',
+        ];
+
+        foreach ($dashboards as $key => $path) {
+            $role = Role::create(['organization_id' => $organization->id, 'name' => str($key)->replace('-', ' ')->title(), 'key' => $key]);
+            $user = User::factory()->create();
+            $organization->users()->attach($user, ['role_id' => $role->id, 'is_active' => true]);
+            $this->actingAs($user)->get($path)->assertOk()->assertSee('dashboard-sidebar')->assertSee('dashboard-main')->assertDontSee('workspace-bar');
+        }
+    }
+
+    private function makeMember(): array
+    {
+        $organization = Organization::create(['name' => 'Synthetic Clinic Group', 'slug' => 'synthetic-group']);
+        $role = Role::create(['organization_id' => $organization->id, 'name' => 'Super Admin', 'key' => 'super-admin']);
+        $adminPermissions = collect(['clinics.manage', 'roles.manage', 'users.manage', 'audit.view', 'appointments.view'])->map(fn ($key) => Permission::firstOrCreate(['key' => $key], ['description' => 'Synthetic test permission']));
+        $role->permissions()->attach($adminPermissions->pluck('id')->all());
+        $user = User::factory()->create(['password' => 'correct-password']);
+        $organization->users()->attach($user, ['role_id' => $role->id, 'is_active' => true]);
+
+        return [$organization, $user, $role];
+    }
+}

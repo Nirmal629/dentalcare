@@ -1,0 +1,163 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Jobs\SendFollowUpReminder;
+use App\Mail\FollowUpReminderMail;
+use App\Models\AppointmentReminderDelivery;
+use App\Models\AppointmentRequest;
+use App\Models\Organization;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\URL;
+use Tests\TestCase;
+
+class AppointmentReminderTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function tearDown(): void
+    {
+        \Illuminate\Support\Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    public function test_daily_dispatch_queues_only_eligible_five_day_followups_and_is_idempotent(): void
+    {
+        $this->travelTo(now()->startOfDay());
+        Queue::fake();
+        [$organization, $clinic] = $this->tenant();
+        $eligible = $this->followUp($organization, $clinic, ['preferred_date' => today()->addDays(5)]);
+        $this->followUp($organization, $clinic, ['preferred_date' => today()->addDays(5), 'status' => 'pending', 'reference' => 'AR-PENDING00001']);
+        $this->followUp($organization, $clinic, ['preferred_date' => today()->addDays(5), 'patient_email' => null, 'reference' => 'AR-NOEMAIL00001']);
+        $this->followUp($organization, $clinic, ['preferred_date' => today()->addDays(6), 'reference' => 'AR-WRONGDATE001']);
+
+        $this->artisan('appointments:send-follow-up-reminders')->assertSuccessful();
+        $this->artisan('appointments:send-follow-up-reminders')->assertSuccessful();
+
+        $delivery = AppointmentReminderDelivery::where('appointment_request_id', $eligible->id)->firstOrFail();
+        $this->assertSame('queued', $delivery->status);
+        $this->assertDatabaseCount('appointment_reminder_deliveries', 1);
+        Queue::assertPushed(SendFollowUpReminder::class, 1);
+    }
+
+    public function test_reminder_job_sends_minimal_email_and_records_delivery(): void
+    {
+        Mail::fake();
+        [$organization, $clinic] = $this->tenant();
+        $followUp = $this->followUp($organization, $clinic, ['preferred_date' => today()->addDays(5)]);
+        $delivery = AppointmentReminderDelivery::create([
+            'organization_id' => $organization->id, 'appointment_request_id' => $followUp->id,
+            'reminder_type' => 'follow_up_five_day', 'channel' => 'email', 'scheduled_for' => $followUp->preferred_date,
+            'status' => 'queued', 'queued_at' => now(),
+        ]);
+
+        (new SendFollowUpReminder($delivery->id))->handle();
+
+        Mail::assertSent(FollowUpReminderMail::class, function (FollowUpReminderMail $mail) use ($followUp): bool {
+            $this->assertTrue($mail->hasTo($followUp->patient_email));
+            $body = $mail->render();
+            $this->assertStringContainsString('Review appointment', $body);
+            $this->assertStringNotContainsString('diagnosis', strtolower($body));
+            $this->assertMatchesRegularExpression('/href="https?:\/\//', $body);
+            preg_match('/href="([^"]+)"/', $body, $matches);
+            $this->get(html_entity_decode($matches[1]))->assertOk();
+            return true;
+        });
+        $this->assertDatabaseHas('appointment_reminder_deliveries', ['id' => $delivery->id, 'status' => 'sent', 'attempts' => 1]);
+    }
+
+    public function test_job_suppresses_followup_that_changed_after_queueing(): void
+    {
+        Mail::fake();
+        [$organization, $clinic] = $this->tenant();
+        $followUp = $this->followUp($organization, $clinic, ['preferred_date' => today()->addDays(5)]);
+        $delivery = AppointmentReminderDelivery::create([
+            'organization_id' => $organization->id, 'appointment_request_id' => $followUp->id,
+            'reminder_type' => 'follow_up_five_day', 'channel' => 'email', 'scheduled_for' => $followUp->preferred_date,
+            'status' => 'queued', 'queued_at' => now(),
+        ]);
+        $followUp->update(['status' => 'cancelled']);
+
+        (new SendFollowUpReminder($delivery->id))->handle();
+
+        Mail::assertNothingSent();
+        $this->assertDatabaseHas('appointment_reminder_deliveries', ['id' => $delivery->id, 'status' => 'suppressed']);
+    }
+
+    public function test_signed_patient_cancel_is_audited_and_can_only_be_used_once(): void
+    {
+        [$organization, $clinic] = $this->tenant();
+        $followUp = $this->followUp($organization, $clinic, ['preferred_date' => today()->addDays(5)]);
+        $url = $this->manageUrl($organization, $followUp, 'appointments.followups.cancel');
+        $manageUrl = $this->manageUrl($organization, $followUp, 'appointments.followups.manage');
+        $this->get($manageUrl)->assertOk();
+
+        $this->post($url)->assertRedirect(route('appointments.followups.result'));
+        $this->assertDatabaseHas('appointment_requests', ['id' => $followUp->id, 'status' => 'cancelled', 'reminder_action' => 'cancelled']);
+        $this->assertDatabaseHas('security_audit_logs', ['action' => 'patient.follow_up_cancelled', 'subject_id' => (string) $followUp->id]);
+        $this->post($url)->assertStatus(409);
+    }
+
+    public function test_signed_patient_reschedule_requires_new_front_desk_confirmation_and_invalidates_old_link(): void
+    {
+        [$organization, $clinic] = $this->tenant();
+        $followUp = $this->followUp($organization, $clinic, ['preferred_date' => today()->addDays(5)]);
+        $url = $this->manageUrl($organization, $followUp, 'appointments.followups.reschedule');
+        $newDate = today()->addDays(12)->toDateString();
+
+        $this->post($url, ['preferred_date' => $newDate, 'preferred_time' => '14:30'])->assertRedirect(route('appointments.followups.result'));
+        $followUp->refresh();
+        $this->assertSame($newDate, $followUp->preferred_date->toDateString());
+        $this->assertSame('14:30', $followUp->preferred_time);
+        $this->assertSame('pending', $followUp->status);
+        $this->assertSame('rescheduled', $followUp->reminder_action);
+        $this->assertSame(1, $followUp->reminder_token_version);
+        $this->assertDatabaseHas('security_audit_logs', ['action' => 'patient.follow_up_reschedule_requested', 'subject_id' => (string) $followUp->id]);
+        $this->post($url, ['preferred_date' => today()->addDays(13)->toDateString(), 'preferred_time' => '15:00'])->assertForbidden();
+    }
+
+    public function test_expired_and_cross_organization_signed_links_are_rejected(): void
+    {
+        [$organization, $clinic] = $this->tenant();
+        $otherOrganization = Organization::create(['name' => 'Other Group', 'slug' => 'other-group']);
+        $followUp = $this->followUp($organization, $clinic, ['preferred_date' => today()->addDays(5)]);
+        $expired = URL::temporarySignedRoute('appointments.followups.manage', now()->subMinute(), [
+            'organization' => $organization->slug, 'appointmentRequest' => $followUp->id, 'version' => 0,
+        ], false);
+        $this->get($expired)->assertForbidden();
+        $wrongTenant = URL::temporarySignedRoute('appointments.followups.manage', now()->addDay(), [
+            'organization' => $otherOrganization->slug, 'appointmentRequest' => $followUp->id, 'version' => 0,
+        ], false);
+        $this->get($wrongTenant)->assertNotFound();
+    }
+
+    private function tenant(): array
+    {
+        $organization = Organization::create(['name' => 'Synthetic Group', 'slug' => 'synthetic-group']);
+        $clinic = $organization->clinics()->create(['name' => 'Synthetic Clinic', 'slug' => 'synthetic-clinic']);
+        return [$organization, $clinic];
+    }
+
+    private function followUp(Organization $organization, $clinic, array $overrides = []): AppointmentRequest
+    {
+        static $sequence = 0;
+        $sequence++;
+        return AppointmentRequest::create(array_merge([
+            'organization_id' => $organization->id, 'clinic_id' => $clinic->id,
+            'reference' => sprintf('AR-SYNTH%08d', $sequence), 'request_type' => 'follow_up',
+            'patient_name' => 'Synthetic Patient', 'patient_email' => 'patient@example.test', 'patient_phone' => '9999999999',
+            'preferred_date' => today()->addDays(5), 'preferred_time' => '10:30', 'status' => 'confirmed',
+            'contact_consent_at' => now(), 'confirmed_at' => now(),
+        ], $overrides));
+    }
+
+    private function manageUrl(Organization $organization, AppointmentRequest $followUp, string $route): string
+    {
+        return URL::temporarySignedRoute($route, $followUp->preferred_date->copy()->endOfDay()->addDays(2), [
+            'organization' => $organization->slug, 'appointmentRequest' => $followUp->id,
+            'version' => $followUp->reminder_token_version,
+        ], false);
+    }
+}

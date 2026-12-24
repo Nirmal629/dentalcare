@@ -1,0 +1,23 @@
+﻿# Database Schema Assessment
+
+## Applied schema
+
+- `users`: authenticated accounts, password reset fields, `must_change_password`.
+- `organizations`, `clinics`: tenant hierarchy; clinic slug unique within organization.
+- `roles`, `permissions`, `permission_role`, `organization_user`: organization roles, permission catalog/grants and active membership with optional clinic scope. Composite foreign key protects organization/clinic consistency.
+- `security_audit_logs`: actor, action, subject, metadata and IP; organization scoped.
+- `appointment_requests`: consent timestamp, preferred date/time, status, handler, assigned doctor, confirmation and check-in timestamps; organization/clinic scoped.
+- `notifications`: Laravel database notifications; doctor receives check-in event.
+- Existing Laravel cache, jobs and sessions tables remain configured.
+
+`php artisan migrate:status` on configured MySQL reports all fifteen project migrations as applied. No destructive schema operation was run during this work. Appointment availability/overlap constraints, invoices and ledger tables do not exist yet.
+
+## Consultation records
+
+`consultations` stores one record per appointment request (`appointment_request_id` unique), organization, clinic, assigned doctor, diagnosis, recommendations, medicines, completion state and timestamp. Indexes support organization/doctor and organization/clinic views. Clinical content is intentionally excluded from security audit metadata. Medication fields are unstructured at present; prescription entities are not implemented.
+
+## Follow-up appointment request
+
+Appointment requests now have `request_type` (`standard` or `follow_up`) and an optional self-referencing parent request. A follow-up is linked to its completed visit's request and begins `pending`, with explicit consent timestamp, preferred date/time, clinic and assigned doctor. A composite index supports doctor follow-up queues. Confirmation remains a Front Desk action; no slot reservation or collision enforcement exists.
+
+Follow-up requests also hold reminder action/time and token version state for one-time patient self-service actions. `appointment_reminder_deliveries` records organization, request, reminder type, channel, scheduled date, status, attempt count, queue/attempt/sent timestamps and a non-sensitive error code. A unique appointment/type/channel/date constraint provides idempotency. Stale `sending` records become `unknown` instead of being automatically retried because transport outcome may be uncertain.

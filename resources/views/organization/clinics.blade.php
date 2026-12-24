@@ -1,0 +1,15 @@
+@extends('dashboard.layout')
+@section('title', 'Clinics')
+@section('heading', 'Clinic locations')
+@section('intro', 'Manage the locations and availability state for this organization.')
+@section('content')
+@if(session('status'))<div class="workspace-success dashboard-alert" role="status">{{ session('status') }}</div>@endif
+@if($errors->any())<div class="workspace-error dashboard-alert" role="alert">{{ $errors->first() }}</div>@endif
+<div class="dashboard-metrics admin-metrics"><article><span>Total clinics</span><strong>{{ $clinics->count() }}</strong><small>Organization locations</small></article><article><span>Active</span><strong>{{ $clinics->where('status', 'active')->count() }}</strong><small>Available in the workspace</small></article><article><span>Inactive</span><strong>{{ $clinics->where('status', 'inactive')->count() }}</strong><small>Hidden from new requests</small></article></div>
+<section class="dashboard-card admin-section"><div class="dashboard-card-heading"><div><p class="eyebrow">Location setup</p><h2>Add a clinic</h2></div></div>
+    <form class="admin-form" method="post" action="{{ route('organization.clinics.store', $organization->slug) }}">@csrf<div class="admin-field-grid admin-field-grid-three"><label>Clinic name<input name="name" required maxlength="160" placeholder="Clinic location name"></label><label>URL key<input name="slug" required pattern="[A-Za-z0-9_-]+" maxlength="100" placeholder="location-key"><small>Used in clinic booking URLs.</small></label><label>Status<select name="status"><option value="active">Active</option><option value="inactive">Inactive</option></select></label></div><button class="button button-primary" type="submit">Add clinic</button></form>
+</section>
+<section class="dashboard-card admin-section"><div class="dashboard-card-heading"><div><p class="eyebrow">Organization locations</p><h2>Configured clinics</h2></div><span class="admin-count">{{ $clinics->count() }} locations</span></div>
+    <div class="clinic-admin-list">@forelse($clinics as $clinic)<form class="clinic-admin-row" method="post" action="{{ route('organization.clinics.update', [$organization->slug, $clinic->id]) }}">@csrf @method('put')<div class="clinic-row-title"><span class="clinic-monogram">{{ mb_substr($clinic->name, 0, 1) }}</span><span><strong>{{ $clinic->name }}</strong><small>/book/{{ $organization->slug }}/{{ $clinic->slug }}</small></span></div><label>Clinic name<input name="name" value="{{ $clinic->name }}" required maxlength="160"></label><label>URL key<input name="slug" value="{{ $clinic->slug }}" required pattern="[A-Za-z0-9_-]+" maxlength="100"></label><label>Status<select name="status"><option value="active" @selected($clinic->status === 'active')>Active</option><option value="inactive" @selected($clinic->status === 'inactive')>Inactive</option></select></label><button class="button button-small button-secondary" type="submit">Save changes</button></form>@empty<div class="dashboard-empty"><strong>No clinics configured</strong><p>Add a clinic location to set up its workspace.</p></div>@endforelse</div>
+</section>
+@endsection
