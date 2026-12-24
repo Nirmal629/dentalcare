@@ -91,3 +91,9 @@ REQ-032â€“035 implementation update: consented public enquiries now persist
 
 Final lead slice validation update: isolated SQLite suite passed 47 tests / 362 assertions; Vite build passed; lead route list passed. Existing port 8193 serves `/contact/` with HTTP 200. The local MySQL database currently has one active organization and zero active clinics, so the contact form displays its configured-clinic fallback until a Super Admin activates/adds a clinic. Migration 000013 is applied and all 17 migration entries report `Ran`. No browser interaction beyond the local GET check or external delivery was performed.
 
+
+### REQ-033 through REQ-035 ? clinic caller preferences
+
+Super Admins with leads.view and leads.manage can update their permitted clinics from Leads > Automatic caller assignment via PUT /workspace/{organization}/leads/routing/{clinic}. Organization.settings.lead_routing stores ordered caller IDs by clinic. No migration required. New enquiries use the first eligible caller or the shared queue. Eligibility depends on active membership, clinic, role and both permissions. This resolves the caller settings portion of OD-007. Website domain administration remains open.
+
+LeadPipelineTest covers fallback after clinic reassignment, notification exclusion, unauthorized settings changes and invalid clinic selection. SQLite in memory, vendor/bin/phpunit --stop-on-failure, 48 passed, 379 assertions, zero failed or skipped. Browser UAT and concurrent MySQL requests remain unverified.

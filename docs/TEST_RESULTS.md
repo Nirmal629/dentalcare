@@ -83,3 +83,9 @@ Lead workflow validation: isolated SQLite PHPUnit suite â€” 46 passed, 355 
 
 Final lead slice validation update: isolated SQLite `vendor/bin/phpunit --testdox` â€” 47 passed, 363 assertions, 0 failed/skipped. Vite production build passed. `http://127.0.0.1:8193/contact/` returned HTTP 200; the online form is intentionally unavailable in this local database because it has no active clinic configured. Migration 000013 is applied locally and all 17 migration entries show `Ran`. No external message was sent.
 
+
+### REQ-033 through REQ-035 ? clinic caller preferences
+
+Super Admins with leads.view and leads.manage can update their permitted clinics from Leads > Automatic caller assignment via PUT /workspace/{organization}/leads/routing/{clinic}. Organization.settings.lead_routing stores ordered caller IDs by clinic. No migration required. New enquiries use the first eligible caller or the shared queue. Eligibility depends on active membership, clinic, role and both permissions. This resolves the caller settings portion of OD-007. Website domain administration remains open.
+
+LeadPipelineTest covers fallback after clinic reassignment, notification exclusion, unauthorized settings changes and invalid clinic selection. SQLite in memory, vendor/bin/phpunit --stop-on-failure, 48 passed, 379 assertions, zero failed or skipped. Browser UAT and concurrent MySQL requests remain unverified.

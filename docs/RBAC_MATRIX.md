@@ -25,3 +25,9 @@ Implementation correction: user and role management screens are present under `/
 Follow-up requests inherit appointment-request authorization: the assigned doctor sees their own follow-up queue; staff with appointment view permission see only authorized organization/clinic records and can confirm/cancel only pending requests. Direct actions still require server-side permission and clinic checks.
 
 | Role dashboard panels | Super Admin: organization metrics and request queue | Assigned doctor queue, visit and follow-up requests | Clinic-scoped request and arrival queues | No lead records; clear unavailable state | Public service content inventory; no SEO editing | No ledger; clear unavailable state | Active clinic booking entry points; personal visit history not connected |
+
+### REQ-033 through REQ-035 ? clinic caller preferences
+
+Super Admins with leads.view and leads.manage can update their permitted clinics from Leads > Automatic caller assignment via PUT /workspace/{organization}/leads/routing/{clinic}. Organization.settings.lead_routing stores ordered caller IDs by clinic. No migration required. New enquiries use the first eligible caller or the shared queue. Eligibility depends on active membership, clinic, role and both permissions. This resolves the caller settings portion of OD-007. Website domain administration remains open.
+
+LeadPipelineTest covers fallback after clinic reassignment, notification exclusion, unauthorized settings changes and invalid clinic selection. SQLite in memory, vendor/bin/phpunit --stop-on-failure, 48 passed, 379 assertions, zero failed or skipped. Browser UAT and concurrent MySQL requests remain unverified.

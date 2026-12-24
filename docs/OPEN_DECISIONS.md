@@ -19,3 +19,9 @@ Follow-up scheduling currently records patient-agreed preferred date/time as a p
 Patient identity policy remains open: no automatic merge is performed because shared phone/email and name collisions can link the wrong clinical history. Staff can explicitly choose an existing profile from the same clinic or create one at confirmation. Legacy appointment-to-patient reconciliation and any cross-clinic identity sharing need an approved clinic workflow before backfill.
 
 Local setup note: lead tests use synthetic organizations, clinics and roles. The shared local MySQL workspace currently has no active clinic, so no real lead form can submit until one is configured. Do not seed clinic or patient data without owner-provided details.
+
+### REQ-033 through REQ-035 ? clinic caller preferences
+
+Super Admins with leads.view and leads.manage can update their permitted clinics from Leads > Automatic caller assignment via PUT /workspace/{organization}/leads/routing/{clinic}. Organization.settings.lead_routing stores ordered caller IDs by clinic. No migration required. New enquiries use the first eligible caller or the shared queue. Eligibility depends on active membership, clinic, role and both permissions. This resolves the caller settings portion of OD-007. Website domain administration remains open.
+
+LeadPipelineTest covers fallback after clinic reassignment, notification exclusion, unauthorized settings changes and invalid clinic selection. SQLite in memory, vendor/bin/phpunit --stop-on-failure, 48 passed, 379 assertions, zero failed or skipped. Browser UAT and concurrent MySQL requests remain unverified.

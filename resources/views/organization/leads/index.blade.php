@@ -3,6 +3,31 @@
 @section('heading', 'Website enquiries')
 @section('intro', 'Review consented enquiries, assign a caller and keep follow-up outcomes in one place.')
 @section('content')
+@if($errors->any())<p role="alert" class="dashboard-alert">{{ $errors->first() }}</p>@endif
+@if($routingClinics->isNotEmpty())
+<details class="dashboard-card admin-section" @if($errors->any()) open @endif>
+    <summary><strong>Automatic caller assignment</strong></summary>
+    <p>New enquiries go to the primary caller, then to the backup if the primary loses access. Leave both blank to use the shared queue.</p>
+    @foreach($routingClinics as $clinic)
+        <form class="lead-assign-form" method="post" action="{{ route('organization.leads.routing', [$organization->slug, $clinic->id]) }}">
+            @csrf @method('put')
+            <strong>{{ $clinic->name }}</strong>
+            @foreach(['primary', 'backup'] as $position => $field)
+                <label>{{ ucfirst($field) }}
+                    <select name="{{ $field }}">
+                        <option value="">None</option>
+                        @foreach($assignees as $person)
+                            @continue($person->pivot->clinic_id && $person->pivot->clinic_id != $clinic->id)
+                            <option value="{{ $person->id }}" @selected(data_get($organization->settings, "lead_routing.$clinic->id.$position") == $person->id)>{{ $person->name }}</option>
+                        @endforeach
+                    </select>
+                </label>
+            @endforeach
+            <button class="button button-small" type="submit">Save preferences</button>
+        </form>
+    @endforeach
+</details>
+@endif
 @if(session('status'))<div class="workspace-success dashboard-alert" role="status">{{ session('status') }}</div>@endif
 <section class="dashboard-card admin-section"><div class="dashboard-card-heading"><div><p class="eyebrow">Lead operations</p><h2>Enquiry queue</h2></div><span class="admin-count">{{ $leads->total() }} records</span></div>
     <div class="audit-table-wrap"><table class="audit-table admin-table lead-table"><thead><tr><th>Enquiry</th><th>Contact</th><th>Source</th><th>Clinic</th><th>Assigned caller</th><th>Status</th><th></th></tr></thead><tbody>

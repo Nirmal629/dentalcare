@@ -25,3 +25,9 @@ Appointment requests now have `request_type` (`standard` or `follow_up`) and an 
 Follow-up requests also hold reminder action/time and token version state for one-time patient self-service actions. `appointment_reminder_deliveries` records organization, request, reminder type, channel, scheduled date, status, attempt count, queue/attempt/sent timestamps and a non-sensitive error code. A unique appointment/type/channel/date constraint provides idempotency. Stale `sending` records become `unknown` instead of being automatically retried because transport outcome may be uncertain.
 
 Patient profiles are created manually or from appointment details when an authorized staff member confirms a request. Staff can explicitly link an appointment to an existing profile in the same clinic. No automatic identity merge is performed. Historical requests created before this migration remain unlinked until staff reconciles them.
+
+### REQ-033 through REQ-035 ? clinic caller preferences
+
+Super Admins with leads.view and leads.manage can update their permitted clinics from Leads > Automatic caller assignment via PUT /workspace/{organization}/leads/routing/{clinic}. Organization.settings.lead_routing stores ordered caller IDs by clinic. No migration required. New enquiries use the first eligible caller or the shared queue. Eligibility depends on active membership, clinic, role and both permissions. This resolves the caller settings portion of OD-007. Website domain administration remains open.
+
+LeadPipelineTest covers fallback after clinic reassignment, notification exclusion, unauthorized settings changes and invalid clinic selection. SQLite in memory, vendor/bin/phpunit --stop-on-failure, 48 passed, 379 assertions, zero failed or skipped. Browser UAT and concurrent MySQL requests remain unverified.

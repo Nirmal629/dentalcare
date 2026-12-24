@@ -34,7 +34,12 @@ class PublicLeadController extends Controller
         $clinic = Clinic::query()->whereKey($data['clinic_id'])->where('organization_id', $organization->id)->where('status', 'active')->firstOrFail();
 
         $lead = DB::transaction(function () use ($request, $organization, $clinic, $data): Lead {
+            $team = $organization->leadTeam($clinic->id)->get(['users.*', 'roles.key as team_role']);
+            $callers = $team->where('team_role', 'lead-executive')->keyBy('id');
+            $caller = collect(data_get($organization->settings, 'lead_routing.'.$clinic->id, []))
+                ->first(fn ($id) => $callers->has($id));
             $lead = Lead::create([
+                'assigned_to' => $caller,
                 'organization_id' => $organization->id,
                 'clinic_id' => $clinic->id,
                 'reference' => 'LD-'.Str::upper(Str::random(12)),
@@ -45,7 +50,7 @@ class PublicLeadController extends Controller
                 'source' => 'website',
                 'source_url' => $this->sourceUrl($request),
                 'contact_consent_at' => now(),
-                'status' => 'new',
+                'status' => $caller ? 'assigned' : 'new',
             ]);
             SecurityAuditLog::create([
                 'organization_id' => $organization->id,
@@ -53,22 +58,12 @@ class PublicLeadController extends Controller
                 'action' => 'lead.website_enquiry_received',
                 'subject_type' => 'Lead',
                 'subject_id' => (string) $lead->id,
-                'metadata' => ['reference' => $lead->reference, 'source' => $lead->source],
+                'metadata' => ['reference' => $lead->reference, 'source' => $lead->source, 'assigned_to' => $caller],
                 'ip_address' => $request->ip(),
             ]);
 
-            DB::afterCommit(function () use ($organization, $lead): void {
-                $recipients = User::query()
-                    ->join('organization_user', 'organization_user.user_id', '=', 'users.id')
-                    ->join('roles', 'roles.id', '=', 'organization_user.role_id')
-                    ->where('organization_user.organization_id', $organization->id)
-                    ->where('organization_user.is_active', true)
-                    ->where('roles.organization_id', $organization->id)
-                    ->whereIn('roles.key', ['lead-executive', 'super-admin'])
-                    ->select('users.*')->get();
-                Notification::send($recipients, new WebsiteLeadReceived($lead));
-            });
-
+            $recipients = $team->filter(fn ($user) => ! $caller || $user->id === $caller || $user->team_role === 'super-admin');
+            Notification::send($recipients, new WebsiteLeadReceived($lead));
             return $lead;
         });
 

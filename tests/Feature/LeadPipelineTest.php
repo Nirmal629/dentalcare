@@ -115,6 +115,35 @@ class LeadPipelineTest extends TestCase
         $this->get(route('organization.leads.show', [$organization->slug, $otherLead->id]))->assertNotFound();
     }
 
+    public function test_clinic_routing_falls_back_and_excludes_ineligible_callers(): void
+    {
+        [$org, $clinic, $primary, $admin] = $this->tenantWithLeads('clinic.example.test');
+        $other = $org->clinics()->create(['name' => 'Other', 'slug' => 'other']);
+        $backup = User::factory()->create();
+        $role = Role::where('key', 'lead-executive')->firstOrFail();
+        $org->users()->attach($backup, ['role_id' => $role->id, 'is_active' => true]);
+        $url = route('organization.leads.routing', [$org->slug, $clinic->id]);
+        $this->actingAs($primary)->put($url, [])->assertForbidden();
+        $this->actingAs($admin)->get(route('organization.leads.index', $org->slug))->assertOk()->assertSee('Automatic caller assignment');
+        $this->put($url, ['primary' => $admin->id])->assertSessionHasErrors('primary');
+        $this->put($url, ['primary' => $primary->id, 'backup' => $backup->id])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('security_audit_logs', ['action' => 'lead.routing_updated']);
+        $payload = ['clinic_id' => $clinic->id, 'full_name' => 'Example', 'phone' => '123456789', 'message' => 'Example', 'contact_consent' => 'yes'];
+        $this->post('http://clinic.example.test/leads', $payload)->assertRedirect();
+        $this->assertSame($primary->id, Lead::firstOrFail()->assigned_to);
+        $this->assertSame(0, $backup->notifications()->count());
+        $org->users()->updateExistingPivot($primary->id, ['clinic_id' => $other->id]);
+        $this->post('http://clinic.example.test/leads', $payload)->assertRedirect();
+        $this->assertSame($backup->id, Lead::orderByDesc('id')->first()->assigned_to);
+        $this->assertSame(1, $primary->notifications()->count());
+        $this->assertSame(1, $backup->notifications()->count());
+        $org->users()->updateExistingPivot($backup->id, ['clinic_id' => $clinic->id]);
+        $this->actingAs($backup)->post(route('organization.leads.calls.store', [$org->slug, Lead::max('id')]), [
+            'selected_clinic_id' => $other->id, 'outcome' => 'answered',
+        ])->assertNotFound();
+        $this->assertDatabaseCount('lead_call_logs', 0);
+    }
+
     private function tenant(string $slug, string $host): Organization
     {
         return Organization::create(['name' => str($slug)->headline(), 'slug' => $slug, 'settings' => ['website_domains' => [$host]]]);

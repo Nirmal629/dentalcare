@@ -22,3 +22,9 @@ Latest automated run: 25 passed, 175 assertions. Browser workflows and concurren
 Patient database test cases: confirming a new appointment creates and links a profile; existing same-clinic profile links by patient number; other-organization or other-clinic numbers are rejected; patient directory and profile routes require permission and clinic scope; staff create/update writes audit entries; doctors see only prior linked visits assigned to themselves.
 
 Lead workflow cases: contact-page domain resolution shows only the matching tenant clinic; unmapped multi-tenant hosts do not display another clinic; contact submission requires consent; cross-tenant clinic IDs are rejected; source path is captured; active Lead Executives/Super Admins get in-app alerts; assignees log calls and clinic selection; cross-tenant lead URLs are denied.
+
+### REQ-033 through REQ-035 ? clinic caller preferences
+
+Super Admins with leads.view and leads.manage can update their permitted clinics from Leads > Automatic caller assignment via PUT /workspace/{organization}/leads/routing/{clinic}. Organization.settings.lead_routing stores ordered caller IDs by clinic. No migration required. New enquiries use the first eligible caller or the shared queue. Eligibility depends on active membership, clinic, role and both permissions. This resolves the caller settings portion of OD-007. Website domain administration remains open.
+
+LeadPipelineTest covers fallback after clinic reassignment, notification exclusion, unauthorized settings changes and invalid clinic selection. SQLite in memory, vendor/bin/phpunit --stop-on-failure, 48 passed, 379 assertions, zero failed or skipped. Browser UAT and concurrent MySQL requests remain unverified.

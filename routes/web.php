@@ -100,6 +100,7 @@ Route::middleware(['auth', \App\Http\Middleware\RequirePasswordChange::class, En
     ->prefix('/workspace/{organization:slug}/leads')->name('organization.leads.')
     ->group(function (): void {
         Route::get('/', [OrganizationLeadController::class, 'index'])->name('index');
+        Route::put('/routing/{clinic}', [OrganizationLeadController::class, 'routing'])->middleware('organization.permission:leads.manage')->name('routing');
         Route::get('/{lead}', [OrganizationLeadController::class, 'show'])->name('show');
         Route::put('/{lead}/assignment', [OrganizationLeadController::class, 'assign'])->middleware('organization.permission:leads.manage')->name('assign');
         Route::post('/{lead}/calls', [OrganizationLeadController::class, 'logCall'])->middleware('organization.permission:leads.manage')->name('calls.store');

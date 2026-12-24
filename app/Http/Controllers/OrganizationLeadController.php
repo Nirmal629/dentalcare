@@ -29,12 +29,50 @@ class OrganizationLeadController extends Controller
 
         return view('organization.leads.index', [
             'organization' => $organization,
+            'routingClinics' => $canManageLeads && $request->user()->isOrganizationSuperAdmin($organization->id)
+                ? $organization->clinics()->where('status', 'active')->when($membership->clinic_id, fn ($q) => $q->whereKey($membership->clinic_id))->orderBy('name')->get()
+                : collect(),
             'leads' => $leads->with(['clinic', 'assignee', 'selectedClinic'])->latest()->paginate(25)->withQueryString(),
             'assignees' => $assignees,
             'canManageLeads' => $canManageLeads,
             'isSuperAdmin' => $request->user()->isOrganizationSuperAdmin($organization->id),
             'navItems' => $this->navigation($organization),
         ]);
+    }
+
+    public function routing(Request $request, Organization $organization, int $clinic): RedirectResponse
+    {
+        abort_unless($request->user()->isOrganizationSuperAdmin($organization->id), 403);
+        $membership = $organization->users()->whereKey($request->user()->id)->firstOrFail()->pivot;
+        abort_if($membership->clinic_id && (int) $membership->clinic_id !== $clinic, 404);
+        $data = $request->validate([
+            'primary' => ['nullable', 'integer', 'min:1', 'required_with:backup'],
+            'backup' => ['nullable', 'integer', 'min:1', 'different:primary'],
+        ]);
+        DB::transaction(function () use ($organization, $clinic, $request, $data) {
+            $tenant = Organization::whereKey($organization->id)->lockForUpdate()->firstOrFail();
+            $tenant->clinics()->whereKey($clinic)->where('status', 'active')->firstOrFail();
+            $ids = array_map('intval', array_filter([$data['primary'] ?? null, $data['backup'] ?? null]));
+            $eligible = $tenant->leadTeam($clinic)->where('roles.key', 'lead-executive')->pluck('users.id')->all();
+            if (array_diff($ids, $eligible) || count(array_unique($ids)) !== count($ids)) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['primary' => 'Select distinct active callers authorized for this clinic.']);
+            }
+            $settings = $tenant->settings ?? [];
+            if ($ids) {
+                $settings['lead_routing'][$clinic] = $ids;
+            } else {
+                unset($settings['lead_routing'][$clinic]);
+            }
+            if ($settings === ($tenant->settings ?? [])) return;
+            $tenant->update(['settings' => $settings]);
+            SecurityAuditLog::create([
+                'organization_id' => $tenant->id, 'actor_user_id' => $request->user()->id,
+                'action' => 'lead.routing_updated', 'subject_type' => 'Clinic', 'subject_id' => (string) $clinic,
+                'metadata' => ['caller_ids' => $ids], 'ip_address' => $request->ip(),
+            ]);
+        });
+
+        return back()->with('status', 'Caller preferences saved for future enquiries.');
     }
 
     public function show(Request $request, Organization $organization, int $lead): View
@@ -62,12 +100,14 @@ class OrganizationLeadController extends Controller
         $record = $this->scopedLeads($request, $organization, (int) $membership->clinic_id)->whereKey($lead)->firstOrFail();
         $data = $request->validate(['assigned_to' => ['required', 'integer']]);
         if (! $request->user()->isOrganizationSuperAdmin($organization->id)) abort_unless((int) $data['assigned_to'] === (int) $request->user()->id, 403);
-        $assignee = $organization->users()->whereKey($data['assigned_to'])->wherePivot('is_active', true)->firstOrFail();
+        $assignee = $organization->leadTeam($record->clinic_id)->whereKey($data['assigned_to'])->wherePivot('is_active', true)->firstOrFail(['users.*']);
         abort_unless(Role::whereKey($assignee->pivot->role_id)->where('organization_id', $organization->id)->where('key', 'lead-executive')->exists(), 422, 'Choose an active Lead Executive in this organization.');
         abort_unless(! $assignee->pivot->clinic_id || (int) $assignee->pivot->clinic_id === (int) $record->clinic_id, 422, 'Choose a caller assigned to this clinic.');
 
         DB::transaction(function () use ($request, $organization, $record, $assignee): void {
             $locked = Lead::whereKey($record->id)->where('organization_id', $organization->id)->lockForUpdate()->firstOrFail();
+            abort_if($locked->assigned_to && $locked->assigned_to !== $request->user()->id && ! $request->user()->isOrganizationSuperAdmin($organization->id), 409);
+            if ($locked->assigned_to === $assignee->id) return;
             $locked->update(['assigned_to' => $assignee->id, 'status' => in_array($locked->status, ['new', 'assigned'], true) ? 'assigned' : $locked->status]);
             $this->audit($request, $organization, $locked, 'lead.assigned', ['assigned_to' => $assignee->id]);
             DB::afterCommit(fn () => User::find($assignee->id)?->notify(new LeadAssigned($locked->fresh(['organization']))));
@@ -86,10 +126,11 @@ class OrganizationLeadController extends Controller
             'selected_clinic_id' => ['nullable', 'integer'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
-        if (! empty($data['selected_clinic_id'])) $organization->clinics()->whereKey($data['selected_clinic_id'])->where('status', 'active')->firstOrFail();
+        if (isset($data['selected_clinic_id'])) $organization->clinics()->when($membership->clinic_id, fn ($q) => $q->whereKey($membership->clinic_id))->whereKey($data['selected_clinic_id'])->where('status', 'active')->firstOrFail();
 
         DB::transaction(function () use ($request, $organization, $record, $data): void {
             $locked = Lead::whereKey($record->id)->where('organization_id', $organization->id)->lockForUpdate()->firstOrFail();
+            abort_unless($locked->assigned_to === $request->user()->id || $request->user()->isOrganizationSuperAdmin($organization->id), 403);
             $calledAt = now();
             LeadCallLog::create([
                 'organization_id' => $organization->id,
