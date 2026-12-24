@@ -1743,8 +1743,41 @@ body { background:#fbfcfa; color:#173d39; }
 .patient-history-list article small { color:#82928c; font-size:10px; line-height:1.45; }
 .patient-history-list article p { margin:0; color:#536b63; font-size:11px; line-height:1.5; }
 .doctor-patient-history { margin-top:14px; }
+.lead-honeypot { position:absolute!important; width:1px!important; height:1px!important; overflow:hidden!important; clip:rect(0,0,0,0)!important; white-space:nowrap!important; }
+.lead-contact-consent { display:flex; align-items:flex-start; gap:9px; color:#63786f; font-size:11px; line-height:1.5; }
+.lead-contact-consent input { width:16px; height:16px; flex:none; margin:1px 0 0; accent-color:#087866; }
+.lead-public-success { margin:0 0 14px; }
+.lead-table td small { max-width:210px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.lead-source { display:inline-flex; padding:4px 7px; border:1px solid #dcebe3; border-radius:12px; color:#087363; background:#f5faf7; font-size:9px; font-weight:700; text-transform:uppercase; }
+.lead-assign-form { display:grid; gap:5px; margin-top:8px; }
+.lead-assign-form select,.lead-assignment-panel select { width:100%; min-width:140px; padding:7px 8px; border:1px solid #d6e4dd; border-radius:6px; color:#31564b; background:#fff; font-size:10px; }
+.lead-assign-form .button { justify-self:start; }
+.lead-detail-grid { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(280px,.85fr); align-items:start; gap:14px; }
+.lead-detail-card,.lead-call-card { padding:20px; }
+.lead-detail-fields { display:grid; }
+.lead-detail-fields>p,.lead-detail-fields>div { display:grid; gap:4px; margin:0; padding:11px 0; border-top:1px solid #edf1ef; }
+.lead-detail-fields>p span,.lead-detail-fields>div span { color:#82928c; font-size:10px; }
+.lead-detail-fields>p strong { color:#274a41; font-size:11px; font-weight:650; overflow-wrap:anywhere; }
+.lead-detail-fields>p a { color:inherit; }
+.lead-detail-fields>div p { margin:0; color:#536b63; font-size:12px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; }
+.lead-assignment-panel { display:grid; grid-template-columns:1fr auto; align-items:end; gap:7px; margin-top:14px; padding:14px; border:1px solid #e5ede9; border-radius:9px; background:#f8fbf9; }
+.lead-assignment-panel label { grid-column:1/-1; color:#415f55; font-size:10px; font-weight:700; }
+.lead-call-history { margin-top:14px; }
+.lead-call-history .patient-history-list article { grid-template-columns:minmax(150px,.5fr) minmax(0,1fr); }
+.lead-alert-card { margin:14px 0; padding:18px; }
+.lead-alert-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.lead-alert-list a { display:grid; gap:3px; min-width:0; padding:11px 13px; border:1px solid #e5ede9; border-radius:8px; color:#274a41; background:#fbfdfb; text-decoration:none; }
+.lead-alert-list strong { font-size:11px; }.lead-alert-list span,.lead-alert-list small { overflow:hidden; color:#71847c; font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
+.superadmin-lead-shortcut { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-top:14px; padding:17px 20px; }
+.superadmin-lead-shortcut h2 { margin:0 0 3px; color:#193f38; font-size:17px; }.superadmin-lead-shortcut p:last-child { margin:0; color:#71847c; font-size:11px; }
+.lead-dashboard-row { text-decoration:none; }
+.status-new,.status-assigned { color:#8a641a; background:#fff7e3; border-color:#f0e2bc; }
+.status-contacted { color:#176186; background:#e8f5fa; border-color:#d5eaf2; }
+.status-converted { color:#146b4b; background:#e5f6ee; border-color:#d2ebdf; }
+.status-closed { color:#697771; background:#f2f5f3; border-color:#e1e8e4; }
 @media(max-width:900px) { .patient-profile-grid { grid-template-columns:1fr; } }
-@media(max-width:600px) { .patient-history-list article { grid-template-columns:1fr; gap:8px; } .patient-form-actions { align-items:stretch; flex-direction:column; } }
+@media(max-width:900px) { .lead-detail-grid { grid-template-columns:1fr; } }
+@media(max-width:600px) { .patient-history-list article { grid-template-columns:1fr; gap:8px; } .patient-form-actions { align-items:stretch; flex-direction:column; } .lead-alert-list { grid-template-columns:1fr; } .superadmin-lead-shortcut { align-items:flex-start; flex-direction:column; } }
 @media(max-width:760px) {
     .role-workspace-card { align-items:flex-start; flex-direction:column; gap:14px; padding:19px; }
     .role-workspace-icon { width:45px; height:45px; border-radius:12px; }

@@ -17,6 +17,7 @@
                 ['permission' => 'users.manage', 'label' => 'Users & roles', 'route' => 'organization.access.index', 'active' => 'organization.access.index'],
                 ['permission' => 'appointments.view', 'label' => 'Appointment requests', 'route' => 'organization.appointments.index', 'active' => 'organization.appointments.*'],
                 ['permission' => 'patients.view', 'label' => 'Patients', 'route' => 'organization.patients.index', 'active' => 'organization.patients.*'],
+                ['permission' => 'leads.view', 'label' => 'Lead queue', 'route' => 'organization.leads.index', 'active' => 'organization.leads.*'],
                 ['permission' => 'audit.view', 'label' => 'Security activity', 'route' => 'organization.access.audit', 'active' => 'organization.access.audit'],
             ] as $item) {
                 if (auth()->user()->hasPermissionInOrganization($item['permission'], $organization->id)) {

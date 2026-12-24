@@ -18,6 +18,8 @@ use App\Http\Controllers\OrganizationAppointmentRequestController;
 use App\Http\Middleware\EnsureWorkspaceRole;
 use App\Http\Controllers\PatientFollowUpActionController;
 use App\Http\Controllers\PatientDirectoryController;
+use App\Http\Controllers\PublicLeadController;
+use App\Http\Controllers\OrganizationLeadController;
 
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
@@ -53,6 +55,7 @@ Route::get('/follow-up/{organization:slug}/{appointmentRequest}/manage', [Patien
 Route::post('/follow-up/{organization:slug}/{appointmentRequest}/cancel', [PatientFollowUpActionController::class, 'cancel'])->middleware('signed:relative')->name('appointments.followups.cancel');
 Route::post('/follow-up/{organization:slug}/{appointmentRequest}/reschedule', [PatientFollowUpActionController::class, 'reschedule'])->middleware('signed:relative')->name('appointments.followups.reschedule');
 Route::get('/follow-up/updated', [PatientFollowUpActionController::class, 'result'])->name('appointments.followups.result');
+Route::post('/leads', [PublicLeadController::class, 'store'])->middleware('throttle:5,1')->name('leads.store');
 Route::middleware(['auth', \App\Http\Middleware\RequirePasswordChange::class])->group(function (): void {
     Route::get('/account/password', [PasswordController::class, 'edit'])->name('password.change.edit');
     Route::put('/account/password', [PasswordController::class, 'update'])->name('password.change.update');
@@ -91,6 +94,15 @@ Route::middleware(['auth', \App\Http\Middleware\RequirePasswordChange::class, En
         Route::post('/', [PatientDirectoryController::class, 'store'])->middleware('organization.permission:patients.manage')->name('store');
         Route::get('/{patient}', [PatientDirectoryController::class, 'show'])->middleware('organization.permission:patients.view')->name('show');
         Route::put('/{patient}', [PatientDirectoryController::class, 'update'])->middleware('organization.permission:patients.manage')->name('update');
+    });
+
+Route::middleware(['auth', \App\Http\Middleware\RequirePasswordChange::class, EnsureOrganizationMembership::class, 'organization.permission:leads.view'])
+    ->prefix('/workspace/{organization:slug}/leads')->name('organization.leads.')
+    ->group(function (): void {
+        Route::get('/', [OrganizationLeadController::class, 'index'])->name('index');
+        Route::get('/{lead}', [OrganizationLeadController::class, 'show'])->name('show');
+        Route::put('/{lead}/assignment', [OrganizationLeadController::class, 'assign'])->middleware('organization.permission:leads.manage')->name('assign');
+        Route::post('/{lead}/calls', [OrganizationLeadController::class, 'logCall'])->middleware('organization.permission:leads.manage')->name('calls.store');
     });
 
 Route::get('/', HomeController::class)->name('home');

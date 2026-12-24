@@ -542,16 +542,26 @@
                             <div><h2>Opening Hours</h2>@foreach ($clinic['hours_schedule'] as $schedule)<p>{{ $schedule['days'] }}: {{ $schedule['hours'] }}</p>@endforeach<a href="#contact-form">Send us a message <svg class="icon"><use href="#icon-arrow"/></svg></a></div>
                         </article>
                     </div>
-                    <form id="contact-form" class="appointment-form page-contact-form page-contact-live-form" data-whatsapp-url="{{ $whatsappLink }}" data-contact-form aria-label="Contact form">
-                        <div class="page-contact-form-heading"><p class="eyebrow">Contact form</p><h2>Get in touch with us.</h2></div>
-                        <div class="form-grid">
-                            <label class="form-full">Full Name<input name="full_name" autocomplete="name" placeholder="Enter Your Name" required></label>
-                            <label class="form-full">Your Email<input name="email" type="email" autocomplete="email" placeholder="Enter Your Email"></label>
-                            <label class="form-full">Phone Number<input name="phone" type="tel" autocomplete="tel" placeholder="Enter Your Number" required></label>
-                            <label class="form-full">Message<textarea name="message" rows="4" placeholder="Write Message..." required></textarea></label>
-                        </div>
-                        <button class="button form-submit" type="submit">Submit Now <svg class="icon"><use href="#icon-arrow-up-right"/></svg></button>
-                    </form>
+                    @if(session('lead_received'))<div class="workspace-success lead-public-success" role="status">{{ session('lead_received') }}</div>@endif
+                    @if($leadClinics->isNotEmpty())
+                        <form id="contact-form" class="appointment-form page-contact-form page-contact-live-form" action="{{ route('leads.store') }}" method="post" aria-label="Contact form">
+                            @csrf
+                            <div class="page-contact-form-heading"><p class="eyebrow">Contact form</p><h2>Get in touch with us.</h2><p>Our clinic team will contact you about this enquiry.</p></div>
+                            <div class="lead-honeypot" aria-hidden="true"><label>Leave this field empty<input name="company" tabindex="-1" autocomplete="off"></label></div>
+                            <div class="form-grid">
+                                <label class="form-full">Clinic<select name="clinic_id" required><option value="">Choose a clinic</option>@foreach($leadClinics as $leadClinic)<option value="{{ $leadClinic->id }}" @selected((string) old('clinic_id') === (string) $leadClinic->id)>{{ $leadClinic->name }}</option>@endforeach</select>@error('clinic_id')<span class="form-error">{{ $message }}</span>@enderror</label>
+                                <label class="form-full">Full Name<input name="full_name" autocomplete="name" placeholder="Enter Your Name" value="{{ old('full_name') }}" required>@error('full_name')<span class="form-error">{{ $message }}</span>@enderror</label>
+                                <label class="form-full">Your Email<input name="email" type="email" autocomplete="email" placeholder="Enter Your Email" value="{{ old('email') }}">@error('email')<span class="form-error">{{ $message }}</span>@enderror</label>
+                                <label class="form-full">Phone Number<input name="phone" type="tel" autocomplete="tel" placeholder="Enter Your Number" value="{{ old('phone') }}" required>@error('phone')<span class="form-error">{{ $message }}</span>@enderror</label>
+                                <label class="form-full">Message<textarea name="message" rows="4" placeholder="Write Message..." required>{{ old('message') }}</textarea>@error('message')<span class="form-error">{{ $message }}</span>@enderror</label>
+                                <label class="lead-contact-consent form-full"><input type="checkbox" name="contact_consent" value="yes" @checked(old('contact_consent')) required><span>I agree to be contacted by this clinic about my enquiry. My details will not be used for unrelated marketing.</span></label>
+                                @error('contact_consent')<p class="form-error form-full">{{ $message }}</p>@enderror
+                            </div>
+                            <button class="button form-submit" type="submit">Submit enquiry <svg class="icon"><use href="#icon-arrow-up-right"/></svg></button>
+                        </form>
+                    @else
+                        <div id="contact-form" class="appointment-form page-contact-form page-contact-live-form"><div class="page-contact-form-heading"><p class="eyebrow">Contact form</p><h2>Get in touch with us.</h2><p>Online enquiries are not enabled for this website workspace yet. Please call or message the clinic directly.</p></div>@if($whatsappLink)<a class="button form-submit" href="{{ $whatsappLink }}" target="_blank" rel="noopener noreferrer">Message on WhatsApp</a>@endif</div>
+                    @endif
                 </div>
                 <iframe class="location-map page-contact-map" src="{{ $homepage['location']['map_embed_url'] }}" title="Map showing the Endocare Dental clinic location" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
             </div>

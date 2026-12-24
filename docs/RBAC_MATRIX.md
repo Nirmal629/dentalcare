@@ -8,7 +8,7 @@
 | Appointment requests | No module | `appointments.view`; may confirm/cancel and assign active same-clinic doctor | Assigned waiting queue only | `appointments.view`; clinic-scoped queue; check-in requires `appointments.checkin` | No | No | No | Public request submission |
 | Consultations/patient records | No | `patients.view/manage` for clinic profiles and appointment history; clinical notes are not shown | `consultations.manage`; prior linked visits assigned to self only | `patients.view/manage` for profiles in assigned clinic; no clinical notes | No | No | No | No patient self-service history yet |
 | Payments/ledger/exports | No module | No module | No module | No module | No | No | No module | No module |
-| Leads | No module | No module | No | No | No module | No | No | Submission not implemented |
+| Leads | No | `leads.view/manage`, organization-wide | No | No | `leads.view/manage`; unassigned and own assigned leads, call logging for own leads | No | No | Consent-based public enquiry submission only |
 | Website/SEO/blog | Public site only | No admin UI | No draft UI | No | No | No SEO UI | No | Public only |
 | Product sales | No module | No module | No | No | No | No | No | No module |
 

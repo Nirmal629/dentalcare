@@ -1,0 +1,15 @@
+@extends('dashboard.layout')
+@section('title', 'Lead queue')
+@section('heading', 'Website enquiries')
+@section('intro', 'Review consented enquiries, assign a caller and keep follow-up outcomes in one place.')
+@section('content')
+@if(session('status'))<div class="workspace-success dashboard-alert" role="status">{{ session('status') }}</div>@endif
+<section class="dashboard-card admin-section"><div class="dashboard-card-heading"><div><p class="eyebrow">Lead operations</p><h2>Enquiry queue</h2></div><span class="admin-count">{{ $leads->total() }} records</span></div>
+    <div class="audit-table-wrap"><table class="audit-table admin-table lead-table"><thead><tr><th>Enquiry</th><th>Contact</th><th>Source</th><th>Clinic</th><th>Assigned caller</th><th>Status</th><th></th></tr></thead><tbody>
+        @forelse($leads as $lead)<tr><td><strong>{{ $lead->full_name }}</strong><small>{{ $lead->reference }} · {{ $lead->created_at->format('d M Y, H:i') }}</small></td><td>{{ $lead->phone }}<small>{{ $lead->email ?? 'No email' }}</small></td><td><span class="lead-source">{{ $lead->source }}</span><small>{{ $lead->source_url ?: 'Website contact page' }}</small></td><td>{{ $lead->clinic->name }}@if($lead->selectedClinic)<small>Caller selected: {{ $lead->selectedClinic->name }}</small>@endif</td><td>{{ $lead->assignee?->name ?? 'Unassigned' }}
+            @if($canManageLeads && $assignees->isNotEmpty() && ($isSuperAdmin || !$lead->assigned_to))<form class="lead-assign-form" method="post" action="{{ route('organization.leads.assign', [$organization->slug, $lead->id]) }}">@csrf @method('put')<label class="sr-only" for="assignee-{{ $lead->id }}">Assign {{ $lead->full_name }}</label><select id="assignee-{{ $lead->id }}" name="assigned_to" required><option value="">Assign caller</option>@foreach($assignees as $assignee)<option value="{{ $assignee->id }}" @selected((int) $lead->assigned_to === (int) $assignee->id)>{{ $assignee->name }}</option>@endforeach</select><button class="button button-small button-secondary" type="submit">Assign</button></form>@endif
+        </td><td><span class="request-status status-{{ $lead->status }}">{{ ucfirst(str_replace('_', ' ', $lead->status)) }}</span></td><td><a class="button button-small button-quiet" href="{{ route('organization.leads.show', [$organization->slug, $lead->id]) }}">Open</a></td></tr>
+        @empty<tr><td colspan="7" class="admin-empty">No enquiries are waiting. Website submissions will appear here after the visitor gives contact consent.</td></tr>@endforelse
+    </tbody></table></div>{{ $leads->links() }}
+</section>
+@endsection

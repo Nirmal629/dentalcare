@@ -62,3 +62,7 @@ The daily scheduler selects eligible organization-scoped follow-ups, writes an i
 ## Patient and visit linkage
 
 `patients` is clinic scoped within an organization. Appointment confirmation creates a patient profile from the appointment snapshot unless an authorized Front Desk user selects a same-clinic profile. Follow-up requests inherit the parent appointment's patient link. Consultation history is queried only for linked appointments assigned to the authenticated doctor. The system does not infer identity matches or merge records automatically.
+
+## Website lead capture and follow-up
+
+A public contact form resolves its tenant from a configured host mapping (with a single-tenant fallback), validates the selected active clinic and consent, records source attribution and creates an audit event. After commit, active Lead Executives and Super Admins receive database notifications. Lead assignment, call logging and clinic-choice updates are transactionally audited. Lead notifications link to permission-protected tenant routes.

@@ -1,4 +1,4 @@
-# Baseline Test Report — Tranche 01
+﻿# Baseline Test Report â€” Tranche 01
 
 Date: 2026-12-25 (Asia/Calcutta)
 
@@ -28,23 +28,23 @@ Date: 2026-12-25 (Asia/Calcutta)
 
 Browser workflows were not run. Existing UI behavior is not marked verified beyond the automated route/rendering assertions.
 
-## SaaS foundation — 2026-12-25
+## SaaS foundation â€” 2026-12-25
 
-- `$env:DB_CONNECTION='sqlite'; $env:DB_DATABASE=':memory:'; php artisan test` — 9 passed, 109 assertions. Added tests cover two synthetic organizations and cross-clinic membership rejection.
-- `php artisan migrate --force` — additive tenancy/access migration applied to configured local MySQL.
-- `php artisan migrate:status` — four migrations applied.
+- `$env:DB_CONNECTION='sqlite'; $env:DB_DATABASE=':memory:'; php artisan test` â€” 9 passed, 109 assertions. Added tests cover two synthetic organizations and cross-clinic membership rejection.
+- `php artisan migrate --force` â€” additive tenancy/access migration applied to configured local MySQL.
+- `php artisan migrate:status` â€” four migrations applied.
 - Authentication, MFA, throttling, revocation, protected routes, admin UI, business record isolation, exports and private-file authorization remain unimplemented and untested.
 
-## Appointment request and check-in workflow — 2026-12-25
+## Appointment request and check-in workflow â€” 2026-12-25
 
 - Local MySQL `php artisan migrate:status`: all six project migrations show `Ran`.
 - Isolated SQLite test command: `$env:DB_CONNECTION='sqlite'; $env:DB_DATABASE=':memory:'; php artisan test` (rerun after the latest clinic-assignment regression test is pending).
 - Scenarios cover request persistence and consent, request validation, cross-tenant clinic mismatch, immutable one-way confirmation, doctor assignment, check-in notification and audit, clinic-scoped list/update, and wrong-clinic doctor assignment.
 - UI browser workflows are not verified.
 
-Validation update — 2026-12-25: after adding the wrong-clinic doctor assignment regression, isolated SQLite suite passed: 25 tests, 175 assertions, 0 failed, 0 skipped. `node node_modules/vite/bin/vite.js build` passed (Vite 6.4.6). MySQL migration status has all six project migrations applied. Browser workflows were not run.
+Validation update â€” 2026-12-25: after adding the wrong-clinic doctor assignment regression, isolated SQLite suite passed: 25 tests, 175 assertions, 0 failed, 0 skipped. `node node_modules/vite/bin/vite.js build` passed (Vite 6.4.6). MySQL migration status has all six project migrations applied. Browser workflows were not run.
 
-## Doctor consultation slice — 2026-12-25
+## Doctor consultation slice â€” 2026-12-25
 
 - Isolated SQLite suite: 26 passed, 183 assertions, 0 failed, 0 skipped.
 - Includes assigned doctor opening and saving a check-in consultation, appointment completion, unique consultation record, and audit event.
@@ -56,7 +56,7 @@ Validation update — 2026-12-25: after adding the wrong-clinic doctor assignmen
 
 Latest run supersedes the earlier consultation test count: isolated SQLite suite passed 26 tests / 186 assertions, 0 failures, 0 skipped. It includes a denial check proving another doctor in the same clinic cannot view or overwrite the assigned doctor's consultation.
 
-## Follow-up request slice — 2026-12-25
+## Follow-up request slice â€” 2026-12-25
 
 - Isolated SQLite suite: 26 passed, 204 assertions, 0 failed, 0 skipped.
 - Covered rejection without recorded patient agreement, creation with date/time, same patient/clinic/doctor and pending state, audit event, doctor and Front Desk visibility, idempotent update without a duplicate, and prior cross-doctor access denial.
@@ -66,15 +66,20 @@ Latest run supersedes the earlier consultation test count: isolated SQLite suite
 
 Follow-up test extension: the suite also confirms an already confirmed follow-up remains unchanged when the doctor later edits the clinical note, and repeated pending follow-up saves do not create duplicate requests. Latest total remains 26 tests / 204 assertions.
 
-Dashboard design pass — 2026-12-25: isolated SQLite suite passed 28 tests / 226 assertions, 0 failed, 0 skipped. It verifies every organization admin screen renders through the shared dashboard shell and Super Admin check-in remains permission protected. Vite build passed with dashboard layout and responsive UI styles. php artisan route:list --path=workspace listed 12 routes. Browser screenshot validation was not performed.
+Dashboard design pass â€” 2026-12-25: isolated SQLite suite passed 28 tests / 226 assertions, 0 failed, 0 skipped. It verifies every organization admin screen renders through the shared dashboard shell and Super Admin check-in remains permission protected. Vite build passed with dashboard layout and responsive UI styles. php artisan route:list --path=workspace listed 12 routes. Browser screenshot validation was not performed.
 
 Final dashboard validation: the follow-up test addition and active overview-link assertion completed; 28 passed, 231 assertions, 0 failed, 0 skipped. 
 ode node_modules/vite/bin/vite.js build passed with the new shared dashboard styles. The local homepage returned HTTP 200 on its existing port.
 
 Role-specific panel validation: 29 tests passed and 255 assertions. The suite renders all six staff/patient dashboard routes plus the Super Admin route under isolated SQLite. Vite build passed after the role panel and responsive component changes. No browser screenshot validation was available in this run.
 
-Follow-up reminders/self-service validation (2026-12-25): `DB_CONNECTION=sqlite`, `DB_DATABASE=:memory:` with `php artisan test` — 35 passed, 286 assertions, 0 failed, 0 skipped. Coverage includes five-day eligibility, repeated dispatch idempotency, queued delivery and minimal email content, suppression after appointment changes, signed link expiry, cross-organization denial, cancellation/reschedule audit, one-time actions and re-confirmation state. `php artisan migrate --force` applied 000010 and 000011 to configured local MySQL; `migrate:status` reports all 15 entries Ran. Follow-up route list and schedule list passed. `node node_modules/vite/bin/vite.js build` passed. No real email was sent. Browser workflow remains unverified.
+Follow-up reminders/self-service validation (2026-12-25): `DB_CONNECTION=sqlite`, `DB_DATABASE=:memory:` with `php artisan test` â€” 35 passed, 286 assertions, 0 failed, 0 skipped. Coverage includes five-day eligibility, repeated dispatch idempotency, queued delivery and minimal email content, suppression after appointment changes, signed link expiry, cross-organization denial, cancellation/reschedule audit, one-time actions and re-confirmation state. `php artisan migrate --force` applied 000010 and 000011 to configured local MySQL; `migrate:status` reports all 15 entries Ran. Follow-up route list and schedule list passed. `node node_modules/vite/bin/vite.js build` passed. No real email was sent. Browser workflow remains unverified.
 
-Patient directory validation: isolated feature suite `vendor/bin/phpunit --filter PatientDirectoryTest` — 6 passed, 26 assertions, 0 failed. Coverage includes profile creation from appointment confirmation, explicit linking to an existing profile, tenant isolation, clinic isolation, role permission denial, profile create/update audit and doctor-specific prior consultation history. Full suite and MySQL migration validation pending.
+Patient directory validation: isolated feature suite `vendor/bin/phpunit --filter PatientDirectoryTest` â€” 6 passed, 26 assertions, 0 failed. Coverage includes profile creation from appointment confirmation, explicit linking to an existing profile, tenant isolation, clinic isolation, role permission denial, profile create/update audit and doctor-specific prior consultation history. Full suite and MySQL migration validation pending.
 
-REQ-018 full-suite validation: isolated SQLite `vendor/bin/phpunit --testdox` — 41 tests passed, 314 assertions, 0 failures. `php artisan migrate --force` applied migration 000012 to configured local MySQL; all 16 migration entries show `Ran`. Added patient directory routes listed successfully and Vite production build passed. Browser workflow remains unverified; existing records are not backfilled and no live patient data was used in tests.
+REQ-018 full-suite validation: isolated SQLite `vendor/bin/phpunit --testdox` â€” 41 tests passed, 314 assertions, 0 failures. `php artisan migrate --force` applied migration 000012 to configured local MySQL; all 16 migration entries show `Ran`. Added patient directory routes listed successfully and Vite production build passed. Browser workflow remains unverified; existing records are not backfilled and no live patient data was used in tests.
+
+Lead workflow validation: isolated SQLite PHPUnit suite â€” 46 passed, 355 assertions, 0 failed. `php artisan migrate --force` applied migration 000013 to local MySQL; all 17 migration entries report `Ran`. `php artisan route:list --path=leads -v` shows public throttled submit and permission-gated tenant routes. Vite build and existing local home HTTP check are pending final run. No browser workflow or external message delivery was performed.
+
+Final lead slice validation update: isolated SQLite `vendor/bin/phpunit --testdox` â€” 47 passed, 363 assertions, 0 failed/skipped. Vite production build passed. `http://127.0.0.1:8193/contact/` returned HTTP 200; the online form is intentionally unavailable in this local database because it has no active clinic configured. Migration 000013 is applied locally and all 17 migration entries show `Ran`. No external message was sent.
+

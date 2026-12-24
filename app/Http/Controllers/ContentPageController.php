@@ -3,6 +3,10 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
+use App\Models\Organization;
+use Throwable;
 
 class ContentPageController extends Controller
 {
@@ -49,21 +53,33 @@ class ContentPageController extends Controller
         return $this->render('blog', config('pages.blog_page'));
     }
 
-    public function contact(): View
+    public function contact(Request $request): View
     {
-        return $this->render('contact', config('pages.contact'));
+        $leadClinics = collect();
+        try {
+            if (Schema::hasTable('organizations') && Schema::hasTable('clinics')) {
+                $organizations = Organization::where('status', 'active')->with(['clinics' => fn ($query) => $query->where('status', 'active')->orderBy('name')])->get();
+                $tenant = $organizations->first(fn (Organization $organization) => in_array($request->getHost(), data_get($organization->settings, 'website_domains', []), true));
+                if (! $tenant && $organizations->count() === 1) $tenant = $organizations->first();
+                $leadClinics = $tenant?->clinics ?? collect();
+            }
+        } catch (Throwable) {
+            $leadClinics = collect();
+        }
+
+        return $this->render('contact', config('pages.contact'), ['leadClinics' => $leadClinics]);
     }
 
-    private function render(string $type, mixed $content): View
+    private function render(string $type, mixed $content, array $extra = []): View
     {
         abort_unless(is_array($content), 404);
 
-        return view('pages.show', [
+        return view('pages.show', array_merge([
             'clinic' => config('clinic'),
             'homepage' => config('homepage'),
             'page' => $content,
             'pageType' => $type,
             'services' => config('pages.services', []),
-        ]);
+        ], $extra));
     }
 }

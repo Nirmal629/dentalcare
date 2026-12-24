@@ -72,6 +72,6 @@ class ContentPageTest extends TestCase
         $this->get('/contact/')
             ->assertOk()
             ->assertSee('Get in touch with us.')
-            ->assertSee('data-contact-form', false);
+            ->assertSee('id="contact-form"', false);
     }
 }

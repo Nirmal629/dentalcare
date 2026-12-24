@@ -1,7 +1,7 @@
 ﻿# Known Issues and Incomplete Work
 
 - Appointment requests do not reserve slots or detect schedule conflicts; availability configuration and concurrency-safe booking are absent.
-- Patient login/self-service history, historical patient identity reconciliation, structured prescriptions, billing, payment, ledger, leads, SEO workflows, messaging and integrations remain unimplemented. Appointment requests, consultations, basic patient profiles and follow-up reminders exist.
+- Patient login/self-service history, historical patient identity reconciliation, structured prescriptions, billing, payment, ledger, configurable lead alert fallback, SEO workflows, marketing messaging and external integrations remain unimplemented. Website lead capture/calls and appointment requests, consultations, patient profiles and follow-up reminders exist.
 - Privileged-account MFA and administrative session revocation are not implemented.
 - Local migration state is applied, but MySQL-specific migration behavior has not been exercised by the isolated automated suite.
 - Browser-level workflows were not run.
@@ -9,3 +9,5 @@
 - Current code is not production-ready until remaining requirements, deployment hardening, security and acceptance workflows are complete.
 
 Follow-up appointment requests require Front Desk confirmation and do not check provider availability or appointment conflicts. Five-day reminders and signed patient cancellation/reschedule links are implemented, but real mail transport delivery is not verified. Rescheduling returns the request to pending for Front Desk confirmation.
+
+Local environment note: the configured MySQL database has one active organization but no active clinic. The public contact page therefore shows the call/WhatsApp fallback and does not accept leads until an active clinic is configured. The production readiness process must confirm a website-domain mapping for multi-tenant hosting.

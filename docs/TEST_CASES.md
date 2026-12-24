@@ -20,3 +20,5 @@ Latest automated run: 25 passed, 175 assertions. Browser workflows and concurren
 - Rescheduling changes the requested date/time, invalidates the prior token version and returns the request to Front Desk confirmation.
 
 Patient database test cases: confirming a new appointment creates and links a profile; existing same-clinic profile links by patient number; other-organization or other-clinic numbers are rejected; patient directory and profile routes require permission and clinic scope; staff create/update writes audit entries; doctors see only prior linked visits assigned to themselves.
+
+Lead workflow cases: contact-page domain resolution shows only the matching tenant clinic; unmapped multi-tenant hosts do not display another clinic; contact submission requires consent; cross-tenant clinic IDs are rejected; source path is captured; active Lead Executives/Super Admins get in-app alerts; assignees log calls and clinic selection; cross-tenant lead URLs are denied.

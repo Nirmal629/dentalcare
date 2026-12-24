@@ -8,6 +8,7 @@
 - `security_audit_logs`: actor, action, subject, metadata and IP; organization scoped.
 - `appointment_requests`: consent timestamp, preferred date/time, status, handler, assigned doctor, confirmation and check-in timestamps; organization/clinic scoped.
 - `patients`: organization/clinic scoped patient number, name, phone, email and status; no clinical notes are stored here. Appointment requests link with a composite tenant/clinic foreign key.
+- `leads`, `lead_call_logs`: consented website enquiries, source URL, caller assignment/status, append-only call outcome notes and selected clinic; organization and clinic/user relationships use composite tenant constraints.
 - `notifications`: Laravel database notifications; doctor receives check-in event.
 - Existing Laravel cache, jobs and sessions tables remain configured.
 

@@ -163,6 +163,10 @@ class AuthenticationAndTenantRoutesTest extends TestCase
 
         foreach ($dashboards as $key => $path) {
             $role = Role::create(['organization_id' => $organization->id, 'name' => str($key)->replace('-', ' ')->title(), 'key' => $key]);
+            if ($key === 'lead-executive') {
+                $leadViewPermission = Permission::firstOrCreate(['key' => 'leads.view'], ['description' => 'View leads']);
+                $role->permissions()->attach($leadViewPermission->id);
+            }
             $user = User::factory()->create();
             $organization->users()->attach($user, ['role_id' => $role->id, 'is_active' => true]);
             $this->actingAs($user)->get($path)->assertOk()->assertSee('dashboard-sidebar')->assertSee('dashboard-main')->assertDontSee('workspace-bar');
