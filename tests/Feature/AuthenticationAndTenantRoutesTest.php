@@ -13,6 +13,33 @@ class AuthenticationAndTenantRoutesTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_password_rotation_invalidates_existing_login_before_dashboard_access(): void
+    {
+        [, $user] = $this->makeMember();
+        $this->post('/login', ['email' => $user->email, 'password' => 'correct-password'])->assertRedirect();
+        $user->update(['password' => 'Replacement-Password-123']);
+        auth()->setUser($user->fresh());
+        $this->get('/superadmin')->assertRedirect(route('login'));
+        $this->assertGuest();
+    }
+
+    public function test_reset_requests_are_generic_and_expired_tokens_cannot_change_passwords(): void
+    {
+        [, $user] = $this->makeMember();
+        \Illuminate\Support\Facades\Notification::fake();
+        foreach ([$user->email, 'missing@example.test', $user->email] as $email) {
+            $this->post('/forgot-password', compact('email'))->assertSessionHasNoErrors()
+                ->assertSessionHas('status', 'If the account exists, a reset link has been sent.');
+        }
+        $token = \Illuminate\Support\Facades\Notification::sent($user, \Illuminate\Auth\Notifications\ResetPassword::class)->first()->token;
+        $this->travel(config('auth.passwords.users.expire') + 1)->minutes();
+        $this->post('/reset-password', [
+            'email' => $user->email, 'token' => $token,
+            'password' => 'Replacement-Password-123', 'password_confirmation' => 'Replacement-Password-123',
+        ])->assertSessionHasErrors('email');
+        $this->assertSame($user->password, $user->fresh()->password);
+    }
+
     public function test_valid_login_opens_only_an_active_organization_workspace(): void
     {
         [$organization, $user] = $this->makeMember();

@@ -35,6 +35,8 @@ class AuthenticatedSessionController extends Controller
         }
 
         $request->session()->regenerate();
+        $request->session()->put('password_hash_'.Auth::getDefaultDriver(),
+            Auth::guard()->hashPasswordForCookie($request->user()->getAuthPassword()));
         RateLimiter::clear($key);
 
         $membership = $request->user()->activeOrganizations()->first();

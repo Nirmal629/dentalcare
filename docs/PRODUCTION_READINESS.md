@@ -9,3 +9,9 @@ Reminder slice update: five-day email reminders, delivery logging and expiring p
 Patient database update: clinic-scoped profiles and appointment linkage are implemented with tenant constraints and role checks. Historical appointment rows have not been automatically reconciled to profiles; staff can link current pending requests by patient number. Patient identity matching/merge, patient self-service access and production/UAT privacy review remain outstanding.
 
 Lead workflow readiness update: database-only lead alerts are covered by isolated tests, and no live email/SMS/WhatsApp is sent. Production still needs tenant website-domain administration, primary/backup caller configuration, alert delivery monitoring, retention rules and user acceptance testing.
+
+### Session and release hardening
+
+Laravel auth.session validates protected sessions after password changes. Workspace roles are checked against the requested organization. Password reset requests return a uniform message. PHPUnit forces SQLite memory and TestCase checks configuration before database refresh. AuthenticationAndTenantRoutesTest covers stale logins, expired tokens and generic reset responses. DeploymentCheckTest covers unsafe settings and secret redaction.
+
+vendor/bin/phpunit passed 52 tests and 414 assertions with zero failures or skips. composer audit --locked --format=summary and npm.cmd audit --audit-level=high reported zero advisories. php artisan deployment:check correctly returned 1 on local XAMPP with seven configuration failures covering environment, debug, HTTPS, cookie security, session encryption, MySQL password and mail transport. No production deployment or live provider validation. Production remains blocked pending the release checklist and outstanding product requirements.

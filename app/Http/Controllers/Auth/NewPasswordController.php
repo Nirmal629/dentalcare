@@ -22,7 +22,7 @@ class NewPasswordController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'token' => ['required'], 'email' => ['required', 'email'],
+            'token' => ['required', 'string', 'max:255'], 'email' => ['required', 'email'],
             'password' => ['required', 'confirmed', PasswordRule::min(12)->letters()->mixedCase()->numbers()],
         ]);
         $status = Password::reset($data, function ($user, string $password): void {

@@ -15,9 +15,8 @@ class PasswordResetLinkController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $request->validate(['email' => ['required', 'email']]);
-        $status = Password::sendResetLink($request->only('email'));
-        return $status === Password::RESET_LINK_SENT
-            ? back()->with('status', 'If the account exists, a reset link has been sent.')
-            : back()->withErrors(['email' => 'A reset link could not be sent. Check the address and try again.']);
+        Password::sendResetLink($request->only('email'));
+
+        return back()->with('status', 'If the account exists, a reset link has been sent.');
     }
 }

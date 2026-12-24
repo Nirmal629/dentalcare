@@ -30,7 +30,7 @@ Route::middleware('guest')->group(function (): void {
     Route::post('/reset-password', [NewPasswordController::class, 'store'])->middleware('throttle:5,1')->name('password.update');
 });
 Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->middleware('auth')->name('logout');
-Route::middleware(['auth', \App\Http\Middleware\RequirePasswordChange::class])->group(function (): void {
+Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordChange::class])->group(function (): void {
     Route::put('/superadmin/analytics', [\App\Http\Controllers\WebsiteAnalyticsController::class, 'update'])
         ->middleware(EnsureWorkspaceRole::class.':super-admin')->name('analytics.update');
     Route::get('/superadmin', \App\Http\Controllers\SuperAdmin\DashboardController::class)->middleware(EnsureWorkspaceRole::class.':super-admin')->name('superadmin.dashboard');
@@ -60,14 +60,14 @@ Route::get('/follow-up/updated', [PatientFollowUpActionController::class, 'resul
 Route::post('/website/events', [\App\Http\Controllers\WebsiteAnalyticsController::class, 'store'])
     ->middleware(['signed', 'throttle:90,1'])->name('website.events');
 Route::post('/leads', [PublicLeadController::class, 'store'])->middleware('throttle:5,1')->name('leads.store');
-Route::middleware(['auth', \App\Http\Middleware\RequirePasswordChange::class])->group(function (): void {
+Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordChange::class])->group(function (): void {
     Route::get('/account/password', [PasswordController::class, 'edit'])->name('password.change.edit');
     Route::put('/account/password', [PasswordController::class, 'update'])->name('password.change.update');
 });
 Route::get('/workspace/{organization:slug}', OrganizationDashboardController::class)
     ->middleware(['auth', \App\Http\Middleware\RequirePasswordChange::class, EnsureOrganizationMembership::class])
     ->name('organization.dashboard');
-Route::middleware(['auth', \App\Http\Middleware\RequirePasswordChange::class, EnsureOrganizationMembership::class, 'organization.permission:clinics.manage'])
+Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordChange::class, EnsureOrganizationMembership::class, 'organization.permission:clinics.manage'])
     ->prefix('/workspace/{organization:slug}/settings/clinics')
     ->name('organization.clinics.')
     ->group(function (): void {
@@ -75,7 +75,7 @@ Route::middleware(['auth', \App\Http\Middleware\RequirePasswordChange::class, En
         Route::post('/', [OrganizationClinicController::class, 'store'])->name('store');
         Route::put('/{clinic}', [OrganizationClinicController::class, 'update'])->name('update');
     });
-Route::middleware(['auth', \App\Http\Middleware\RequirePasswordChange::class, EnsureOrganizationMembership::class])->prefix('/workspace/{organization:slug}/settings')->name('organization.access.')->group(function (): void {
+Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordChange::class, EnsureOrganizationMembership::class])->prefix('/workspace/{organization:slug}/settings')->name('organization.access.')->group(function (): void {
     Route::get('/access', [OrganizationAccessController::class, 'index'])->middleware('organization.permission:users.manage')->name('index');
     Route::post('/access/roles', [OrganizationAccessController::class, 'storeRole'])->middleware('organization.permission:roles.manage')->name('roles.store');
     Route::put('/access/roles/{role}', [OrganizationAccessController::class, 'updateRole'])->middleware('organization.permission:roles.manage')->name('roles.update');
@@ -83,14 +83,14 @@ Route::middleware(['auth', \App\Http\Middleware\RequirePasswordChange::class, En
     Route::put('/access/users/{user}/status', [OrganizationAccessController::class, 'setUserStatus'])->middleware('organization.permission:users.manage')->name('users.status');
     Route::get('/audit', OrganizationAuditController::class)->middleware('organization.permission:audit.view')->name('audit');
 });
-Route::middleware(['auth', \App\Http\Middleware\RequirePasswordChange::class, EnsureOrganizationMembership::class, 'organization.permission:appointments.view'])
+Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordChange::class, EnsureOrganizationMembership::class, 'organization.permission:appointments.view'])
     ->prefix('/workspace/{organization:slug}/appointments')->name('organization.appointments.')
     ->group(function (): void {
         Route::get('/', [OrganizationAppointmentRequestController::class, 'index'])->name('index');
         Route::put('/{appointmentRequest}', [OrganizationAppointmentRequestController::class, 'update'])->name('update');
     });
 
-Route::middleware(['auth', \App\Http\Middleware\RequirePasswordChange::class, EnsureOrganizationMembership::class])
+Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordChange::class, EnsureOrganizationMembership::class])
     ->prefix('/workspace/{organization:slug}/patients')->name('organization.patients.')
     ->group(function (): void {
         Route::get('/', [PatientDirectoryController::class, 'index'])->middleware('organization.permission:patients.view')->name('index');
@@ -100,7 +100,7 @@ Route::middleware(['auth', \App\Http\Middleware\RequirePasswordChange::class, En
         Route::put('/{patient}', [PatientDirectoryController::class, 'update'])->middleware('organization.permission:patients.manage')->name('update');
     });
 
-Route::middleware(['auth', \App\Http\Middleware\RequirePasswordChange::class, EnsureOrganizationMembership::class, 'organization.permission:leads.view'])
+Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordChange::class, EnsureOrganizationMembership::class, 'organization.permission:leads.view'])
     ->prefix('/workspace/{organization:slug}/leads')->name('organization.leads.')
     ->group(function (): void {
         Route::get('/', [OrganizationLeadController::class, 'index'])->name('index');
