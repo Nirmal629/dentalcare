@@ -200,6 +200,31 @@ class AuthenticationAndTenantRoutesTest extends TestCase
         }
     }
 
+    public function test_staff_mfa_protects_workspace_and_consumes_each_code_once(): void
+    {
+        [$org, $user] = $this->makeMember();
+        config(['auth.staff_mfa' => true]);
+        $this->actingAs($user)->get('/superadmin')->assertRedirect(route('mfa.show'));
+        $this->getJson(route('organization.dashboard', $org->slug))->assertForbidden();
+        $setup = $this->get('/account/mfa')->assertOk();
+        $secret = $setup->viewData('secret');
+        $code = (new \PragmaRX\Google2FA\Google2FA())->getCurrentOtp($secret);
+        $response = $this->post('/account/mfa', compact('code'))->assertOk();
+        $codes = $response->viewData('codes');
+        $this->assertCount(8, $codes);
+        $this->assertNotSame($secret, $user->fresh()->getRawOriginal('mfa_secret'));
+        $this->get('/account/continue')->assertRedirect(route('superadmin.dashboard'));
+        $this->get('/superadmin')->assertOk();
+        $this->post('/logout');
+        $this->post('/login', ['email' => $user->email, 'password' => 'correct-password']);
+        $this->get('/superadmin')->assertRedirect(route('mfa.show'));
+        $this->post('/account/mfa', compact('code'))->assertSessionHasErrors('code');
+        $this->post('/account/mfa', ['code' => $codes[0]])->assertRedirect(route('superadmin.dashboard'));
+        $this->assertCount(7, $user->fresh()->mfa_recovery);
+        $this->post('/account/mfa', ['code' => $codes[0]])->assertSessionHasErrors('code');
+        $this->assertDatabaseHas('security_audit_logs', ['action' => 'mfa.recovered']);
+    }
+
     private function makeMember(): array
     {
         $organization = Organization::create(['name' => 'Synthetic Clinic Group', 'slug' => 'synthetic-group']);

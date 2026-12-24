@@ -61,11 +61,14 @@ Route::post('/website/events', [\App\Http\Controllers\WebsiteAnalyticsController
     ->middleware(['signed', 'throttle:90,1'])->name('website.events');
 Route::post('/leads', [PublicLeadController::class, 'store'])->middleware('throttle:5,1')->name('leads.store');
 Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordChange::class])->group(function (): void {
+    Route::get('/account/continue', [AuthenticatedSessionController::class, 'dashboard'])->name('mfa.continue');
+    Route::get('/account/mfa', [\App\Http\Controllers\Auth\MfaController::class, 'show'])->name('mfa.show');
+    Route::post('/account/mfa', [\App\Http\Controllers\Auth\MfaController::class, 'verify'])->middleware('throttle:5,1')->name('mfa.verify');
     Route::get('/account/password', [PasswordController::class, 'edit'])->name('password.change.edit');
     Route::put('/account/password', [PasswordController::class, 'update'])->name('password.change.update');
 });
 Route::get('/workspace/{organization:slug}', OrganizationDashboardController::class)
-    ->middleware(['auth', \App\Http\Middleware\RequirePasswordChange::class, EnsureOrganizationMembership::class])
+    ->middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordChange::class, EnsureOrganizationMembership::class])
     ->name('organization.dashboard');
 Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordChange::class, EnsureOrganizationMembership::class, 'organization.permission:clinics.manage'])
     ->prefix('/workspace/{organization:slug}/settings/clinics')

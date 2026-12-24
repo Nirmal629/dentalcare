@@ -34,7 +34,7 @@
         <div class="dashboard-sidebar-bottom"><span>Signed in as</span><strong>{{ auth()->user()->name }}</strong><form method="post" action="{{ route('logout') }}">@csrf<button type="submit">Sign out</button></form></div>
     </aside>
     <div class="dashboard-main-wrap">
-        <header class="dashboard-topbar"><div class="dashboard-topbar-context"><span>@yield('title')</span><small>{{ $organization->name }}</small></div><div class="dashboard-topbar-actions"><a href="{{ route('home') }}">View patient website <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a><form class="dashboard-mobile-logout" method="post" action="{{ route('logout') }}">@csrf<button type="submit">Sign out</button></form></div></header>
+        <header class="dashboard-topbar"><div class="dashboard-topbar-context"><span>@yield('title')</span><small>{{ $organization->name }}</small></div><div class="dashboard-topbar-actions"><a href="{{ route('mfa.show') }}">Account security</a><a href="{{ route('home') }}">View patient website <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a><form class="dashboard-mobile-logout" method="post" action="{{ route('logout') }}">@csrf<button type="submit">Sign out</button></form></div></header>
         <main class="dashboard-main"><div class="dashboard-welcome"><div><p class="eyebrow">{{ $organization->name }}</p><h1>@yield('heading')</h1><p>@yield('intro')</p></div><span class="dashboard-date">{{ now()->format('l, d M Y') }}</span></div>@yield('content')</main>
     </div>
 </body>

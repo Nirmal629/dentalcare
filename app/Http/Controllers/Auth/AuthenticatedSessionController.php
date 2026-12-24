@@ -34,6 +34,7 @@ class AuthenticatedSessionController extends Controller
             throw ValidationException::withMessages(['email' => 'These credentials do not match our records.']);
         }
 
+        $request->session()->forget(['mfa_user', 'mfa_pending']);
         $request->session()->regenerate();
         $request->session()->put('password_hash_'.Auth::getDefaultDriver(),
             Auth::guard()->hashPasswordForCookie($request->user()->getAuthPassword()));
@@ -50,6 +51,12 @@ class AuthenticatedSessionController extends Controller
         if ($request->user()->must_change_password) {
             return redirect()->route('password.change.edit');
         }
+        return self::dashboard($request);
+    }
+
+    public static function dashboard(Request $request): RedirectResponse
+    {
+        $membership = $request->user()->activeOrganizations()->firstOrFail();
         $roleKey = \App\Models\Role::whereKey($membership->pivot->role_id)->value('key');
         $dashboard = [
             'super-admin' => 'superadmin.dashboard',

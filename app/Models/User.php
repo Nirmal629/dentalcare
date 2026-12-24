@@ -64,7 +64,7 @@ class User extends Authenticatable
      */
     protected $hidden = [
         'password',
-        'remember_token',
+        'remember_token', 'mfa_secret', 'mfa_recovery', 'mfa_step',
     ];
 
     /**
@@ -77,6 +77,8 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'mfa_secret' => 'encrypted',
+            'mfa_recovery' => 'array',
             'must_change_password' => 'boolean',
         ];
     }
