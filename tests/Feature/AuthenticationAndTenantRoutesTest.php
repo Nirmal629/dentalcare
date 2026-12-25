@@ -23,6 +23,19 @@ class AuthenticationAndTenantRoutesTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_clinic_allows_two_active_doctors_and_blocks_third_by_default(): void
+    {
+        [$organization, $admin] = $this->makeMember();
+        $clinic = $organization->clinics()->create(['name' => 'Central', 'slug' => 'central']);
+        $doctorRole = Role::create(['organization_id' => $organization->id, 'name' => 'Doctor', 'key' => 'doctor']);
+        $url = route('organization.access.users.store', $organization->slug);
+        $payload = ['name' => 'Doctor One', 'email' => 'one@example.test', 'password' => 'Strong-Password-123', 'password_confirmation' => 'Strong-Password-123', 'role_id' => $doctorRole->id, 'clinic_id' => $clinic->id];
+        $this->actingAs($admin)->post($url, $payload)->assertRedirect();
+        $payload['name'] = 'Doctor Two'; $payload['email'] = 'two@example.test'; $this->post($url, $payload)->assertRedirect();
+        $payload['name'] = 'Doctor Three'; $payload['email'] = 'three@example.test'; $this->post($url, $payload)->assertStatus(422);
+        $this->assertSame(2, $organization->users()->wherePivot('clinic_id', $clinic->id)->where('roles.key', 'doctor')->join('roles','roles.id','=','organization_user.role_id')->count());
+    }
+
     public function test_reset_requests_are_generic_and_expired_tokens_cannot_change_passwords(): void
     {
         [, $user] = $this->makeMember();

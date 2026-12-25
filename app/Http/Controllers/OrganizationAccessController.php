@@ -75,6 +75,12 @@ class OrganizationAccessController extends Controller
         $role = Role::whereKey($data['role_id'])->where('organization_id', $organization->id)->firstOrFail();
         if ($role->key === 'super-admin') abort_unless($request->user()->isOrganizationSuperAdmin($organization->id), 403);
         if (! empty($data['clinic_id'])) $organization->clinics()->whereKey($data['clinic_id'])->firstOrFail();
+        if ($role->key === 'doctor' && ! empty($data['clinic_id'])) {
+            $limit = (int) data_get($organization->clinics()->whereKey($data['clinic_id'])->firstOrFail()->settings, 'doctor_limit', 2);
+            $current = $organization->users()->join('roles', 'roles.id', '=', 'organization_user.role_id')
+                ->where('roles.key', 'doctor')->where('organization_user.clinic_id', $data['clinic_id'])->where('organization_user.is_active', true)->count();
+            abort_if($current >= $limit, 422, 'This clinic has reached its configured doctor capacity.');
+        }
 
         DB::transaction(function () use ($request, $organization, $data, $role): void {
             $user = User::create(['name' => $data['name'], 'email' => strtolower($data['email']), 'password' => Hash::make($data['password']), 'must_change_password' => true]);

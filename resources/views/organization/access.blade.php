@@ -20,7 +20,7 @@
             <div class="admin-field-grid"><label>Full name<input name="name" required maxlength="160" autocomplete="name"></label><label>Email address<input name="email" type="email" required maxlength="255" autocomplete="email"></label><label>Initial password<input name="password" type="password" minlength="12" required autocomplete="new-password"></label><label>Confirm password<input name="password_confirmation" type="password" minlength="12" required autocomplete="new-password"></label><label>Role<select name="role_id" required>@foreach($roles as $role)<option value="{{ $role->id }}">{{ $role->name }}</option>@endforeach</select></label><label>Clinic scope<select name="clinic_id"><option value="">All organization clinics</option>@foreach($organization->clinics()->orderBy('name')->get() as $clinic)<option value="{{ $clinic->id }}">{{ $clinic->name }}</option>@endforeach</select></label></div>
             <button class="button button-primary" type="submit">Add team member</button>
         </form>
-        <p class="workspace-note">Send the initial password through a secure channel. Password reset and session revocation controls are still being developed.</p>
+        <p class="workspace-note">Each clinic supports two active doctor memberships by default. Configure a different doctor_limit in the clinic settings when your approved staffing plan requires it.</p>
     </section>
 </div>
 
