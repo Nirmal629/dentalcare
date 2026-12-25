@@ -42,6 +42,13 @@ class ProductCatalogueTest extends TestCase
         $this->post($url, array_merge($payload, ['quantity' => 3]))->assertConflict();
         $this->assertSame(25010, $invoice->total_paise);
         $this->assertDatabaseCount('visit_payments', 0);
+        $this->get(route('payments.index', $org->slug))->assertOk()->assertSee('250.10');
+        $role->permissions()->attach(Permission::where('key', 'payments.export')->firstOrFail()->id);
+        $export = route('payments.export', [$org->slug,
+            'from' => today()->toDateString(), 'to' => today()->toDateString()]);
+        $csv = $this->get($export)->assertOk()->streamedContent();
+        $this->assertStringContainsString('product,'.$invoice->reference, $csv);
+        $this->assertStringContainsString('250.10', $csv);
         $this->assertDatabaseHas('security_audit_logs', ['action' => 'product.invoice_paid']);
         $this->get(route('product-invoices.show', [$org->slug, $invoice->reference]))->assertOk()->assertSee('250.10');
         $product->update(['price_paise' => 30000]);

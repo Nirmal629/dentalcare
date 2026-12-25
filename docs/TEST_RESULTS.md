@@ -122,3 +122,4 @@ Product catalogue validation passed. Full isolated suite passed 59 tests and 532
 Public catalogue validation passed. Full suite passed 60 tests and 540 assertions. Vite build passed. Tenant mapping and availability tests passed. Browser UAT and commerce order flow remain open.
 Product invoice slice passed the full isolated suite with 61 tests and 552 assertions. The new test covers separate ledger storage, exact total, price snapshot, invalid quantity, clinic isolation and cross-tenant denial. Local MySQL migration 000021 applied.
 Product invoice retry validation passed. Full isolated suite passed 61 tests and 556 assertions. The invoice test confirms duplicate submission returns the same receipt, changed quantity conflicts, and only one invoice row is stored.
+Combined cash report validation passed. The product invoice test confirms its amount appears in the daily view and accountant CSV. Full isolated suite passed 61 tests and 561 assertions.

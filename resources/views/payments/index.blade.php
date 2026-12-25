@@ -23,6 +23,8 @@
     <div class="dashboard-card-heading">
         <div><p class="eyebrow">Cash received &middot; {{ $day->format('d M Y') }}</p>
         <h2>INR {{ intdiv($total,100) }}.{{ sprintf('%02d',$total%100) }} &middot; {{ $receipts->total() }} receipts</h2></div>
+        <div><p>Product cash INR {{ intdiv($productTotal,100) }}.{{ sprintf('%02d',$productTotal%100) }} · {{ $productCount }} invoices</p>
+        <strong>Combined cash INR {{ intdiv($total+$productTotal,100) }}.{{ sprintf('%02d',($total+$productTotal)%100) }}</strong></div>
         <form><label>Report date ({{ $zone }}) <input type="date" name="day" value="{{ $day->toDateString() }}" required></label>
         <button class="button button-small button-secondary">View day</button></form>
     </div>

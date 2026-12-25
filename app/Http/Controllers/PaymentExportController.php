@@ -21,10 +21,20 @@ class PaymentExportController extends Controller
         $end = CarbonImmutable::parse($data['to'], $timezone)->addDay()->startOfDay();
         abort_if($start->diffInDays($end) > 367, 422, 'Select at most one year.');
         $membership = $organization->users()->whereKey($request->user()->id)->firstOrFail()->pivot;
-        $query = DB::table('visit_payments')->where('organization_id', $organization->id)
+        $visitCash = DB::table('visit_payments')->where('organization_id', $organization->id)
             ->when($membership->clinic_id, fn ($q) => $q->where('clinic_id', $membership->clinic_id))
             ->where('paid_at', '>=', $start->utc())->where('paid_at', '<', $end->utc())
-            ->where('channel', 'cash');
+            ->where('channel', 'cash')
+            ->selectRaw("receipt as reference, paid_at, clinic_name, patient_name, slot, channel, account, amount_paise, 'visit' as receipt_type");
+        $productCash = DB::table('product_invoices as invoices')
+            ->join('appointment_requests as visits', 'visits.id', '=', 'invoices.appointment_request_id')
+            ->join('clinics', 'clinics.id', '=', 'invoices.clinic_id')
+            ->where('invoices.organization_id', $organization->id)
+            ->when($membership->clinic_id, fn ($q) => $q->where('invoices.clinic_id', $membership->clinic_id))
+            ->where('invoices.paid_at', '>=', $start->utc())->where('invoices.paid_at', '<', $end->utc())
+            ->where('invoices.channel', 'cash')
+            ->selectRaw("invoices.reference, invoices.paid_at, clinics.name as clinic_name, visits.patient_name, visits.reference as slot, invoices.channel, invoices.account, invoices.total_paise as amount_paise, 'product' as receipt_type");
+        $query = DB::query()->fromSub($visitCash->unionAll($productCash), 'cash_receipts');
         $count = (clone $query)->count();
         $total = (int) (clone $query)->sum('amount_paise');
         SecurityAuditLog::create([
@@ -41,17 +51,17 @@ class PaymentExportController extends Controller
 
         return response()->streamDownload(function () use ($query, $timezone, $count, $total, $safe): void {
             $out = fopen('php://output', 'wb');
-            fputcsv($out, ['Receipt', 'Paid at ('.$timezone.')', 'Clinic', 'Patient', 'Visit slot', 'Channel', 'Account', 'Amount (INR)']);
-            foreach ($query->orderBy('id')->cursor() as $payment) {
+            fputcsv($out, ['Type', 'Receipt', 'Paid at ('.$timezone.')', 'Clinic', 'Patient', 'Visit', 'Channel', 'Account', 'Amount (INR)']);
+            foreach ($query->orderBy('paid_at')->orderBy('reference')->cursor() as $payment) {
                 fputcsv($out, [
-                    $payment->receipt,
+                    $payment->receipt_type, $payment->reference,
                     CarbonImmutable::parse($payment->paid_at, 'UTC')->setTimezone($timezone)->format('Y-m-d H:i:s'),
                     $safe($payment->clinic_name), $safe($payment->patient_name), $safe($payment->slot),
                     $payment->channel, $safe($payment->account),
                     sprintf('%d.%02d', intdiv($payment->amount_paise, 100), $payment->amount_paise % 100),
                 ]);
             }
-            fputcsv($out, ['TOTAL', '', '', '', '', '', (string) $count.' receipts',
+            fputcsv($out, ['TOTAL', '', '', '', '', '', '', (string) $count.' receipts',
                 sprintf('%d.%02d', intdiv($total, 100), $total % 100)]);
             fclose($out);
         }, 'cash-receipts-'.$data['from'].'-to-'.$data['to'].'.csv', [

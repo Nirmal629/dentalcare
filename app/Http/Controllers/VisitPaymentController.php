@@ -39,9 +39,13 @@ class VisitPaymentController extends Controller
         $openLinks = $collect ? $this->scoped(DB::table('gateway_links'), $organization, $request)
             ->where('status', 'open')->latest('id')->limit(20)->get() : collect();
         $total = (int) (clone $payments)->sum('amount_paise');
+        $productPayments = $this->scoped(DB::table('product_invoices'), $organization, $request)
+            ->where('channel', 'cash')->where('paid_at', '>=', $day->utc())->where('paid_at', '<', $day->addDay()->utc());
+        $productTotal = (int) (clone $productPayments)->sum('total_paise');
+        $productCount = (clone $productPayments)->count();
         $receipts = $payments->latest('id')->paginate(20)->withQueryString();
 
-        return response()->view('payments.index', compact('organization','day','zone','visits','receipts','total','openLinks'))
+        return response()->view('payments.index', compact('organization','day','zone','visits','receipts','total','productTotal','productCount','openLinks'))
             ->header('Cache-Control', 'private, no-store');
     }
 
