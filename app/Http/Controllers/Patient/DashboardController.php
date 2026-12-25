@@ -8,13 +8,23 @@ use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function __invoke(): View
+    public function __invoke()
     {
         $organization = auth()->user()->activeOrganizations()->firstOrFail();
-        return view('patient.dashboard', [
+        $billing = \App\Models\AppointmentRequest::where('organization_id', $organization->id)
+            ->where('status', 'completed')
+            ->when($organization->pivot->clinic_id, fn ($q) => $q->where('clinic_id', $organization->pivot->clinic_id))
+            ->whereHas('patient', fn ($q) => $q->where('portal_user_id', auth()->id())->where('status', 'active')
+                ->where('organization_id', $organization->id)->whereColumn('patients.clinic_id','appointment_requests.clinic_id'))
+            ->whereHas('clinic', fn ($q) => $q->where('status','active'))
+            ->where(fn ($q) => $q->whereNotNull('charge_paise')->orWhereHas('payment'))
+            ->with(['clinic','payment'])->latest('id')->paginate(10);
+
+        return response()->view('patient.dashboard', [
+            'billing' => $billing,
             'organization' => $organization,
             'clinics' => Clinic::where('organization_id', $organization->id)->where('status', 'active')->orderBy('name')->get(),
             'navItems' => [['label' => 'Overview', 'url' => route('patient.dashboard'), 'active' => true], ['label' => 'Public website', 'url' => route('home')]],
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 }

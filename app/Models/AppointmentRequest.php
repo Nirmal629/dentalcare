@@ -16,6 +16,7 @@ class AppointmentRequest extends Model
         return ['preferred_date' => 'date', 'confirmed_at' => 'datetime', 'checked_in_at' => 'datetime', 'contact_consent_at' => 'datetime', 'reminder_action_at' => 'datetime'];
     }
 
+    public function payment(): \Illuminate\Database\Eloquent\Relations\HasOne { return $this->hasOne(VisitPayment::class); }
     public function organization(): BelongsTo { return $this->belongsTo(Organization::class); }
     public function clinic(): BelongsTo { return $this->belongsTo(Clinic::class); }
     public function patient(): BelongsTo { return $this->belongsTo(Patient::class); }

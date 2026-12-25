@@ -173,6 +173,77 @@ class PatientDirectoryTest extends TestCase
         $this->get(route('payments.index',$org->slug))->assertDontSee('125.05');
     }
 
+    public function test_portal_billing_requires_explicit_link_and_enforces_issued_amount(): void
+    {
+        [$org, $clinic, $staff] = $this->tenant();
+        $profile = $this->profile($org, $clinic);
+        $visit = $this->appointment($org, $clinic, ['patient_id' => $profile->id, 'status' => 'completed']);
+        $role = Role::create(['organization_id' => $org->id,'key' => 'patient','name' => 'Patient']);
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+        foreach ([$owner, $other] as $user) {
+            $org->users()->attach($user, ['role_id' => $role->id,'clinic_id' => $clinic->id,'is_active' => true]);
+        }
+        Role::where('key','front-desk')->firstOrFail()->permissions()->attach(Permission::whereIn('key',['payments.view','payments.collect'])->pluck('id'));
+        $portal = route('organization.patients.portal', [$org->slug,$profile->id]);
+        $charge = route('payments.charge', [$org->slug,$visit->id]);
+        $cash = route('payments.store', [$org->slug,$visit->id]);
+        $this->actingAs($staff)->post($charge, ['amount' => '403.07'])->assertSessionHasNoErrors();
+        $this->assertSame(40307, $visit->fresh()->charge_paise);
+        $this->post($cash, ['amount' => '400','received' => 1])->assertSessionHasErrors('amount');
+        $this->assertDatabaseCount('visit_payments',0);
+        $this->actingAs($owner)->get('/patient')->assertOk()->assertDontSee('403.07');
+        $this->get(route('organization.dashboard', $org->slug))->assertOk()->assertDontSee($visit->patient_name);
+        $this->put($portal, [])->assertForbidden();
+        $this->actingAs($staff)->put($portal, ['operation' => 'link','verified' => 1,'account_email' => $staff->email])->assertSessionHasErrors('account_email');
+        $this->put($portal, ['operation' => 'link','verified' => 1,'account_email' => $owner->email])->assertSessionHasNoErrors();
+        $this->actingAs($other)->get('/patient')->assertOk()->assertDontSee('403.07');
+        $this->actingAs($owner)->get('/patient')->assertOk()->assertSee('403.07')->assertSee('Due at the clinic');
+        $this->actingAs($staff)->post($cash, ['amount' => '403.07','received' => 1])->assertRedirect();
+        $this->actingAs($owner)->get('/patient')->assertOk()->assertSee('Paid in cash');
+        $this->actingAs($staff)->put($portal, ['operation' => 'revoke','verified' => 1])->assertSessionHasNoErrors();
+        $this->actingAs($owner)->get('/patient')->assertOk()->assertDontSee('403.07');
+        $this->assertDatabaseHas('security_audit_logs',['action' => 'patient.portal_revoked']);
+    }
+
+    public function test_sandbox_checkout_is_scoped_signed_and_never_clears_real_balances(): void
+    {
+        [$org, $clinic, $staff] = $this->tenant();
+        $profile = $this->profile($org, $clinic);
+        $visit = $this->appointment($org,$clinic,['patient_id'=>$profile->id,'status'=>'completed']);
+        $visit->forceFill(['charge_paise'=>80001])->save();
+        $role = Role::create(['organization_id'=>$org->id,'key'=>'patient','name'=>'Patient']);
+        $owner = User::factory()->create();
+        $org->users()->attach($owner,['role_id'=>$role->id,'clinic_id'=>$clinic->id,'is_active'=>true]);
+        config(["razorpay.clinics.$clinic->id"=>['key'=>'rzp_test_example','secret'=>'example','account'=>'acc_example','webhook'=>'synthetic']]);
+        \Illuminate\Support\Facades\Http::preventStrayRequests();
+        \Illuminate\Support\Facades\Http::fake(['https://api.razorpay.com/v1/payment_links'=>fn ($request) =>
+            \Illuminate\Support\Facades\Http::response([
+                'id'=>'plink_example','status'=>'created','currency'=>'INR','amount'=>80001,
+                'reference_id'=>$request['reference_id'],'short_url'=>'https://rzp.io/i/example',
+            ])]);
+        $url = route('patient.checkout',$visit->id);
+        $this->actingAs($owner)->post($url)->assertNotFound();
+        $profile->forceFill(['portal_user_id'=>$owner->id])->save();
+        $this->post($url,['amount'=>1])->assertRedirect('https://rzp.io/i/example');
+        $this->post($url)->assertRedirect('https://rzp.io/i/example');
+        \Illuminate\Support\Facades\Http::assertSentCount(1);
+        $link = \Illuminate\Support\Facades\DB::table('gateway_links')->first();
+        $this->assertSame(80001,$link->amount_paise);
+        $hook = route('gateway.webhook',$clinic->id);
+        $payload = ['account_id'=>'acc_example','event'=>'payment_link.paid','payload'=>[
+            'payment_link'=>['entity'=>['id'=>'plink_example','reference_id'=>$link->reference,'currency'=>'INR','amount'=>80001,'status'=>'paid']],
+            'payment'=>['entity'=>['id'=>'pay_example','currency'=>'INR','amount'=>80001,'status'=>'captured']],
+        ]];
+        $this->postJson($hook,$payload)->assertForbidden();
+        $headers = ['X-Razorpay-Signature'=>hash_hmac('sha256',json_encode($payload),'synthetic')];
+        $this->postJson($hook,$payload,$headers)->assertNoContent();
+        $this->postJson($hook,$payload,$headers)->assertNoContent();
+        $this->assertDatabaseHas('gateway_links',['payment_id'=>'pay_example','status'=>'paid']);
+        $this->assertDatabaseCount('visit_payments',0);
+        $this->get('/patient')->assertSee('Due at the clinic');
+    }
+
     private function tenant(): array
     {
         $organization = Organization::create(['name' => 'Synthetic Group', 'slug' => 'synthetic-group']);

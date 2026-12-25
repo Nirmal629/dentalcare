@@ -89,6 +89,46 @@ class PatientDirectoryController extends Controller
         return back()->with('status', 'Patient profile updated.');
     }
 
+    public function portal(Request $request, Organization $organization, int $patient)
+    {
+        $profile = $this->authorizedPatient($request, $organization, $patient);
+        $data = $request->validate([
+            'operation' => 'required|in:link,revoke',
+            'account_email' => 'required_if:operation,link|nullable|email|max:255',
+            'verified' => 'accepted',
+        ]);
+        DB::transaction(function () use ($request, $organization, $profile, $data) {
+            $locked = Patient::whereKey($profile->id)->where('organization_id', $organization->id)
+                ->where('clinic_id', $profile->clinic_id)->lockForUpdate()->firstOrFail();
+            $previous = $locked->portal_user_id;
+            if ($data['operation'] === 'revoke') {
+                abort_unless($previous, 409);
+                $locked->portal_user_id = null;
+            } else {
+                abort_if($previous || $locked->status !== 'active', 409);
+                $account = $organization->users()->join('roles', 'roles.id', '=', 'organization_user.role_id')
+                    ->where('roles.organization_id', $organization->id)->where('roles.key', 'patient')
+                    ->wherePivot('is_active', true)->where('users.email', strtolower($data['account_email']))
+                    ->where(fn ($q) => $q->whereNull('organization_user.clinic_id')->orWhere('organization_user.clinic_id', $locked->clinic_id))
+                    ->lockForUpdate()->first(['users.*']);
+                if (! $account || Patient::where('organization_id', $organization->id)->where('clinic_id', $locked->clinic_id)
+                    ->where('portal_user_id', $account->id)->exists()) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['account_email' => 'Choose an available patient account for this clinic.']);
+                }
+                $locked->portal_user_id = $account->id;
+            }
+            $locked->save();
+            SecurityAuditLog::create([
+                'organization_id' => $organization->id, 'actor_user_id' => $request->user()->id,
+                'action' => $previous ? 'patient.portal_revoked' : 'patient.portal_linked',
+                'subject_type' => 'Patient', 'subject_id' => (string) $locked->id,
+                'metadata' => ['account_id' => $previous ?? $locked->portal_user_id], 'ip_address' => $request->ip(),
+            ]);
+        }, 3);
+
+        return back()->with('status', 'Patient portal access updated.');
+    }
+
     private function validated(Request $request, Organization $organization, ?Patient $patient = null): array
     {
         $clinicId = $patient?->clinic_id;

@@ -12,6 +12,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withCommands([\App\Console\Commands\DispatchFollowUpReminders::class])
     ->withMiddleware(function (Middleware $middleware) {
+        $middleware->validateCsrfTokens(except: ['gateway/razorpay/*']);
         $middleware->alias([
             'organization.permission' => \App\Http\Middleware\EnsureOrganizationPermission::class,
             'workspace.role' => \App\Http\Middleware\EnsureWorkspaceRole::class,

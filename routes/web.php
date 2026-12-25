@@ -100,6 +100,8 @@ Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordC
         Route::get('/create', [PatientDirectoryController::class, 'create'])->middleware('organization.permission:patients.manage')->name('create');
         Route::post('/', [PatientDirectoryController::class, 'store'])->middleware('organization.permission:patients.manage')->name('store');
         Route::get('/{patient}', [PatientDirectoryController::class, 'show'])->middleware('organization.permission:patients.view')->name('show');
+        Route::put('/{patient}/portal', [PatientDirectoryController::class, 'portal'])
+            ->middleware(['organization.permission:patients.view','organization.permission:patients.manage','throttle:10,1'])->name('portal');
         Route::put('/{patient}', [PatientDirectoryController::class, 'update'])->middleware('organization.permission:patients.manage')->name('update');
     });
 
@@ -129,6 +131,12 @@ Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordC
     ->prefix('/workspace/{organization:slug}/payments')->name('payments.')->controller(\App\Http\Controllers\VisitPaymentController::class)
     ->group(function () {
         Route::get('/', 'index')->name('index');
+        Route::post('/visits/{visit}/charge', 'charge')->whereNumber('visit')->middleware('organization.permission:payments.collect')->name('charge');
         Route::post('/visits/{visit}', 'store')->whereNumber('visit')->middleware('organization.permission:payments.collect')->name('store');
         Route::get('/receipts/{receipt}', 'receipt')->whereUuid('receipt')->name('receipt');
     });
+Route::post('/patient/visits/{visit}/checkout', [\App\Http\Controllers\GatewayController::class, 'checkout'])
+    ->whereNumber('visit')->middleware(['auth','auth.session',\App\Http\Middleware\RequirePasswordChange::class,
+        EnsureWorkspaceRole::class.':patient','throttle:8,1'])->name('patient.checkout');
+Route::post('/gateway/razorpay/{clinic}', [\App\Http\Controllers\GatewayController::class, 'webhook'])
+    ->whereNumber('clinic')->middleware('throttle:120,1')->name('gateway.webhook');

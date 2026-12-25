@@ -3,11 +3,12 @@
 @section('heading', 'Cash counter')
 @section('intro', 'Record cash received for completed visits and review daily receipts.')
 @section('content')
+@if(session('status'))<p role="status">{{ session('status') }}</p>@endif
 @if($errors->any())<p class="workspace-error" role="alert">{{ $errors->first() }}</p>@endif
 <section class="dashboard-card admin-section">
     <div class="dashboard-card-heading">
-        <div><p class="eyebrow">Cash received ? {{ $day->format('d M Y') }}</p>
-        <h2>INR {{ intdiv($total,100) }}.{{ sprintf('%02d',$total%100) }} ? {{ $receipts->total() }} receipts</h2></div>
+        <div><p class="eyebrow">Cash received &middot; {{ $day->format('d M Y') }}</p>
+        <h2>INR {{ intdiv($total,100) }}.{{ sprintf('%02d',$total%100) }} &middot; {{ $receipts->total() }} receipts</h2></div>
         <form><label>Report date ({{ $zone }}) <input type="date" name="day" value="{{ $day->toDateString() }}" required></label>
         <button class="button button-small button-secondary">View day</button></form>
     </div>
@@ -23,13 +24,21 @@
 </section>
 @if($visits)
 <section class="dashboard-card admin-section">
-    <div class="dashboard-card-heading"><h2>Unpaid completed visits</h2><span class="admin-count">All dates ? {{ $visits->total() }}</span></div>
+    <div class="dashboard-card-heading"><h2>Unpaid completed visits</h2><span class="admin-count">All dates &middot; {{ $visits->total() }}</span></div>
     @forelse($visits as $visit)
         <details>
-            <summary>{{ $visit->patient_name }} ? {{ $visit->clinic->name }} ? {{ $visit->preferred_date->format('d M Y') }} {{ substr($visit->preferred_time,0,5) }} ? {{ $visit->reference }}</summary>
+            <summary>{{ $visit->patient_name }} &middot; {{ $visit->clinic->name }} &middot; {{ $visit->preferred_date->format('d M Y') }} {{ substr($visit->preferred_time,0,5) }} &middot; {{ $visit->reference }}</summary>
+            @if($visit->charge_paise === null)
+                <form method="post" class="lead-assign-form" action="{{ route('payments.charge',[$organization->slug,$visit->id]) }}">
+                    @csrf
+                    <label>Visit charge (INR) <input type="number" name="amount" min="0.01" max="99999999.99" step="0.01" required></label>
+                    <small>Check the amount before issuing. Issued charges cannot be edited here.</small>
+                    <button class="button button-secondary button-small">Issue charge without collecting cash</button>
+                </form>
+            @endif
             <form class="lead-assign-form" method="post" action="{{ route('payments.store',[$organization->slug,$visit->id]) }}">
                 @csrf
-                <label>Full amount (INR) <input type="number" name="amount" min="0.01" max="99999999.99" step="0.01" required></label>
+                <label>Full amount (INR) <input @if($visit->charge_paise !== null) readonly value="{{ intdiv($visit->charge_paise,100) }}.{{ sprintf('%02d',$visit->charge_paise%100) }}" @endif type="number" name="amount" min="0.01" max="99999999.99" step="0.01" required></label>
                 <label><input type="checkbox" name="received" value="1" required> I received this amount in cash for this visit.</label>
                 <button class="button button-primary button-small">Record cash and open receipt</button>
             </form>

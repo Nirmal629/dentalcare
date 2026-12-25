@@ -45,13 +45,37 @@ class VisitPaymentController extends Controller
 
     public function store(Request $request, Organization $organization, int $visit)
     {
-        $data = $request->validate(['amount' => ['required','string','regex:/^(0|[1-9][0-9]{0,7})(\.[0-9]{1,2})?$/D'], 'received' => 'accepted']);
+        return $this->record($request, $organization, $visit, false);
+    }
+
+    public function charge(Request $request, Organization $organization, int $visit)
+    {
+        return $this->record($request, $organization, $visit, true);
+    }
+
+    private function record(Request $request, Organization $organization, int $visit, bool $charge)
+    {
+        $data = $request->validate(['amount' => ['required','string','regex:/^(0|[1-9][0-9]{0,7})(\.[0-9]{1,2})?$/D'], 'received' => $charge ? 'prohibited' : 'accepted']);
         [$whole, $fraction] = array_pad(explode('.', $data['amount']), 2, '');
         $paise = (int) $whole * 100 + (int) str_pad($fraction, 2, '0');
         if (! $paise) return back()->withErrors(['amount' => 'Enter an amount greater than zero.']);
-        $receipt = DB::transaction(function () use ($request, $organization, $visit, $paise) {
+        $receipt = DB::transaction(function () use ($request, $organization, $visit, $paise, $charge) {
             $record = $this->visits($organization, $request)->whereKey($visit)->lockForUpdate()->firstOrFail();
             $existing = DB::table('visit_payments')->where('appointment_request_id', $record->id)->first();
+            if ($record->charge_paise !== null && (int) $record->charge_paise !== $paise) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['amount' => 'Amount does not match the issued charge.']);
+            }
+            if ($charge) {
+                abort_if($existing, 409, 'Visit already paid.');
+                if ($record->charge_paise !== null) return null;
+                $record->forceFill(['charge_paise' => $paise, 'charged_at' => now()])->save();
+                SecurityAuditLog::create([
+                    'organization_id' => $organization->id, 'actor_user_id' => $request->user()->id,
+                    'action' => 'payment.charge_issued', 'subject_type' => 'AppointmentRequest',
+                    'subject_id' => (string) $record->id, 'metadata' => ['amount_paise' => $paise], 'ip_address' => $request->ip(),
+                ]);
+                return null;
+            }
             if ($existing) {
                 abort_unless((int) $existing->amount_paise === $paise && $existing->channel === 'cash', 409, 'Payment already recorded.');
                 return $existing->receipt;
@@ -73,6 +97,7 @@ class VisitPaymentController extends Controller
             return $receipt;
         }, 3);
 
+        if ($charge) return back()->with('status', 'Visit charge issued.');
         return redirect()->route('payments.receipt', [$organization->slug, $receipt]);
     }
 
