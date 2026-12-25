@@ -191,3 +191,4 @@ Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordC
         Route::get('/{reference}', 'show')->whereUuid('reference')->name('show');
         Route::post('/{reference}/refund', 'refund')->whereUuid('reference')->middleware('organization.permission:payments.collect')->name('refund');
     });
+Route::post('/workspace/{organization:slug}/loyalty/redeem',[\App\Http\Controllers\LoyaltyController::class,'redeem'])->middleware(['auth','auth.session',\App\Http\Middleware\RequirePasswordChange::class,EnsureOrganizationMembership::class,'organization.permission:loyalty.manage'])->name('loyalty.redeem');

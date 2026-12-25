@@ -6,12 +6,13 @@ use App\Models\Consultation;
 use App\Models\Organization;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Bus\Queueable;
+use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
 class SendConsultationSummary implements ShouldQueue
 {
-    use Queueable;
+    use Dispatchable, Queueable;
     public int $tries = 3;
     public function backoff(): array { return [60, 300, 900]; }
     public function __construct(public int $outboxId) {}

@@ -1,11 +1,11 @@
 <?php
-namespace AppMail;
-use AppModelsAppointmentRequest;
-use AppModelsConsultation;
-use AppModelsOrganization;
-use IlluminateBusQueueable;
-use IlluminateMailMailable;
-use IlluminateQueueSerializesModels;
+namespace App\Mail;
+use App\Models\AppointmentRequest;
+use App\Models\Consultation;
+use App\Models\Organization;
+use Illuminate\Bus\Queueable;
+use Illuminate\Mail\Mailable;
+use Illuminate\Queue\SerializesModels;
 class ConsultationSummaryMail extends Mailable
 {
     use Queueable, SerializesModels;

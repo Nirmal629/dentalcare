@@ -38,7 +38,7 @@
                     <td><strong>{{ $product->stock_quantity }}</strong><small>{{ $product->stock_quantity <= $product->low_stock_threshold ? 'Low stock' : 'In stock' }}</small></td>
                     <td>{{ $product->updated_at->format('d M Y') }}</td>
                     <td><span class="stock-tag {{ $product->is_available ? '' : 'offline' }}">{{ $product->is_available ? 'Available' : 'Unavailable' }}</span></td>
-                    @if($canManage)<td><button data-open-product="{{ $product->id }}" aria-label="Edit {{ $product->name }}">Edit</button></td>@endif
+                    @if($canManage)<td><button data-open-product="{{ $product->id }}" aria-label="Edit {{ $product->name }}">Edit</button><form method="post" action="{{ route('organization.products.stock',[$organization->slug,$product->id]) }}" class="stock-adjust-form"><input type="number" name="quantity_delta" step="1" placeholder="+/- qty" required aria-label="Stock adjustment for {{ $product->name }}"><input name="reason" maxlength="80" placeholder="Reason" required aria-label="Adjustment reason"><button class="button button-secondary button-small">Adjust stock</button>@csrf</form></td>@endif
                 </tr>
             @empty
                 <tr><td colspan="{{ $canManage ? 7 : 6 }}">No products match your filters.</td></tr>
