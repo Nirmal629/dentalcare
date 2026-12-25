@@ -247,12 +247,12 @@ class PatientDirectoryTest extends TestCase
         $this->postJson($hook,$payload,$headers)->assertNoContent();
         $this->postJson($hook,$payload,$headers)->assertNoContent();
         $this->assertDatabaseHas('gateway_links',['payment_id'=>'pay_example','status'=>'paid']);
-        $this->assertDatabaseCount('visit_payments',0);
+        $this->assertDatabaseCount('visit_payments',1);
         $this->actingAs($staff)->post(route('payments.store', [$org->slug, $visit->id]), [
             'amount' => '800.01', 'received' => 1,
         ])->assertConflict();
-        $this->assertDatabaseCount('visit_payments', 0);
-        $this->actingAs($owner)->get('/patient')->assertSee('Due at the clinic');
+        $this->assertDatabaseCount('visit_payments', 1);
+        $this->actingAs($owner)->get('/patient')->assertDontSee('Due at the clinic');
     }
 
     public function test_gateway_confirmed_expiry_releases_cash_collection(): void

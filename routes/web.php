@@ -155,6 +155,7 @@ Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordC
         Route::post('/visits/{visit}/charge', 'charge')->whereNumber('visit')->middleware('organization.permission:payments.collect')->name('charge');
         Route::post('/visits/{visit}', 'store')->whereNumber('visit')->middleware('organization.permission:payments.collect')->name('store');
         Route::get('/receipts/{receipt}', 'receipt')->whereUuid('receipt')->name('receipt');
+        Route::post('/day-close', [\App\Http\Controllers\PaymentClosingController::class, 'close'])->middleware('organization.permission:payments.collect')->name('day-close');
     });
 Route::post('/patient/visits/{visit}/checkout', [\App\Http\Controllers\GatewayController::class, 'checkout'])
     ->whereNumber('visit')->middleware(['auth','auth.session',\App\Http\Middleware\RequirePasswordChange::class,

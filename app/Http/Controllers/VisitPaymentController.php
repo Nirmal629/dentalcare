@@ -44,8 +44,11 @@ class VisitPaymentController extends Controller
         $productTotal = (int) (clone $productPayments)->sum('total_paise');
         $productCount = (clone $productPayments)->count();
         $receipts = $payments->latest('id')->paginate(20)->withQueryString();
+        $membership = $organization->users()->whereKey($request->user()->id)->firstOrFail()->pivot;
+        $clinics = $organization->clinics()->where('status', 'active')->when($membership->clinic_id, fn ($q) => $q->whereKey($membership->clinic_id))->orderBy('name')->get();
+        $closings = DB::table('payment_day_closings')->where('organization_id', $organization->id)->when($membership->clinic_id, fn ($q) => $q->where('clinic_id', $membership->clinic_id))->latest('closing_date')->limit(10)->get();
 
-        return response()->view('payments.index', compact('organization','day','zone','visits','receipts','total','productTotal','productCount','openLinks'))
+        return response()->view('payments.index', compact('organization','day','zone','visits','receipts','total','productTotal','productCount','openLinks','clinics','closings'))
             ->header('Cache-Control', 'private, no-store');
     }
 
