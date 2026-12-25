@@ -340,6 +340,10 @@ document.querySelectorAll('[data-open-stock]').forEach(trigger => {
 });
 const purchaseDialog = document.getElementById('purchase-dialog');
 document.querySelector('[data-open-purchase]')?.addEventListener('click', () => purchaseDialog?.showModal());
+const countDialog = document.getElementById('count-dialog');
+document.querySelector('[data-open-count]')?.addEventListener('click', () => countDialog?.showModal());
+const wastageDialog = document.getElementById('wastage-dialog');
+document.querySelector('[data-open-wastage]')?.addEventListener('click', () => wastageDialog?.showModal());
 document.querySelectorAll('.desk-dialog [data-close]').forEach(button => {
     button.addEventListener('click', () => button.closest('dialog').close());
 });

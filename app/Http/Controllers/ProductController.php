@@ -71,6 +71,27 @@ class ProductController extends Controller
         return back()->with('status','Purchase receipt recorded and stock increased.');
     }
 
+    public function count(Request $request, Organization $organization)
+    {
+        $data=$request->validate(['product_id'=>'required|integer','counted_quantity'=>'required|integer|min:0|max:100000']);
+        $product=Product::where('organization_id',$organization->id)->findOrFail($data['product_id']);
+        DB::table('stock_counts')->insert(['organization_id'=>$organization->id,'product_id'=>$product->id,'system_quantity'=>$product->stock_quantity,'counted_quantity'=>$data['counted_quantity'],'counted_by'=>$request->user()->id,'created_at'=>now(),'updated_at'=>now()]);
+        return back()->with('status','Stock count submitted for approval.');
+    }
+
+    public function approveCount(Request $request, Organization $organization, int $count)
+    {
+        DB::transaction(function() use($request,$organization,$count){$record=DB::table('stock_counts')->where('organization_id',$organization->id)->where('status','pending')->whereKey($count)->lockForUpdate()->firstOrFail();$product=Product::where('organization_id',$organization->id)->whereKey($record->product_id)->lockForUpdate()->firstOrFail();$delta=(int)$record->counted_quantity-(int)$product->stock_quantity;$product->update(['stock_quantity'=>$record->counted_quantity]);if($delta!==0)DB::table('product_stock_movements')->insert(['organization_id'=>$organization->id,'product_id'=>$product->id,'quantity_delta'=>$delta,'reason'=>'approved stock count','actor_user_id'=>$request->user()->id,'created_at'=>now(),'updated_at'=>now()]);DB::table('stock_counts')->whereKey($record->id)->update(['status'=>'approved','approved_by'=>$request->user()->id,'approved_at'=>now(),'updated_at'=>now()]);});
+        return back()->with('status','Stock count approved and variance applied.');
+    }
+
+    public function wastage(Request $request, Organization $organization)
+    {
+        $data=$request->validate(['product_id'=>'required|integer','quantity'=>'required|integer|min:1|max:100000','reason'=>'required|string|max:200']);
+        DB::transaction(function()use($request,$organization,$data){$product=Product::where('organization_id',$organization->id)->whereKey($data['product_id'])->lockForUpdate()->firstOrFail();abort_if($product->stock_quantity < $data['quantity'],422,'Wastage cannot exceed current stock.');$product->decrement('stock_quantity',$data['quantity']);DB::table('stock_wastage')->insert(['organization_id'=>$organization->id,'product_id'=>$product->id,'quantity'=>$data['quantity'],'reason'=>$data['reason'],'recorded_by'=>$request->user()->id,'created_at'=>now(),'updated_at'=>now()]);DB::table('product_stock_movements')->insert(['organization_id'=>$organization->id,'product_id'=>$product->id,'quantity_delta'=>-$data['quantity'],'reason'=>'wastage: '.$data['reason'],'actor_user_id'=>$request->user()->id,'created_at'=>now(),'updated_at'=>now()]);});
+        return back()->with('status','Wastage recorded and stock reduced.');
+    }
+
     public function update(Request $request, Organization $organization, int $product)
     {
         $record = Product::where('organization_id', $organization->id)->findOrFail($product);
