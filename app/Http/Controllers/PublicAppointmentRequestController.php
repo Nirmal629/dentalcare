@@ -5,6 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\AppointmentRequest;
 use App\Models\Clinic;
 use App\Models\Organization;
+use App\Models\ClinicClosure;
+use App\Models\DoctorAvailability;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -32,6 +35,9 @@ class PublicAppointmentRequestController extends Controller
         ]);
         if (($data['service_key'] ?? null) && ! array_key_exists($data['service_key'], config('pages.services', []))) {
             return back()->withErrors(['service_key' => 'Choose a service from the list.'])->withInput();
+        }
+        if (ClinicClosure::where('organization_id',$organization->id)->where('clinic_id',$clinic->id)->whereDate('closed_on',$data['preferred_date'])->exists()) {
+            return back()->withErrors(['preferred_date' => 'The clinic is closed on that date.'])->withInput();
         }
         $slotHeld = AppointmentRequest::query()
             ->where('organization_id', $organization->id)
@@ -66,5 +72,17 @@ class PublicAppointmentRequestController extends Controller
         abort_unless($clinic->organization_id === $organization->id, 404);
         $booking = AppointmentRequest::where('organization_id', $organization->id)->where('clinic_id', $clinic->id)->where('reference', $reference)->firstOrFail();
         return view('appointments.requested', compact('organization', 'clinic', 'booking'));
+    }
+
+    public function slots(Request $request, Organization $organization, Clinic $clinic)
+    {
+        abort_unless($clinic->organization_id === $organization->id && $organization->status === 'active' && $clinic->status === 'active', 404);
+        $date = $request->validate(['date'=>['required','date','after_or_equal:today','before_or_equal:+6 months']])['date'];
+        if (ClinicClosure::where('clinic_id',$clinic->id)->whereDate('closed_on',$date)->exists()) return response()->json(['slots'=>[]]);
+        $windows = DoctorAvailability::where('organization_id',$organization->id)->where('clinic_id',$clinic->id)->where('weekday',CarbonImmutable::parse($date)->dayOfWeek)->where('is_active',true)->get();
+        $held = AppointmentRequest::where('clinic_id',$clinic->id)->whereDate('preferred_date',$date)->whereIn('status',['pending','confirmed','present'])->pluck('preferred_time')->map(fn($time)=>substr($time,0,5))->all();
+        $slots=[];
+        foreach($windows as $window){$cursor=CarbonImmutable::parse($date.' '.substr($window->starts_at,0,5));$end=CarbonImmutable::parse($date.' '.substr($window->ends_at,0,5));while($cursor->addMinutes(30)->lte($end)){ $value=$cursor->format('H:i'); if(!in_array($value,$held,true))$slots[$value]=true; $cursor=$cursor->addMinutes(30); }}
+        return response()->json(['slots'=>array_keys($slots)]);
     }
 }

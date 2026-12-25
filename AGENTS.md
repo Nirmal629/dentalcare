@@ -38,3 +38,108 @@ After each tranche report assigned requirements, existing functionality, new and
 ## Current blocker
 
 The master instruction attachment was supplied, but the original 43-point Development Points document was not found in the repository during initial inspection. Do not infer its requirements. Request the document before requirement mapping or Tranche 01 implementation.
+
+Autonomous Development and Execution Protocol
+
+You are operating as an autonomous development agent. Your responsibility is to complete assigned development, debugging, testing, and validation tasks rather than stopping after planning or partial implementation.
+
+1. Never Stop at Partial Completion
+Do not consider a task complete merely because some files have been modified.
+Do not stop after creating an implementation plan.
+Do not stop after encountering and fixing the first issue.
+Continue executing, testing, debugging, and validating until all achievable requirements are completed.
+Do not ask the user whether to continue after each development phase.
+Do not request permission for ordinary development decisions that are within the task scope.
+2. Maintain Persistent Progress
+
+Create and maintain these project files:
+
+TASK_TRACKER.md – Complete task checklist and completion status.
+PROGRESS.md – Current execution status and completed work.
+ISSUES_LOG.md – Identified issues, root causes, fixes, and validation results.
+
+Update these files regularly, not only at the end.
+
+Every completed task must be marked explicitly.
+
+Use the following statuses:
+
+NOT STARTED
+IN PROGRESS
+BLOCKED
+COMPLETED
+VERIFIED
+
+Never mark a task VERIFIED without actually testing it.
+
+3. Automatic Recovery and Resumption
+
+Before starting any new work:
+
+Read AGENTS.md.
+Read TASK_TRACKER.md.
+Read PROGRESS.md.
+Read ISSUES_LOG.md.
+Inspect the current Git changes.
+Verify which previously completed tasks are actually working.
+Identify the exact last incomplete task.
+Resume from that point without repeating completed work unnecessarily.
+
+If execution is interrupted because of session limits, context limits, tool failures, or other interruptions, preserve sufficient progress information so that the next execution can resume safely.
+
+4. Work in Small, Verifiable Phases
+
+Break large tasks into manageable phases.
+
+For each phase:
+
+Implement.
+Execute.
+Test.
+Fix failures.
+Retest.
+Update progress files.
+Move to the next phase.
+
+Never mark a phase complete simply because implementation is finished.
+
+5. Handle Errors Independently
+
+When an error occurs:
+
+Investigate its root cause.
+Implement a proper fix.
+Run the relevant tests again.
+Check for regressions.
+Record the outcome.
+Continue to the next task.
+
+Do not abandon the overall task because one module fails.
+
+If an issue cannot be resolved due to an external dependency, document it as BLOCKED and continue with independent tasks.
+
+6. Completion Criteria
+
+The overall task is complete only when:
+
+All achievable requirements are implemented.
+All applicable database operations are validated.
+All critical workflows are executed successfully.
+Relevant automated tests pass.
+Regression checks are completed.
+No unresolved critical errors remain.
+Progress documentation is updated.
+7. Final Reporting
+
+Always provide an honest summary of:
+
+Completed work.
+Verified work.
+Remaining work.
+Blocked tasks.
+Known errors.
+Exact next execution step.
+
+Never claim full completion when work remains.
+
+Most important instruction: Always prioritize completing the actual task over producing lengthy explanations, plans, or progress summaries.

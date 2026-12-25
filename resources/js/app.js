@@ -389,3 +389,9 @@ document.querySelectorAll('[data-prescriptions]').forEach(list => {
     });
     list.addEventListener('click', event => { if (event.target.matches('[data-remove-prescription]') && list.children.length > 1) { event.target.closest('.prescription-row').remove(); renumber(); } });
 });
+const slotDate = document.querySelector('[data-slot-date]');
+const slotTime = document.querySelector('[data-slot-time]');
+if (slotDate && slotTime) slotDate.addEventListener('change', async () => {
+    slotTime.innerHTML = '<option value="">Loading available times…</option>';
+    try { const response = await fetch(slotDate.dataset.slotEndpoint + '?date=' + encodeURIComponent(slotDate.value), {headers:{Accept:'application/json'}}); const data = await response.json(); slotTime.innerHTML = data.slots?.length ? '<option value="">Choose a time</option>' + data.slots.map(slot => '<option value="'+slot+'">'+slot+'</option>').join('') : '<option value="">No times available</option>'; } catch { slotTime.innerHTML = '<option value="">Choose a time</option>'; }
+});

@@ -54,6 +54,18 @@ class AppointmentRequestTest extends TestCase
         $this->assertSame('pending', $booking->fresh()->status);
     }
 
+    public function test_slot_endpoint_returns_only_open_schedule_slots(): void
+    {
+        [$organization, $clinic, $staff, $doctor] = $this->setupTenant();
+        $date = now()->next('Monday')->toDateString();
+        DoctorAvailability::create(['organization_id'=>$organization->id,'clinic_id'=>$clinic->id,'doctor_user_id'=>$doctor->id,'weekday'=>1,'starts_at'=>'09:00','ends_at'=>'10:30']);
+        AppointmentRequest::create(['organization_id'=>$organization->id,'clinic_id'=>$clinic->id,'reference'=>'AR-HELD','patient_name'=>'Held','patient_phone'=>'1234567890','preferred_date'=>$date,'preferred_time'=>'09:30','status'=>'pending','contact_consent_at'=>now()]);
+        $response = $this->getJson(route('appointments.slots', [$organization->slug, $clinic->slug, 'date'=>$date]))->assertOk();
+        $this->assertSame(['09:00','10:00'], $response->json('slots'));
+        \App\Models\ClinicClosure::create(['organization_id'=>$organization->id,'clinic_id'=>$clinic->id,'closed_on'=>$date,'reason'=>'Holiday']);
+        $this->getJson(route('appointments.slots', [$organization->slug, $clinic->slug, 'date'=>$date]))->assertJson(['slots'=>[]]);
+    }
+
     public function test_patient_request_is_saved_pending_and_staff_can_confirm_it(): void
     {
         [$organization, $clinic, $staff, $doctor] = $this->setupTenant();

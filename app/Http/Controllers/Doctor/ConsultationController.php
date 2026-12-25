@@ -160,6 +160,12 @@ class ConsultationController extends Controller
         }
         return redirect()->route('doctor.consultations.edit', [$organization->slug, $appointmentRequest->id])->with('status', 'Consultation saved.');
     }
+    public function print(Organization $organization, AppointmentRequest $appointmentRequest): View
+    {
+        $this->authorizeAppointment($organization, $appointmentRequest);
+        $consultation = Consultation::where('appointment_request_id',$appointmentRequest->id)->firstOrFail();
+        return view('doctor.prescription-print', compact('organization','appointmentRequest','consultation'));
+    }
 
     private function authorizeAppointment(Organization $organization, AppointmentRequest $appointmentRequest): void
     {

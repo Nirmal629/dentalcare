@@ -53,6 +53,8 @@ Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordC
         ->middleware([EnsureWorkspaceRole::class.':doctor', EnsureOrganizationMembership::class, 'organization.permission:consultations.manage'])->name('doctor.consultations.edit');
     Route::post('/doctor/{organization:slug}/appointments/{appointmentRequest}/consultation', [\App\Http\Controllers\Doctor\ConsultationController::class, 'store'])
         ->middleware([EnsureWorkspaceRole::class.':doctor', EnsureOrganizationMembership::class, 'organization.permission:consultations.manage'])->name('doctor.consultations.store');
+Route::get('/doctor/consultations/{organization:slug}/{appointmentRequest}/print', [\App\Http\Controllers\Doctor\ConsultationController::class, 'print'])
+    ->middleware(['auth','auth.session',\App\Http\Middleware\RequirePasswordChange::class,EnsureWorkspaceRole::class.':doctor',EnsureOrganizationMembership::class,'organization.permission:consultations.manage'])->name('doctor.consultations.print');
     Route::post('/frontdesk/{organization:slug}/appointments/{appointmentRequest}/check-in', [\App\Http\Controllers\OrganizationAppointmentRequestController::class, 'checkIn'])
         ->middleware([EnsureWorkspaceRole::class.':front-desk|super-admin', EnsureOrganizationMembership::class, 'organization.permission:appointments.checkin'])->name('frontdesk.appointments.checkin');
 });
@@ -87,6 +89,9 @@ Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordC
         Route::put('/{clinic}', [OrganizationClinicController::class, 'update'])->name('update');
     Route::post('/availability', [OrganizationClinicController::class, 'availability'])->name('availability');
     Route::put('/availability/{availability}/status', [OrganizationClinicController::class, 'availabilityStatus'])->name('availability.status');
+    Route::delete('/availability/{availability}', [OrganizationClinicController::class, 'availabilityDelete'])->name('availability.delete');
+    Route::post('/closure', [OrganizationClinicController::class, 'closure'])->name('closure');
+    Route::delete('/closure/{closure}', [OrganizationClinicController::class, 'closureDelete'])->name('closure.delete');
     });
 Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordChange::class, EnsureOrganizationMembership::class])->prefix('/workspace/{organization:slug}/settings')->name('organization.access.')->group(function (): void {
     Route::get('/access', [OrganizationAccessController::class, 'index'])->middleware('organization.permission:users.manage')->name('index');
@@ -126,6 +131,7 @@ Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordC
     });
 
 Route::get('/', HomeController::class)->name('home');
+Route::get('/appointments/{organization:slug}/{clinic:slug}/slots', [PublicAppointmentRequestController::class, 'slots'])->name('appointments.slots');
 Route::get('/about/', [ContentPageController::class, 'about'])->name('about');
 Route::get('/services/', [ContentPageController::class, 'services'])->name('services');
 Route::get('/service/{slug}/', [ContentPageController::class, 'service'])->name('service.show');
