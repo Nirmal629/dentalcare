@@ -132,3 +132,15 @@ Whenever published CMS content exists for a page, section, menu, theme token, im
 7. Add browser acceptance coverage and update all persistent project records.
 
 Begin with the first incomplete item in this order and continue autonomously. Do not wait for a user to say “continue” unless blocked by missing authority, an unresolved business decision, or required external credentials.
+
+## Technical SEO coding requirements
+
+Every public CMS page must be SEO-complete from the coding side: unique configurable title and meta description, canonical URL, correct language and viewport metadata, semantic heading hierarchy, crawlable server-rendered content, descriptive image alt text, responsive/performance-aware images, Open Graph and Twitter metadata, valid JSON-LD where applicable, breadcrumb markup where applicable, index/noindex controls, XML sitemap inclusion controls, robots.txt behavior, clean stable slugs, redirect handling for changed slugs, pagination metadata where applicable, internal links, accessible link text, and correct 404/410 behavior for removed content. CMS fields must validate lengths and uniqueness, prevent duplicate canonical URLs, and escape or sanitize rendered content. Add automated tests for metadata, canonical URLs, sitemap/robots behavior, structured data, and exclusion of disabled or unpublished content.
+
+## Static-content migration and parity rule
+
+Before switching any frontend section from static configuration to CMS rendering, copy the currently used static text, labels, links, SEO values, images, banners, logo, favicon, service data, gallery data, location data, blog data, menus, and theme values into the appropriate CMS tables. The migration must be idempotent, preserve existing visible content exactly, record the source as `static_backfill`, and avoid overwriting administrator-edited content. Add parity tests comparing fallback output with published CMS output.
+
+## Frontend reviews section
+
+The CMS must include a configurable frontend reviews/testimonials section. Authorized staff can add, edit, approve, reject, archive, reorder, and feature reviews. Each review supports display name, rating, review text, date, source label/link, optional photo, clinic scope, consent/moderation status, and publication status. Only approved published reviews render publicly. The section must support enable/disable, layout choice, display limit, safe fallback content, sanitization, alt text, audit history, tenant isolation, and tests for moderation, unpublished exclusion, clinic scope, ordering, and frontend rendering.

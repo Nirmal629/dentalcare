@@ -1,0 +1,7 @@
+<?php
+namespace App\Console\Commands;
+use App\Models\ClinicContent; use App\Models\Organization; use Illuminate\Console\Command;
+class BackfillCmsContent extends Command {
+ protected $signature='cms:backfill-static {organization?}'; protected $description='Backfill configured public content into CMS without overwriting edits';
+ public function handle(): int { $orgs=$this->argument('organization')?Organization::where('slug',$this->argument('organization'))->get():Organization::query()->get(); foreach($orgs as $org){$blocks=[];$home=config('homepage',[]);$about=config('pages.about',[]);$blocks['home.hero_title']=['title'=>data_get($home,'hero.title',data_get($home,'hero_title','')),'body'=>''];$blocks['home.hero_description']=['title'=>'','body'=>data_get($home,'hero.description',data_get($home,'hero_description',''))];$blocks['about.hero_title']=['title'=>$about['hero_title']??'','body'=>''];$blocks['about.hero_description']=['title'=>'','body'=>$about['hero_description']??''];foreach(config('pages.services',[]) as $slug=>$service){$blocks['services.'.$slug.'.title']=['title'=>$service['title']??$service['nav_title']??$slug,'body'=>''];$blocks['services.'.$slug.'.description']=['title'=>'','body'=>$service['hero_description']??$service['intro']??''];}foreach($blocks as $key=>$content){ClinicContent::firstOrCreate(['organization_id'=>$org->id,'clinic_id'=>null,'content_key'=>$key],['content'=>$content,'status'=>'published']);}$this->info('Backfilled '.$org->slug.' ('.count($blocks).' blocks)');}return self::SUCCESS; }
+}

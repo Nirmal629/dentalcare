@@ -51,7 +51,7 @@
     <meta name="description" content="{{ $homepage['seo']['description'] }}">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="{{ route('home') }}">
-    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon-32.png') }}?v=2">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset($branding['favicon'] ?: 'favicon-32.png') }}?v=2">
     <link rel="icon" type="image/png" sizes="192x192" href="{{ asset('favicon-192.png') }}?v=2">
     <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('apple-touch-icon.png') }}?v=2">
     <link rel="shortcut icon" href="{{ asset('favicon.ico') }}?v=2">
@@ -75,9 +75,9 @@
     <script type="application/ld+json">@json($structuredData)</script>
     <script type="application/ld+json">@json($faqStructuredData)</script>
 </head>
-<body>
+<body style="@if(!empty($theme['primary_color']))--blue: {{ e($theme['primary_color']) }};@endif @if(!empty($theme['accent_color']))--teal: {{ e($theme['accent_color']) }};@endif">
     <div class="brand-loader" role="status" aria-label="Loading Endocare Dental">
-        <div class="brand-loader-orbit"><img src="{{ asset('images/endocare-logo.svg') }}" alt=""></div>
+        <div class="brand-loader-orbit"><img src="{{ asset($branding['logo'] ?: 'images/endocare-logo.svg') }}" alt="{{ $clinic['name'] }}"></div>
         <span>Preparing your smile care</span>
     </div>
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -162,10 +162,11 @@
             </div>
         </section>
 
-        <section class="results-section section" id="smile-results">
+        @if(($cmsVisibility['smile-results'] ?? true))<section class="results-section section" id="smile-results">
             <div class="container results-highlight"><div><p class="eyebrow"><span class="eyebrow-dot"></span>Real transformations</p><h2>Small changes can make a big difference.</h2><p class="body-copy">Explore a few of the smiles our team has helped restore and refine.</p><a class="button button-outline" href="{{ route('gallery') }}">See more results <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a></div><div class="before-after-card"><div class="before-after-images"><img src="{{ asset('images/result-before-1.webp') }}" alt="Before treatment smile" loading="lazy"><img src="{{ asset('images/result-after-1.webp') }}" alt="After treatment smile" loading="lazy"><span class="before-label">Before</span><span class="after-label">After</span><input type="range" min="10" max="90" value="50" aria-label="Compare before and after result"></div></div></div>
         </section>
 
+        @endif
         <section class="section about-section" id="about">
             <div class="container about-grid">
                 <div class="about-visual">
@@ -286,7 +287,7 @@
             </div>
         </section>
 
-        <section class="reviews-section" id="reviews">
+        @if(($cmsVisibility['reviews'] ?? true))<section class="reviews-section" id="reviews">
             <div class="container">
                 <div class="google-review-panel">
                     <div class="google-review-summary">
@@ -296,11 +297,11 @@
                         <span class="google-wordmark">Google</span>
                     </div>
                     <div class="review-grid">
-                        @foreach ($homepage['reviews'] as $review)
+                        @foreach (($reviews->isNotEmpty() ? $reviews : collect($homepage['reviews'])) as $review)
                             <article class="review-card">
                                 <span class="review-source-mark">G</span>
-                                <div class="review-stars" aria-label="{{ $review['rating'] }} out of 5 stars">★★★★★</div>
-                                <p>{{ $review['summary'] }}</p>
+                                <div class="review-stars" aria-label="{{ data_get($review,'rating',5) }} out of 5 stars">★★★★★</div>
+                                <p>{{ data_get($review,'review_text',data_get($review,'summary','')) }}</p>
                                 <div class="review-author"><span>G</span><div><strong>Google patient review</strong><small>Public feedback summary</small></div></div>
                             </article>
                         @endforeach
@@ -341,6 +342,7 @@
             </div>
         </section>
 
+        @endif
         <section class="section results-section" id="results">
             <div class="container">
                 <div class="section-heading">

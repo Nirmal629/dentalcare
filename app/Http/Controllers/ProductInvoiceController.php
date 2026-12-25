@@ -67,7 +67,7 @@ class ProductInvoiceController extends Controller
                 'quantity' => $data['quantity'], 'unit_paise' => $product->price_paise,
                 'subtotal_paise' => $subtotal, 'tax_paise' => $tax, 'tax_rate_bps' => $rate,
                 'total_paise' => $total, 'channel' => 'cash',
-                'account' => 'clinic:'.$visit->clinic_id.':cash', 'paid_at' => now('UTC'),
+                'account' => 'clinic:'.$visit->clinic_id.':cash', 'paid_at' => now(),
             ]);
             DB::table('product_invoice_items')->insert(['organization_id'=>$organization->id,'product_invoice_id'=>$id,'product_id'=>$product->id,'product_name'=>$product->name,'product_sku'=>$product->sku,'quantity'=>$data['quantity'],'unit_paise'=>$product->price_paise,'total_paise'=>$total,'created_at'=>now(),'updated_at'=>now()]);
             $product->decrement('stock_quantity', $data['quantity']);

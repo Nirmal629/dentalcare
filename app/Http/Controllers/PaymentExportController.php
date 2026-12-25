@@ -31,7 +31,7 @@ class PaymentExportController extends Controller
             ->join('clinics', 'clinics.id', '=', 'invoices.clinic_id')
             ->where('invoices.organization_id', $organization->id)
             ->when($membership->clinic_id, fn ($q) => $q->where('invoices.clinic_id', $membership->clinic_id))
-            ->where('invoices.paid_at', '>=', $start->utc())->where('invoices.paid_at', '<', $end->utc())
+            ->whereDate('invoices.paid_at', '>=', $data['from'])->whereDate('invoices.paid_at', '<=', $data['to'])
             ->where('invoices.channel', 'cash')
             ->selectRaw("invoices.reference, invoices.paid_at, clinics.name as clinic_name, visits.patient_name, visits.reference as slot, invoices.channel, invoices.account, invoices.total_paise as amount_paise, 'product' as receipt_type");
         $query = DB::query()->fromSub($visitCash->unionAll($productCash), 'cash_receipts');

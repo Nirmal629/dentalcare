@@ -23,6 +23,7 @@
                 ['permission' => 'seo.view', 'label' => 'SEO pipeline', 'route' => 'seo.pipeline.index', 'active' => 'seo.pipeline.*'],
                 ['permission' => 'leads.view', 'label' => 'Lead queue', 'route' => 'organization.leads.index', 'active' => 'organization.leads.*'],
                 ['permission' => 'audit.view', 'label' => 'Security activity', 'route' => 'organization.access.audit', 'active' => 'organization.access.audit'],
+                ['permission' => 'clinics.manage', 'label' => 'CMS', 'route' => 'organization.content.index', 'active' => 'organization.content.*'],
             ] as $item) {
                 if (auth()->user()->hasPermissionInOrganization($item['permission'], $organization->id)) {
                     $children = collect($item['children'] ?? [])->map(fn ($child) => ['label' => $child['label'], 'url' => route($child['route'], $organization->slug), 'active' => request()->routeIs($child['active'])])->all();
@@ -39,7 +40,7 @@
         $groups = collect($dashboardNavItems)->unique('url')->groupBy(fn ($item) => match ($item['label']) {
             'Products', 'Payments', 'Loyalty' => 'Products & billing',
             'Messages', 'SEO pipeline', 'Lead queue' => 'Outreach',
-            'Clinics', 'Users & roles', 'Security activity', 'Public website' => 'Administration',
+            'Clinics', 'Users & roles', 'Security activity', 'Public website', 'CMS' => 'Administration',
             default => 'Operations',
         });
     @endphp

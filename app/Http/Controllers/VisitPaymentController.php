@@ -99,7 +99,7 @@ class VisitPaymentController extends Controller
                 'patient_name' => $record->patient_name, 'clinic_name' => $record->clinic->name,
                 'slot' => $record->preferred_date->toDateString().' '.substr($record->preferred_time, 0, 5),
                 'channel' => 'cash', 'account' => 'clinic:'.$record->clinic_id.':cash',
-                'amount_paise' => $paise, 'paid_at' => now('UTC'), 'receipt' => $receipt,
+                'amount_paise' => $paise, 'paid_at' => now(), 'receipt' => $receipt,
             ]);
             $rate = (int) data_get($organization->settings, 'loyalty.points_per_100_paise', 1);
             $points = intdiv($paise, 100) * $rate;
