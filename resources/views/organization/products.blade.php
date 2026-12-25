@@ -1,42 +1,76 @@
 @extends('dashboard.layout')
-@section('title', 'Products')
-@section('heading', 'Product catalogue')
-@section('intro', 'Manage products, prices and availability for this organization.')
+@section('title','Products')
+@section('heading','Product catalogue')
+@section('actions')
+    @if($canManage)<button class="desk-primary" data-open-product="new">+ New product</button>@else<span>View only</span>@endif
+@endsection
 @section('content')
-@if(session('status'))<p class="workspace-success" role="status">{{ session('status') }}</p>@endif
-@if($errors->any())<p class="workspace-error" role="alert">{{ $errors->first() }}</p>@endif
-@if($canManage)
-<section class="dashboard-card admin-section">
-    <h2>Add product</h2>
-    <form class="workspace-form" method="post" action="{{ route('organization.products.store', $organization->slug) }}">
-        @csrf
-        <label>SKU <input name="sku" maxlength="40" required value="{{ old('sku') }}"></label>
-        <label>Name <input name="name" maxlength="160" required value="{{ old('name') }}"></label>
-        <label>Description <textarea name="description" maxlength="2000">{{ old('description') }}</textarea></label>
-        <label>Price in INR <input name="price" type="number" min="0.01" max="99999999.99" step="0.01" required value="{{ old('price') }}"></label>
-        <label>Availability <select name="is_available"><option value="0">Unavailable</option><option value="1">Available</option></select></label>
-        <button class="button button-primary button-small">Add product</button>
+<section class="catalogue">
+    @if(session('status'))<p role="status">{{ session('status') }}</p>@endif
+    @if($errors->any())<p role="alert">{{ $errors->first() }}</p>@endif
+    <nav aria-label="Product availability">
+        @foreach(['' => 'All products', '1' => 'Available', '0' => 'Unavailable'] as $key => $label)
+            <a href="{{ request()->fullUrlWithQuery(['availability' => $key, 'page' => 1]) }}"
+               @if((string)request('availability') === (string)$key) aria-current="page" @endif>
+                {{ $label }} ({{ match((string)$key) {'1' => $visible, '0' => $total-$visible, default => $total} }})
+            </a>
+        @endforeach
+    </nav>
+    <form class="desk-filters" method="get">
+        <input type="hidden" name="availability" value="{{ request('availability') }}">
+        <input type="search" name="q" value="{{ request('q') }}" maxlength="160" aria-label="Search products" placeholder="Search product / SKU…">
+        <select name="per_page" aria-label="Rows per page">
+            @foreach([20,50,100] as $size)<option value="{{ $size }}" @selected(request('per_page',20)==$size)>{{ $size }} rows</option>@endforeach
+        </select>
+        <button class="desk-primary">Apply</button>
+        <a href="{{ route('organization.products.index',$organization->slug) }}">Reset</a>
     </form>
+    <div class="desk-scroll">
+        <table>
+            <thead><tr><th>Product</th><th>Description</th><th>Price</th><th>Updated</th><th>Availability</th>@if($canManage)<th>Actions</th>@endif</tr></thead>
+            <tbody>
+            @forelse($products as $product)
+                <tr>
+                    <td><strong>{{ $product->name }}</strong><small>{{ $product->sku }}</small></td>
+                    <td>{{ $product->description ?: '—' }}</td>
+                    <td><strong>INR {{ intdiv($product->price_paise,100) }}.{{ sprintf('%02d',$product->price_paise%100) }}</strong></td>
+                    <td>{{ $product->updated_at->format('d M Y') }}</td>
+                    <td><span class="stock-tag {{ $product->is_available ? '' : 'offline' }}">{{ $product->is_available ? 'Available' : 'Unavailable' }}</span></td>
+                    @if($canManage)<td><button data-open-product="{{ $product->id }}" aria-label="Edit {{ $product->name }}">Edit</button></td>@endif
+                </tr>
+            @empty
+                <tr><td colspan="{{ $canManage ? 6 : 5 }}">No products match your filters.</td></tr>
+            @endforelse
+            </tbody>
+        </table>
+    </div>
+    <footer>Showing {{ $products->firstItem() ?? 0 }}–{{ $products->lastItem() ?? 0 }} of {{ $products->total() }} {{ $products->links('pagination::simple-default') }}</footer>
 </section>
-@endif
-<section class="dashboard-card admin-section">
-    <div class="dashboard-card-heading"><h2>Catalogue</h2><span class="admin-count">{{ $products->total() }} products</span></div>
-    @forelse($products as $product)
-        <details>
-            <summary>{{ $product->name }} · {{ $product->sku }} · INR {{ intdiv($product->price_paise,100) }}.{{ sprintf('%02d',$product->price_paise%100) }} · {{ $product->is_available ? 'Available' : 'Unavailable' }}</summary>
-            @if($canManage)
-            <form class="workspace-form" method="post" action="{{ route('organization.products.update', [$organization->slug, $product->id]) }}">
-                @csrf @method('put')
-                <label>SKU <input name="sku" maxlength="40" required value="{{ $product->sku }}"></label>
-                <label>Name <input name="name" maxlength="160" required value="{{ $product->name }}"></label>
-                <label>Description <textarea name="description" maxlength="2000">{{ $product->description }}</textarea></label>
-                <label>Price in INR <input name="price" type="number" min="0.01" max="99999999.99" step="0.01" required value="{{ intdiv($product->price_paise,100) }}.{{ sprintf('%02d',$product->price_paise%100) }}"></label>
-                <label>Availability <select name="is_available"><option value="0" @selected(!$product->is_available)>Unavailable</option><option value="1" @selected($product->is_available)>Available</option></select></label>
-                <button class="button button-secondary button-small">Save product</button>
+@if($canManage)
+    @foreach(collect($products->items())->prepend(null) as $entry)
+        @php
+            $key = $entry?->id ?? 'new';
+            $retry = $errors->any() && (string)old('editor') === (string)$key;
+            $price = $entry ? sprintf('%d.%02d',intdiv($entry->price_paise,100),$entry->price_paise%100) : '';
+            $available = $retry ? old('is_available') : ($entry?->is_available ?? true);
+        @endphp
+        <dialog class="desk-dialog" id="product-{{ $key }}" aria-labelledby="title-{{ $key }}" @if($retry) data-reopen @endif>
+            <form method="post" action="{{ $entry ? route('organization.products.update',[$organization->slug,$key]) : route('organization.products.store',$organization->slug) }}">
+                @csrf
+                @if($entry) @method('put') @endif
+                <input type="hidden" name="editor" value="{{ $key }}">
+                <header><strong id="title-{{ $key }}">{{ $entry ? 'Edit product' : 'New product' }}</strong><button type="button" data-close aria-label="Close">&times;</button></header>
+                <div>
+                    @if($retry)<p role="alert">{{ $errors->first() }}</p>@endif
+                    <label>Product name<input autofocus name="name" required maxlength="160" value="{{ $retry ? old('name') : $entry?->name }}"></label>
+                    <label>SKU<input name="sku" maxlength="40" required value="{{ $retry ? old('sku') : $entry?->sku }}"></label>
+                    <label>Price (INR)<input type="number" name="price" min="0.01" step="0.01" required value="{{ $retry ? old('price') : $price }}"></label>
+                    <label>Availability<select name="is_available"><option value="1" @selected($available)>Available</option><option value="0" @selected(!$available)>Unavailable</option></select></label>
+                    <label>Description<textarea name="description" maxlength="2000" rows="4">{{ $retry ? old('description') : $entry?->description }}</textarea></label>
+                </div>
+                <footer><button type="button" data-close>Cancel</button><button class="desk-primary">{{ $entry ? 'Save changes' : 'Add product' }}</button></footer>
             </form>
-            @else<p>{{ $product->description }}</p>@endif
-        </details>
-    @empty<p>No products configured.</p>@endforelse
-    {{ $products->links() }}
-</section>
+        </dialog>
+    @endforeach
+@endif
 @endsection

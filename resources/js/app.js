@@ -331,3 +331,43 @@ if (analyticsChoice && window.crypto?.randomUUID) {
     });
     record('view');
 }
+
+document.querySelectorAll('[data-open-product]').forEach(trigger => {
+    trigger.addEventListener('click', () => document.getElementById('product-' + trigger.dataset.openProduct).showModal());
+});
+document.querySelectorAll('.desk-dialog [data-close]').forEach(button => {
+    button.addEventListener('click', () => button.closest('dialog').close());
+});
+document.querySelector('.desk-dialog[data-reopen]')?.showModal();
+
+document.querySelectorAll('.clinic-shell .dashboard-card form.workspace-form:not(.product-sale-form):not(.patient-modal-form)').forEach((form) => {
+    if (form.closest('dialog') || form.dataset.modalReady) return;
+    form.dataset.modalReady = '1';
+    const dialog = document.createElement('dialog');
+    dialog.className = 'desk-dialog auto-form-dialog';
+    const title = form.closest('.dashboard-card')?.querySelector('h2')?.textContent?.trim() || 'Edit details';
+    const heading = document.createElement('header');
+    const label = document.createElement('strong');
+    label.textContent = title;
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.dataset.close = '1';
+    close.setAttribute('aria-label', 'Close');
+    close.textContent = '×';
+    heading.append(label, close);
+    const container = form.parentNode;
+    container.insertBefore(dialog, form);
+    dialog.append(heading, form);
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'desk-primary modal-form-trigger';
+    trigger.textContent = 'Open ' + title.toLowerCase();
+    container.insertBefore(trigger, dialog);
+    trigger.addEventListener('click', () => dialog.showModal());
+    close.addEventListener('click', () => dialog.close());
+});
+document.querySelector('[data-chart-period]')?.addEventListener('change', event => {
+    document.querySelectorAll('[data-period]').forEach(chart => {
+        chart.hidden = chart.dataset.period !== event.target.value;
+    });
+});

@@ -67,3 +67,6 @@ Migration 000017 applied locally. Patient profiles store portal_user_id with one
 
 PatientDirectoryTest covers ownership, staff-account rejection, revocation, payment amount mismatch and workspace privacy. SQLite vendor/bin/phpunit passed 55 tests and 481 assertions without failures or skips. Online payment, invoice corrections, browser UAT and operational identity checks remain outstanding.
 Product cash invoices now use an organization-unique request key and a locked visit row to reject repeated or altered submissions. Existing invoice authorization remains scoped by organization and clinic. Concurrent MySQL requests and cashier reversal workflow still need operational validation.
+
+### Local demo provisioning
+DatabaseSeeder now runs only in local and testing environments, applies scoped role grants, generates independent random passwords without printing them, and links the synthetic patient account. Existing demo organizations are skipped. If an earlier version was run, review existing privileges and rotate those credentials before using that environment. No existing accounts were modified during this change.

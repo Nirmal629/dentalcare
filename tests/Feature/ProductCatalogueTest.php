@@ -14,6 +14,20 @@ class ProductCatalogueTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_demo_seed_is_repeatable_and_separates_roles(): void
+    {
+        $this->seed();
+        $this->seed();
+        $org = Organization::where('slug', 'demo-endocare')->firstOrFail();
+        $this->assertSame(7, $org->users()->count());
+        $patient = User::where('email', 'patient@demo.test')->firstOrFail();
+        $this->assertDatabaseHas('patients', ['organization_id' => $org->id, 'portal_user_id' => $patient->id]);
+        $this->assertFalse($patient->hasPermissionInOrganization('products.view', $org->id));
+        $desk = User::where('email', 'frontdesk@demo.test')->firstOrFail();
+        $this->assertTrue($desk->hasPermissionInOrganization('products.view', $org->id));
+        $this->assertFalse($desk->hasPermissionInOrganization('roles.manage', $org->id));
+    }
+
     public function test_product_invoice_is_separate_and_scoped_to_visit_and_clinic(): void
     {
         $org = Organization::create(['name' => 'First', 'slug' => 'first']);
@@ -105,5 +119,14 @@ class ProductCatalogueTest extends TestCase
         ])->assertRedirect();
         $this->assertSame(13010, $product->fresh()->price_paise);
         $this->assertFalse($product->fresh()->is_available);
+        Product::create(['organization_id' => $other->id, 'sku' => 'BRUSH-02', 'name' => 'Foreign item', 'price_paise' => 100, 'is_available' => false]);
+        for ($i = 0; $i < 21; $i++) {
+            Product::create(['organization_id' => $org->id, 'sku' => "KIT-$i", 'name' => 'Care kit', 'price_paise' => 100, 'is_available' => true]);
+        }
+        $this->get($index.'?q=BRUSH&availability=0')->assertOk()->assertSee('Dental Brush')
+            ->assertDontSee('Foreign item')->assertDontSee('Care kit')->assertViewHas('visible', 21)->assertViewHas('total', 22);
+        $this->get($index.'?q=Care&availability=1&per_page=20&page=2')->assertOk()->assertSee('KIT-20')
+            ->assertDontSee('KIT-19')->assertSee('q=Care')->assertSee('availability=1');
+        $this->get($index.'?q[]=bad&per_page=500')->assertSessionHasErrors(['q', 'per_page']);
     }
 }

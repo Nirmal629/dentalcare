@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#092e2c"><title>@yield('title') · {{ $organization->name }}</title>@vite(['resources/css/app.css','resources/js/app.js'])</head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0f172a"><title>@yield('title') · {{ $organization->name }}</title>@vite(['resources/css/app.css','resources/js/app.js'])</head>
 <body class="workspace-body dashboard-body">
     @include('partials.icon-library')
     @php
         $dashboardNavItems = $navItems ?? [];
-        if (empty($dashboardNavItems)) {
+        if (empty($dashboardNavItems) || request()->routeIs('superadmin.dashboard')) {
             $isOrganizationSuperAdmin = auth()->user()->isOrganizationSuperAdmin($organization->id);
             $overviewUrl = $isOrganizationSuperAdmin ? route('superadmin.dashboard') : route('organization.dashboard', $organization->slug);
             $overviewActive = $isOrganizationSuperAdmin
@@ -35,15 +35,55 @@
             $dashboardNavItems[] = ['label' => 'Payments', 'url' => route('payments.index', $organization->slug), 'active' => request()->routeIs('payments.*'), 'children' => [['label' => 'Cash receipts', 'url' => route('payments.index', $organization->slug), 'active' => request()->routeIs('payments.index')], ['label' => 'Product sales', 'url' => route('product-invoices.index', $organization->slug), 'active' => request()->routeIs('product-invoices.*')]]];
         }
     @endphp
-    <aside class="dashboard-sidebar">
-        <a class="dashboard-brand" href="{{ route('home') }}"><img src="{{ asset('images/endocare-logo.svg') }}" alt="Endocare Dental"></a>
-        <div class="dashboard-org"><span>WORKSPACE</span><strong>{{ $organization->name }}</strong></div>
-        <nav aria-label="Dashboard navigation">@foreach($dashboardNavItems as $item)<div class="dashboard-nav-group"><a href="{{ $item['url'] }}" @if(!empty($item['active'])) aria-current="page" @endif><span class="dashboard-nav-mark"></span>{{ $item['label'] }}@if(!empty($item['children']))<span aria-hidden="true">⌄</span>@endif</a>@if(!empty($item['children']))<div class="dashboard-nav-children">@foreach($item['children'] as $child)<a href="{{ $child['url'] }}" @if(!empty($child['active'])) aria-current="page" @endif>{{ $child['label'] }}</a>@endforeach</div>@endif</div>@endforeach</nav>
-        <div class="dashboard-sidebar-bottom"><span>Signed in as</span><strong>{{ auth()->user()->name }}</strong><form method="post" action="{{ route('logout') }}">@csrf<button type="submit">Sign out</button></form></div>
+    @php
+        $groups = collect($dashboardNavItems)->unique('url')->groupBy(fn ($item) => match ($item['label']) {
+            'Products', 'Payments', 'Loyalty' => 'Products & billing',
+            'Messages', 'SEO pipeline', 'Lead queue' => 'Outreach',
+            'Clinics', 'Users & roles', 'Security activity', 'Public website' => 'Administration',
+            default => 'Operations',
+        });
+    @endphp
+    <aside class="clinic-rail dashboard-sidebar-panel">
+        <a class="clinic-brand" href="{{ route('home') }}">
+            <b>{{ mb_strtoupper(mb_substr($organization->name,0,2)) }}</b>
+            <span>{{ $organization->name }}<small>Dental workspace</small></span>
+        </a>
+        <nav aria-label="Dashboard navigation">
+            @foreach(['Operations','Outreach','Products & billing','Administration'] as $group)
+                @if($groups->has($group))
+                    <h2>{{ $group }}</h2>
+                    @foreach($groups[$group] as $item)
+                        <a href="{{ $item['url'] }}" @if(!empty($item['active'])) aria-current="page" @endif>{{ $item['label'] }}</a>
+                        @foreach($item['children'] ?? [] as $child)
+                            @if(!$groups->flatten(1)->contains('url', $child['url']))
+                                <a class="clinic-child" href="{{ $child['url'] }}" @if(!empty($child['active'])) aria-current="page" @endif>{{ $child['label'] }}</a>
+                            @endif
+                        @endforeach
+                    @endforeach
+                @endif
+            @endforeach
+        </nav>
+        <div class="clinic-user">
+            <b>{{ mb_strtoupper(mb_substr(auth()->user()->name,0,1)) }}</b>
+            <a href="{{ route('mfa.show') }}">{{ auth()->user()->name }}<small>Account security</small></a>
+            <form method="post" action="{{ route('logout') }}">@csrf<button title="Sign out" aria-label="Sign out">&#x21AA;</button></form>
+        </div>
     </aside>
-    <div class="dashboard-main-wrap">
-        <header class="dashboard-topbar"><div class="dashboard-topbar-context"><span>@yield('title')</span><small>{{ $organization->name }}</small></div><div class="dashboard-topbar-actions"><a href="{{ route('mfa.show') }}">Account security</a><a href="{{ route('home') }}">View patient website <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a><form class="dashboard-mobile-logout" method="post" action="{{ route('logout') }}">@csrf<button type="submit">Sign out</button></form></div></header>
-        <main class="dashboard-main"><div class="dashboard-welcome"><div><p class="eyebrow">{{ $organization->name }}</p><h1>@yield('heading')</h1><p>@yield('intro')</p></div><span class="dashboard-date">{{ now()->format('l, d M Y') }}</span></div>@yield('content')</main>
+    <div class="clinic-shell">
+        <header class="clinic-header">
+            <div><h1>@yield('heading')</h1><small>@yield('intro', $organization->name)</small></div>
+            @hasSection('actions')
+                @yield('actions')
+            @else
+                <time datetime="{{ now()->toDateString() }}">{{ now()->format('D, d M Y') }}</time>
+            @endif
+        </header>
+        <nav class="clinic-subnav" aria-label="Workspace shortcuts">
+            @foreach(collect($dashboardNavItems)->filter(fn($item) => !empty($item['url']))->take(6) as $item)
+                <a href="{{ $item['url'] }}" @if(!empty($item['active'])) aria-current="page" @endif>{{ $item['label'] }}</a>
+            @endforeach
+        </nav>
+        <main class="dashboard-main">@yield('content')</main>
     </div>
 </body>
 </html>

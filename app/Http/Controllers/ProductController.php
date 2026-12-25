@@ -8,15 +8,35 @@ use App\Models\SecurityAuditLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ProductController extends Controller
 {
     public function index(Request $request, Organization $organization)
     {
-        $products = Product::where('organization_id', $organization->id)->orderBy('name')->paginate(20);
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:160'],
+            'availability' => ['nullable', 'in:0,1'],
+            'per_page' => ['nullable', 'integer', 'in:20,50,100'],
+            'page' => ['nullable', 'integer', 'min:1', 'max:2147483647'],
+        ]);
+        $catalogue = Product::where('organization_id', $organization->id);
+        $total = (clone $catalogue)->count();
+        $visible = (clone $catalogue)->where('is_available', true)->count();
+        if (isset($filters['q'])) {
+            $term = '%'.$filters['q'].'%';
+            $catalogue->where(fn ($query) => $query->where('name', 'like', $term)->orWhere('sku', 'like', $term));
+        }
+        if (isset($filters['availability'])) {
+            $catalogue->where('is_available', (int) $filters['availability']);
+        }
+        $products = $catalogue->orderBy('name')->orderBy('id')
+            ->paginate($filters['per_page'] ?? 20)->appends($request->only('q', 'availability', 'per_page'));
 
         return response()->view('organization.products', [
             'organization' => $organization,
+            'total' => $total,
+            'visible' => $visible,
             'products' => $products,
             'canManage' => $request->user()->hasPermissionInOrganization('products.manage', $organization->id),
         ])->header('Cache-Control', 'private, no-store');
@@ -60,7 +80,7 @@ class ProductController extends Controller
         $data['price_paise'] = (int) $whole * 100 + (int) str_pad($fraction, 2, '0');
         unset($data['price']);
         if ($data['price_paise'] < 1) {
-            throw \Illuminate\Validation\ValidationException::withMessages(['price' => 'Enter a price greater than zero.']);
+            throw ValidationException::withMessages(['price' => 'Enter a price greater than zero.']);
         }
 
         return $data;

@@ -141,3 +141,6 @@ REQ-026 SEO pipeline foundation. Migration 000025 adds keyword and competitor si
 REQ-041 response loop update. SEO signals now support reviewed, action planned and closed statuses with an audited review route. The application does not publish autonomous SEO changes. Full suite remains 61 tests and 562 assertions.
 REQ-043 provider capacity update. Organization access now enforces two active doctors per clinic by default, with a clinic settings doctor_limit override. The staffing test passed and the full isolated suite reached 62 tests and 566 assertions. Revenue split and browser UAT remain open.
 SEO review UI update. Competitor signals now expose a permission-gated status and action review form for reviewed, action planned and closed workflow states. The full isolated suite remains green at 62 tests and 566 assertions.
+
+### REQ-021 catalogue continuation
+ProductController and organization/products.blade.php support scoped name or SKU search, availability, stable pagination and full-catalogue totals on organization.products.index. Managers can edit descriptions. The existing products.view and products.manage checks remain in place. Vite rebuilt the tracked assets. No migrations or external services changed. PARTIALLY IMPLEMENTED. Browser UAT and inventory remain open.

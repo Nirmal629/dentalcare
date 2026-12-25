@@ -7,7 +7,7 @@
 @if(auth()->user()->hasPermissionInOrganization('payments.collect', $organization->id))
 <section class="dashboard-card admin-section">
     <h2>New product invoice</h2>
-    <form class="workspace-form" method="post" action="{{ route('product-invoices.store', $organization->slug) }}">
+    <form class="workspace-form product-sale-form" method="post" action="{{ route('product-invoices.store', $organization->slug) }}">
         @csrf
         <input type="hidden" name="request_key" value="{{ old('request_key', (string) \Illuminate\Support\Str::uuid()) }}">
         <label>Completed visit <select name="visit_id" required><option value="">Select visit</option>
@@ -17,8 +17,8 @@
             @foreach($products as $product)<option value="{{ $product->id }}">{{ $product->name }} · INR {{ intdiv($product->price_paise,100) }}.{{ sprintf('%02d',$product->price_paise%100) }}</option>@endforeach
         </select></label>
         <label>Quantity <input name="quantity" type="number" min="1" max="100" value="1" required></label>
-        <label><input type="checkbox" name="received" value="1" required> I received the full product price in cash.</label>
-        <button class="button button-primary button-small">Record sale and open invoice</button>
+        <label class="cash-confirm"><input type="checkbox" name="received" value="1" required> <span>I received the full product price in cash.</span></label>
+        <button class="button button-primary button-small sale-submit">Record sale and open invoice</button>
     </form>
 </section>
 @endif
