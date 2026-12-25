@@ -9,6 +9,7 @@
     <h2>New product invoice</h2>
     <form class="workspace-form" method="post" action="{{ route('product-invoices.store', $organization->slug) }}">
         @csrf
+        <input type="hidden" name="request_key" value="{{ old('request_key', (string) \Illuminate\Support\Str::uuid()) }}">
         <label>Completed visit <select name="visit_id" required><option value="">Select visit</option>
             @foreach($visits as $visit)<option value="{{ $visit->id }}">{{ $visit->reference }} · {{ $visit->patient_name }}</option>@endforeach
         </select></label>

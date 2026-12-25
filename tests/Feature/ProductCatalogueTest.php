@@ -33,16 +33,20 @@ class ProductCatalogueTest extends TestCase
         $staff = User::factory()->create();
         $org->users()->attach($staff, ['role_id' => $role->id, 'clinic_id' => $clinic->id, 'is_active' => true]);
         $url = route('product-invoices.store', $org->slug);
-        $payload = ['visit_id' => $visit->id, 'product_id' => $product->id, 'quantity' => 2, 'received' => 1];
+        $payload = ['visit_id' => $visit->id, 'product_id' => $product->id, 'quantity' => 2,
+            'received' => 1, 'request_key' => (string) \Illuminate\Support\Str::uuid()];
         $this->actingAs($staff)->post($url, $payload)->assertRedirect();
         $invoice = \Illuminate\Support\Facades\DB::table('product_invoices')->first();
+        $this->post($url, $payload)->assertRedirect(route('product-invoices.show', [$org->slug, $invoice->reference]));
+        $this->assertDatabaseCount('product_invoices', 1);
+        $this->post($url, array_merge($payload, ['quantity' => 3]))->assertConflict();
         $this->assertSame(25010, $invoice->total_paise);
         $this->assertDatabaseCount('visit_payments', 0);
         $this->assertDatabaseHas('security_audit_logs', ['action' => 'product.invoice_paid']);
         $this->get(route('product-invoices.show', [$org->slug, $invoice->reference]))->assertOk()->assertSee('250.10');
         $product->update(['price_paise' => 30000]);
         $this->assertSame(12505, \Illuminate\Support\Facades\DB::table('product_invoices')->first()->unit_paise);
-        $this->post($url, ['visit_id' => $visit->id, 'product_id' => $product->id, 'quantity' => 0, 'received' => 1])->assertSessionHasErrors('quantity');
+        $this->post($url, array_merge($payload, ['quantity' => 0]))->assertSessionHasErrors('quantity');
         $org->users()->updateExistingPivot($staff->id, ['clinic_id' => $otherClinic->id]);
         $this->get(route('product-invoices.show', [$org->slug, $invoice->reference]))->assertNotFound();
         $this->post($url, $payload)->assertNotFound();

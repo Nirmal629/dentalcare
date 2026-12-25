@@ -31,6 +31,7 @@ class ProductInvoiceController extends Controller
         $data = $request->validate([
             'visit_id' => ['required', 'integer'], 'product_id' => ['required', 'integer'],
             'quantity' => ['required', 'integer', 'min:1', 'max:100'], 'received' => ['accepted'],
+            'request_key' => ['required', 'uuid'],
         ]);
         $clinic = $organization->users()->whereKey($request->user()->id)->firstOrFail()->pivot->clinic_id;
         $reference = DB::transaction(function () use ($request, $organization, $clinic, $data): string {
@@ -38,6 +39,15 @@ class ProductInvoiceController extends Controller
                 ->when($clinic, fn ($q) => $q->where('clinic_id', $clinic))
                 ->where('status', 'completed')->whereNotNull('patient_id')
                 ->whereKey($data['visit_id'])->lockForUpdate()->firstOrFail();
+            $existing = DB::table('product_invoices')->where('organization_id', $organization->id)
+                ->where('request_key', $data['request_key'])->first();
+            if ($existing) {
+                abort_unless($existing->appointment_request_id === $visit->id
+                    && $existing->product_id === (int) $data['product_id']
+                    && $existing->quantity === (int) $data['quantity']
+                    && $existing->recorded_by === $request->user()->id, 409, 'This submission key was already used.');
+                return $existing->reference;
+            }
             $product = Product::where('organization_id', $organization->id)->where('is_available', true)
                 ->whereKey($data['product_id'])->lockForUpdate()->firstOrFail();
             $total = $product->price_paise * $data['quantity'];
@@ -47,6 +57,7 @@ class ProductInvoiceController extends Controller
                 'organization_id' => $organization->id, 'clinic_id' => $visit->clinic_id,
                 'patient_id' => $visit->patient_id, 'appointment_request_id' => $visit->id,
                 'product_id' => $product->id, 'recorded_by' => $request->user()->id,
+                'request_key' => $data['request_key'],
                 'reference' => $reference, 'product_name' => $product->name, 'product_sku' => $product->sku,
                 'quantity' => $data['quantity'], 'unit_paise' => $product->price_paise,
                 'total_paise' => $total, 'channel' => 'cash',
