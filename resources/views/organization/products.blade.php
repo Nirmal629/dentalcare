@@ -18,6 +18,7 @@
     </nav>
     <form class="desk-filters" method="get">
         <input type="hidden" name="availability" value="{{ request('availability') }}">
+        <select name="stock" aria-label="Stock filter"><option value="">All stock</option><option value="low" @selected(request('stock')==='low')>Low stock</option></select>
         <input type="search" name="q" value="{{ request('q') }}" maxlength="160" aria-label="Search products" placeholder="Search product / SKU…">
         <select name="per_page" aria-label="Rows per page">
             @foreach([20,50,100] as $size)<option value="{{ $size }}" @selected(request('per_page',20)==$size)>{{ $size }} rows</option>@endforeach
@@ -27,19 +28,20 @@
     </form>
     <div class="desk-scroll">
         <table>
-            <thead><tr><th>Product</th><th>Description</th><th>Price</th><th>Updated</th><th>Availability</th>@if($canManage)<th>Actions</th>@endif</tr></thead>
+            <thead><tr><th>Product</th><th>Description</th><th>Price</th><th>Stock</th><th>Updated</th><th>Availability</th>@if($canManage)<th>Actions</th>@endif</tr></thead>
             <tbody>
             @forelse($products as $product)
                 <tr>
                     <td><strong>{{ $product->name }}</strong><small>{{ $product->sku }}</small></td>
                     <td>{{ $product->description ?: '—' }}</td>
                     <td><strong>INR {{ intdiv($product->price_paise,100) }}.{{ sprintf('%02d',$product->price_paise%100) }}</strong></td>
+                    <td><strong>{{ $product->stock_quantity }}</strong><small>{{ $product->stock_quantity <= $product->low_stock_threshold ? 'Low stock' : 'In stock' }}</small></td>
                     <td>{{ $product->updated_at->format('d M Y') }}</td>
                     <td><span class="stock-tag {{ $product->is_available ? '' : 'offline' }}">{{ $product->is_available ? 'Available' : 'Unavailable' }}</span></td>
                     @if($canManage)<td><button data-open-product="{{ $product->id }}" aria-label="Edit {{ $product->name }}">Edit</button></td>@endif
                 </tr>
             @empty
-                <tr><td colspan="{{ $canManage ? 6 : 5 }}">No products match your filters.</td></tr>
+                <tr><td colspan="{{ $canManage ? 7 : 6 }}">No products match your filters.</td></tr>
             @endforelse
             </tbody>
         </table>

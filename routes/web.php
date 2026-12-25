@@ -179,6 +179,7 @@ Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordC
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->middleware('organization.permission:products.manage')->name('store');
         Route::put('/{product}', 'update')->whereNumber('product')->middleware('organization.permission:products.manage')->name('update');
+        Route::post('/{product}/stock', 'adjustStock')->whereNumber('product')->middleware('organization.permission:products.manage')->name('stock');
     });
 Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordChange::class,
     EnsureOrganizationMembership::class, 'organization.permission:payments.view'])
@@ -187,4 +188,5 @@ Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordC
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->middleware('organization.permission:payments.collect')->name('store');
         Route::get('/{reference}', 'show')->whereUuid('reference')->name('show');
+        Route::post('/{reference}/refund', 'refund')->whereUuid('reference')->middleware('organization.permission:payments.collect')->name('refund');
     });

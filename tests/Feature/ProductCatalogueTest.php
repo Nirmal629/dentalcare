@@ -14,6 +14,26 @@ class ProductCatalogueTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_stock_adjustment_is_authorized_scoped_and_audited(): void
+    {
+        $org = Organization::create(['name' => 'Stock org', 'slug' => 'stock-org']);
+        $other = Organization::create(['name' => 'Other org', 'slug' => 'other-org']);
+        $role = Role::create(['organization_id' => $org->id, 'name' => 'Manager', 'key' => 'manager']);
+        $role->permissions()->attach(Permission::whereIn('key', ['products.view', 'products.manage', 'payments.view', 'payments.collect'])->pluck('id'));
+        $user = User::factory()->create(); $org->users()->attach($user, ['role_id' => $role->id, 'is_active' => true]);
+        $product = Product::create(['organization_id' => $org->id, 'sku' => 'STOCK', 'name' => 'Stock item', 'price_paise' => 100, 'stock_quantity' => 5, 'is_available' => true]);
+        $url = route('organization.products.stock', [$org->slug, $product->id]);
+        $this->actingAs($user)->post($url, ['quantity_delta' => 3, 'reason' => 'delivery'])->assertRedirect();
+        $this->assertSame(8, $product->fresh()->stock_quantity);
+        $this->assertDatabaseHas('product_stock_movements', ['product_id' => $product->id, 'quantity_delta' => 3, 'reason' => 'delivery']);
+        $this->actingAs($user)->post($url, ['quantity_delta' => -9, 'reason' => 'correction'])->assertStatus(422);
+        $this->assertSame(8, $product->fresh()->stock_quantity);
+        $this->get(route('organization.products.index', $other->slug))->assertNotFound();
+        Product::create(['organization_id' => $org->id, 'sku' => 'LOW', 'name' => 'Low item', 'price_paise' => 100, 'stock_quantity' => 2, 'low_stock_threshold' => 5, 'is_available' => true]);
+        Product::create(['organization_id' => $org->id, 'sku' => 'HEALTHY', 'name' => 'Healthy item', 'price_paise' => 100, 'stock_quantity' => 20, 'low_stock_threshold' => 5, 'is_available' => true]);
+        $this->actingAs($user)->get(route('organization.products.index', [$org->slug, 'stock' => 'low']))->assertOk()->assertSee('Low item')->assertDontSee('Healthy item');
+    }
+
     public function test_demo_seed_is_repeatable_and_separates_roles(): void
     {
         $this->seed();
@@ -64,6 +84,10 @@ class ProductCatalogueTest extends TestCase
         $this->assertStringContainsString('product,'.$invoice->reference, $csv);
         $this->assertStringContainsString('250.10', $csv);
         $this->assertDatabaseHas('security_audit_logs', ['action' => 'product.invoice_paid']);
+        $this->assertDatabaseHas('product_invoice_items', ['product_invoice_id' => $invoice->id, 'product_name' => 'Brush', 'quantity' => 2, 'unit_paise' => 12505, 'total_paise' => 25010]);
+        $this->post(route('product-invoices.refund', [$org->slug, $invoice->reference]), ['reason' => 'Patient returned item'])->assertRedirect();
+        $this->assertDatabaseHas('product_invoices', ['id' => $invoice->id, 'status' => 'refunded']);
+        $this->assertSame(100, $product->fresh()->stock_quantity);
         $this->get(route('product-invoices.show', [$org->slug, $invoice->reference]))->assertOk()->assertSee('250.10');
         $product->update(['price_paise' => 30000]);
         $this->assertSame(12505, \Illuminate\Support\Facades\DB::table('product_invoices')->first()->unit_paise);

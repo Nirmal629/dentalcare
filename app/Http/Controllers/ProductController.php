@@ -17,7 +17,7 @@ class ProductController extends Controller
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:160'],
             'availability' => ['nullable', 'in:0,1'],
-            'per_page' => ['nullable', 'integer', 'in:20,50,100'],
+            'per_page' => ['nullable', 'integer', 'in:20,50,100'], 'stock' => ['nullable', 'in:low'],
             'page' => ['nullable', 'integer', 'min:1', 'max:2147483647'],
         ]);
         $catalogue = Product::where('organization_id', $organization->id);
@@ -30,6 +30,7 @@ class ProductController extends Controller
         if (isset($filters['availability'])) {
             $catalogue->where('is_available', (int) $filters['availability']);
         }
+        if (($filters['stock'] ?? null) === 'low') $catalogue->whereColumn('stock_quantity', '<=', 'low_stock_threshold');
         $products = $catalogue->orderBy('name')->orderBy('id')
             ->paginate($filters['per_page'] ?? 20)->appends($request->only('q', 'availability', 'per_page'));
 
@@ -51,6 +52,13 @@ class ProductController extends Controller
         });
 
         return back()->with('status', 'Product added.');
+    }
+
+    public function adjustStock(Request $request, Organization $organization, int $product)
+    {
+        $data=$request->validate(['quantity_delta'=>'required|integer|min:-10000|max:10000','reason'=>'required|string|max:80']);
+        DB::transaction(function() use($request,$organization,$product,$data){$locked=Product::where('organization_id',$organization->id)->whereKey($product)->lockForUpdate()->firstOrFail();$next=$locked->stock_quantity+$data['quantity_delta'];abort_unless($next>=0,422,'Stock cannot be negative.');$locked->update(['stock_quantity'=>$next]);DB::table('product_stock_movements')->insert(['organization_id'=>$organization->id,'product_id'=>$locked->id,'quantity_delta'=>$data['quantity_delta'],'reason'=>$data['reason'],'actor_user_id'=>$request->user()->id,'created_at'=>now(),'updated_at'=>now()]);});
+        return back()->with('status','Stock adjusted.');
     }
 
     public function update(Request $request, Organization $organization, int $product)

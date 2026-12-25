@@ -50,6 +50,7 @@ class ProductInvoiceController extends Controller
             }
             $product = Product::where('organization_id', $organization->id)->where('is_available', true)
                 ->whereKey($data['product_id'])->lockForUpdate()->firstOrFail();
+            abort_unless($product->stock_quantity >= $data['quantity'], 422, 'Insufficient product stock.');
             $total = $product->price_paise * $data['quantity'];
             abort_unless($total > 0 && $total <= 9999999999, 422);
             $reference = (string) Str::uuid();
@@ -63,6 +64,9 @@ class ProductInvoiceController extends Controller
                 'total_paise' => $total, 'channel' => 'cash',
                 'account' => 'clinic:'.$visit->clinic_id.':cash', 'paid_at' => now('UTC'),
             ]);
+            DB::table('product_invoice_items')->insert(['organization_id'=>$organization->id,'product_invoice_id'=>$id,'product_id'=>$product->id,'product_name'=>$product->name,'product_sku'=>$product->sku,'quantity'=>$data['quantity'],'unit_paise'=>$product->price_paise,'total_paise'=>$total,'created_at'=>now(),'updated_at'=>now()]);
+            $product->decrement('stock_quantity', $data['quantity']);
+            DB::table('product_stock_movements')->insert(['organization_id'=>$organization->id,'product_id'=>$product->id,'quantity_delta'=>-$data['quantity'],'reason'=>'product_sale','actor_user_id'=>$request->user()->id,'reference'=>$reference,'created_at'=>now(),'updated_at'=>now()]);
             SecurityAuditLog::create([
                 'organization_id' => $organization->id, 'actor_user_id' => $request->user()->id,
                 'action' => 'product.invoice_paid', 'subject_type' => 'ProductInvoice',
@@ -76,6 +80,13 @@ class ProductInvoiceController extends Controller
         return redirect()->route('product-invoices.show', [$organization->slug, $reference]);
     }
 
+    public function refund(Request $request, Organization $organization, string $reference)
+    {
+        $data=$request->validate(['reason'=>'required|string|max:200']); $clinic=$organization->users()->whereKey($request->user()->id)->firstOrFail()->pivot->clinic_id;
+        DB::transaction(function() use($request,$organization,$reference,$clinic,$data){$invoice=DB::table('product_invoices')->where('organization_id',$organization->id)->when($clinic,fn($q)=>$q->where('clinic_id',$clinic))->where('reference',$reference)->lockForUpdate()->first();abort_unless($invoice,404);abort_unless($invoice->status==='paid',409,'Invoice is already refunded.');DB::table('product_invoices')->where('id',$invoice->id)->update(['status'=>'refunded','refunded_at'=>now(),'refund_reason'=>$data['reason'],'updated_at'=>now()]);Product::whereKey($invoice->product_id)->increment('stock_quantity',$invoice->quantity);DB::table('product_stock_movements')->insert(['organization_id'=>$organization->id,'product_id'=>$invoice->product_id,'quantity_delta'=>$invoice->quantity,'reason'=>'product_refund','actor_user_id'=>$request->user()->id,'reference'=>$invoice->reference,'created_at'=>now(),'updated_at'=>now()]);SecurityAuditLog::create(['organization_id'=>$organization->id,'actor_user_id'=>$request->user()->id,'action'=>'product.invoice_refunded','subject_type'=>'ProductInvoice','subject_id'=>(string)$invoice->id,'metadata'=>['reference'=>$reference,'reason'=>$data['reason']],'ip_address'=>$request->ip()]);});
+        return back()->with('status','Product invoice refunded and stock restored.');
+    }
+
     public function show(Request $request, Organization $organization, string $reference)
     {
         $clinic = $organization->users()->whereKey($request->user()->id)->firstOrFail()->pivot->clinic_id;
@@ -83,8 +94,9 @@ class ProductInvoiceController extends Controller
             ->when($clinic, fn ($q) => $q->where('clinic_id', $clinic))
             ->where('reference', $reference)->first();
         abort_unless($invoice, 404);
+        $items = DB::table('product_invoice_items')->where('product_invoice_id', $invoice->id)->orderBy('id')->get();
 
-        return response()->view('payments.product-receipt', compact('organization', 'invoice'))
+        return response()->view('payments.product-receipt', compact('organization', 'invoice', 'items'))
             ->header('Cache-Control', 'private, no-store');
     }
 }

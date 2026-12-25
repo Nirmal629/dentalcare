@@ -348,6 +348,9 @@ saleDialog?.querySelectorAll('[data-close]').forEach(button => button.addEventLi
 const calendarDialog = document.getElementById('availability-calendar-dialog');
 document.querySelector('[data-open-calendar]')?.addEventListener('click', () => calendarDialog?.showModal());
 calendarDialog?.querySelector('[data-close-calendar]')?.addEventListener('click', () => calendarDialog.close());
+const refundDialog = document.getElementById('refund-dialog');
+document.querySelector('[data-open-refund]')?.addEventListener('click', () => refundDialog?.showModal());
+refundDialog?.querySelectorAll('[data-close-refund]').forEach(button => button.addEventListener('click', () => refundDialog.close()));
 document.querySelector('.desk-dialog[data-reopen]')?.showModal();
 
 document.querySelectorAll('.clinic-shell .dashboard-card form.workspace-form:not(.product-sale-form):not(.patient-modal-form)').forEach((form) => {
