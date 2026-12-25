@@ -345,6 +345,9 @@ patientDialog?.querySelectorAll('[data-close]').forEach(button => button.addEven
 const saleDialog = document.getElementById('product-sale-dialog');
 document.querySelector('[data-open-sale]')?.addEventListener('click', () => saleDialog?.showModal());
 saleDialog?.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => saleDialog.close()));
+const calendarDialog = document.getElementById('availability-calendar-dialog');
+document.querySelector('[data-open-calendar]')?.addEventListener('click', () => calendarDialog?.showModal());
+calendarDialog?.querySelector('[data-close-calendar]')?.addEventListener('click', () => calendarDialog.close());
 document.querySelector('.desk-dialog[data-reopen]')?.showModal();
 
 document.querySelectorAll('.clinic-shell .dashboard-card form.workspace-form:not(.product-sale-form):not(.patient-modal-form)').forEach((form) => {
@@ -395,3 +398,5 @@ if (slotDate && slotTime) slotDate.addEventListener('change', async () => {
     slotTime.innerHTML = '<option value="">Loading available times…</option>';
     try { const response = await fetch(slotDate.dataset.slotEndpoint + '?date=' + encodeURIComponent(slotDate.value), {headers:{Accept:'application/json'}}); const data = await response.json(); slotTime.innerHTML = data.slots?.length ? '<option value="">Choose a time</option>' + data.slots.map(slot => '<option value="'+slot+'">'+slot+'</option>').join('') : '<option value="">No times available</option>'; } catch { slotTime.innerHTML = '<option value="">Choose a time</option>'; }
 });
+const calendar = document.querySelector('[data-calendar]');
+if (calendar) { let month = new Date(); const render = async () => { const start = new Date(month.getFullYear(),month.getMonth(),1).toISOString().slice(0,10); const end = new Date(month.getFullYear(),month.getMonth()+1,0).toISOString().slice(0,10); const events = await fetch(calendar.dataset.endpoint+'?start='+start+'&end='+end).then(r=>r.json()); const byDay = events.reduce((a,e)=>(a[e.start.slice(0,10)]??=[]).push(e)&&a,{}); calendar.innerHTML=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(day=>'<div class="calendar-weekday">'+day+'</div>').join(''); const offset=new Date(month.getFullYear(),month.getMonth(),1).getDay(); for(let i=0;i<offset;i++)calendar.insertAdjacentHTML('beforeend','<div class="calendar-day calendar-empty"></div>'); for(let d=1;d<=new Date(month.getFullYear(),month.getMonth()+1,0).getDate();d++){const key=month.getFullYear()+'-'+String(month.getMonth()+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'); const cell=document.createElement('div');cell.className='calendar-day';cell.innerHTML='<b>'+d+'</b>'+(byDay[key]||[]).map(e=>'<span class="'+e.className+'">'+e.title+'</span>').join('');calendar.append(cell)} document.querySelector('[data-calendar-title]').textContent=month.toLocaleString(undefined,{month:'long',year:'numeric'});}; document.querySelector('[data-calendar-prev]')?.addEventListener('click',()=>{month.setMonth(month.getMonth()-1);render()});document.querySelector('[data-calendar-next]')?.addEventListener('click',()=>{month.setMonth(month.getMonth()+1);render()});render(); }

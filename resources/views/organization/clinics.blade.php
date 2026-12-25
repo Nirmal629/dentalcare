@@ -3,6 +3,7 @@
 @section('heading', 'Clinic locations')
 @section('intro', 'Manage the locations and availability state for this organization.')
 @section('content')
+@if($clinics->first())<p><button class="desk-primary" type="button" data-open-calendar>Open month calendar</button></p><dialog class="full-calendar-dialog" id="availability-calendar-dialog"><header><strong>Availability calendar</strong><button type="button" data-close-calendar aria-label="Close">×</button></header><iframe title="Availability calendar" src="{{ route('organization.calendar',[$organization->slug,$clinics->first()->slug]) }}"></iframe></dialog>@endif
 @if(session('status'))<div class="workspace-success dashboard-alert" role="status">{{ session('status') }}</div>@endif
 @if($errors->any())<div class="workspace-error dashboard-alert" role="alert">{{ $errors->first() }}</div>@endif
 <div class="dashboard-metrics admin-metrics"><article><span>Total clinics</span><strong>{{ $clinics->count() }}</strong><small>Organization locations</small></article><article><span>Active</span><strong>{{ $clinics->where('status', 'active')->count() }}</strong><small>Available in the workspace</small></article><article><span>Inactive</span><strong>{{ $clinics->where('status', 'inactive')->count() }}</strong><small>Hidden from new requests</small></article></div>

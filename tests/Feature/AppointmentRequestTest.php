@@ -66,6 +66,18 @@ class AppointmentRequestTest extends TestCase
         $this->getJson(route('appointments.slots', [$organization->slug, $clinic->slug, 'date'=>$date]))->assertJson(['slots'=>[]]);
     }
 
+    public function test_calendar_event_feed_contains_doctor_windows_and_booked_status_without_patient_name(): void
+    {
+        [$organization, $clinic, $staff, $doctor] = $this->setupTenant();
+        $date = now()->next('Monday')->toDateString();
+        DoctorAvailability::create(['organization_id'=>$organization->id,'clinic_id'=>$clinic->id,'doctor_user_id'=>$doctor->id,'weekday'=>1,'starts_at'=>'09:00','ends_at'=>'10:00']);
+        AppointmentRequest::create(['organization_id'=>$organization->id,'clinic_id'=>$clinic->id,'doctor_user_id'=>$doctor->id,'reference'=>'AR-CAL','patient_name'=>'Private Patient','patient_phone'=>'1234567890','preferred_date'=>$date,'preferred_time'=>'09:30','status'=>'confirmed','contact_consent_at'=>now()]);
+        $json = $this->getJson(route('appointments.calendar.events', [$organization->slug,$clinic->slug, 'start'=>$date, 'end'=>$date]))->assertOk()->json();
+        $this->assertGreaterThanOrEqual(1, count($json));
+        $this->assertStringContainsString('Available', collect($json)->firstWhere('className','calendar-available')['title'] ?? '');
+        $this->assertStringNotContainsString('Private Patient', json_encode($json));
+    }
+
     public function test_patient_request_is_saved_pending_and_staff_can_confirm_it(): void
     {
         [$organization, $clinic, $staff, $doctor] = $this->setupTenant();

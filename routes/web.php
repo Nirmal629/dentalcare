@@ -132,6 +132,9 @@ Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordC
 
 Route::get('/', HomeController::class)->name('home');
 Route::get('/appointments/{organization:slug}/{clinic:slug}/slots', [PublicAppointmentRequestController::class, 'slots'])->name('appointments.slots');
+Route::get('/appointments/{organization:slug}/{clinic:slug}/calendar', [\App\Http\Controllers\AvailabilityCalendarController::class,'public'])->name('appointments.calendar');
+Route::get('/appointments/{organization:slug}/{clinic:slug}/calendar/events', [\App\Http\Controllers\AvailabilityCalendarController::class,'events'])->name('appointments.calendar.events');
+Route::get('/workspace/{organization:slug}/clinics/{clinic}/calendar', [\App\Http\Controllers\AvailabilityCalendarController::class,'workspace'])->middleware(['auth','auth.session',\App\Http\Middleware\RequirePasswordChange::class,\App\Http\Middleware\EnsureOrganizationMembership::class])->name('organization.calendar');
 Route::get('/about/', [ContentPageController::class, 'about'])->name('about');
 Route::get('/services/', [ContentPageController::class, 'services'])->name('services');
 Route::get('/service/{slug}/', [ContentPageController::class, 'service'])->name('service.show');
