@@ -34,6 +34,9 @@ class ProductController extends Controller
         $products = $catalogue->orderBy('name')->orderBy('id')
             ->paginate($filters['per_page'] ?? 20)->appends($request->only('q', 'availability', 'per_page'));
         $movements = ($filters['stock'] ?? null) === 'low' ? collect() : DB::table('product_stock_movements')->join('products','products.id','=','product_stock_movements.product_id')->where('product_stock_movements.organization_id',$organization->id)->select('product_stock_movements.*','products.name as product_name','products.sku')->latest('product_stock_movements.id')->limit(25)->get();
+        $pendingCounts = DB::table('stock_counts')->join('products','products.id','=','stock_counts.product_id')->where('stock_counts.organization_id',$organization->id)->where('stock_counts.status','pending')->select('stock_counts.*','products.name as product_name','products.sku')->latest('stock_counts.id')->get();
+        $suppliers = DB::table('suppliers')->where('organization_id',$organization->id)->orderBy('name')->get();
+        $purchases = DB::table('purchase_receipts')->join('suppliers','suppliers.id','=','purchase_receipts.supplier_id')->join('products','products.id','=','purchase_receipts.product_id')->where('purchase_receipts.organization_id',$organization->id)->select('purchase_receipts.*','suppliers.name as supplier_name','products.name as product_name')->latest('purchase_receipts.id')->limit(25)->get();
 
         return response()->view('organization.products', [
             'organization' => $organization,
@@ -42,6 +45,8 @@ class ProductController extends Controller
             'products' => $products,
             'canManage' => $request->user()->hasPermissionInOrganization('products.manage', $organization->id),
             'movements' => $movements,
+            'pendingCounts' => $pendingCounts,
+            'suppliers' => $suppliers, 'purchases' => $purchases,
         ])->header('Cache-Control', 'private, no-store');
     }
 

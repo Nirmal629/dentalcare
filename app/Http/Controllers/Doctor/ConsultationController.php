@@ -40,6 +40,9 @@ class ConsultationController extends Controller
         $this->authorizeAppointment($organization, $appointmentRequest);
         $data = $request->validate([
             'diagnosis' => ['required', 'string', 'max:20000'],
+            'treatments' => ['nullable', 'array', 'max:20'],
+            'treatments.*.name' => ['required_with:treatments', 'string', 'max:160'],
+            'treatments.*.notes' => ['nullable', 'string', 'max:500'],
             'recommendations' => ['nullable', 'string', 'max:20000'],
             'medicines' => ['nullable', 'string', 'max:20000'],
             'prescriptions' => ['nullable', 'array', 'max:20'],
@@ -68,6 +71,7 @@ class ConsultationController extends Controller
             ]);
             $visit->fill([
                 'diagnosis' => $data['diagnosis'],
+                'treatment_items' => array_values(array_filter($data['treatments'] ?? [], fn ($item) => filled($item['name'] ?? null))),
                 'recommendations' => $data['recommendations'] ?? null,
                 'medicines' => $data['medicines'] ?? null,
                 'prescription_items' => array_values(array_filter($data['prescriptions'] ?? [], fn ($item) => filled($item['name'] ?? null))),

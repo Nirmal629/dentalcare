@@ -21,8 +21,9 @@ class ProductInvoiceController extends Controller
         $products = Product::where('organization_id', $organization->id)->where('is_available', true)->orderBy('name')->get();
         $invoices = DB::table('product_invoices')->where('organization_id', $organization->id)
             ->when($clinic, fn ($q) => $q->where('clinic_id', $clinic))->latest('id')->paginate(20);
+        $billingSummary = DB::table('product_invoices')->where('organization_id',$organization->id)->when($clinic,fn($q)=>$q->where('clinic_id',$clinic))->selectRaw("SUM(CASE WHEN status='paid' THEN total_paise ELSE 0 END) as paid_total, SUM(CASE WHEN status='refunded' THEN total_paise ELSE 0 END) as credit_total, SUM(tax_paise) as tax_total, COUNT(*) as invoice_count")->first();
 
-        return response()->view('payments.products', compact('organization', 'visits', 'products', 'invoices'))
+        return response()->view('payments.products', compact('organization', 'visits', 'products', 'invoices','billingSummary'))
             ->header('Cache-Control', 'private, no-store');
     }
 
@@ -51,7 +52,10 @@ class ProductInvoiceController extends Controller
             $product = Product::where('organization_id', $organization->id)->where('is_available', true)
                 ->whereKey($data['product_id'])->lockForUpdate()->firstOrFail();
             abort_unless($product->stock_quantity >= $data['quantity'], 422, 'Insufficient product stock.');
-            $total = $product->price_paise * $data['quantity'];
+            $subtotal = $product->price_paise * $data['quantity'];
+            $rate = max(0, min(2800, (int) data_get($organization->settings, 'billing.product_tax_rate_bps', 0)));
+            $tax = intdiv($subtotal * $rate + 5000, 10000);
+            $total = $subtotal + $tax;
             abort_unless($total > 0 && $total <= 9999999999, 422);
             $reference = (string) Str::uuid();
             $id = DB::table('product_invoices')->insertGetId([
@@ -61,6 +65,7 @@ class ProductInvoiceController extends Controller
                 'request_key' => $data['request_key'],
                 'reference' => $reference, 'product_name' => $product->name, 'product_sku' => $product->sku,
                 'quantity' => $data['quantity'], 'unit_paise' => $product->price_paise,
+                'subtotal_paise' => $subtotal, 'tax_paise' => $tax, 'tax_rate_bps' => $rate,
                 'total_paise' => $total, 'channel' => 'cash',
                 'account' => 'clinic:'.$visit->clinic_id.':cash', 'paid_at' => now('UTC'),
             ]);
@@ -98,5 +103,12 @@ class ProductInvoiceController extends Controller
 
         return response()->view('payments.product-receipt', compact('organization', 'invoice', 'items'))
             ->header('Cache-Control', 'private, no-store');
+    }
+
+    public function export(Request $request, Organization $organization)
+    {
+        $clinic=$organization->users()->whereKey($request->user()->id)->firstOrFail()->pivot->clinic_id;
+        $rows=DB::table('product_invoices')->where('organization_id',$organization->id)->when($clinic,fn($q)=>$q->where('clinic_id',$clinic))->orderBy('paid_at')->get();
+        return response()->streamDownload(function()use($rows){$out=fopen('php://output','w');fputcsv($out,['Reference','Date','Product','Quantity','Subtotal','Tax','Total','Status']);foreach($rows as $row)fputcsv($out,[$row->reference,$row->paid_at,$row->product_name,$row->quantity,number_format($row->subtotal_paise/100,2),number_format($row->tax_paise/100,2),number_format($row->total_paise/100,2),$row->status]);fclose($out);},'product-billing.csv',['Content-Type'=>'text/csv']);
     }
 }

@@ -1,0 +1,3 @@
+<?php
+use Illuminate\Database\Migrations\Migration; use Illuminate\Database\Schema\Blueprint; use Illuminate\Support\Facades\Schema;
+return new class extends Migration { public function up(): void { Schema::table('product_invoices',function(Blueprint $t){$t->unsignedBigInteger('subtotal_paise')->default(0)->after('unit_paise');$t->unsignedBigInteger('tax_paise')->default(0)->after('subtotal_paise');$t->unsignedSmallInteger('tax_rate_bps')->default(0)->after('tax_paise');}); } public function down(): void {Schema::table('product_invoices',function(Blueprint $t){$t->dropColumn(['subtotal_paise','tax_paise','tax_rate_bps']);});} };

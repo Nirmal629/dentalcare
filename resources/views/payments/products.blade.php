@@ -4,6 +4,7 @@
 @section('intro', 'Record cash received for a product during a completed visit.')
 @section('content')
 @if($errors->any())<p role="alert" class="workspace-error">{{ $errors->first() }}</p>@endif
+<section class="dashboard-card admin-section"><div class="dashboard-card-heading"><h2>Billing summary</h2><span>{{ $billingSummary->invoice_count ?? 0 }} invoices</span></div><div class="metric-grid"><div><small>Paid sales</small><strong>INR {{ number_format(($billingSummary->paid_total ?? 0)/100,2) }}</strong></div><div><small>Tax collected</small><strong>INR {{ number_format(($billingSummary->tax_total ?? 0)/100,2) }}</strong></div><div><small>Credit notes</small><strong>INR {{ number_format(($billingSummary->credit_total ?? 0)/100,2) }}</strong></div></div></section>
 @if(auth()->user()->hasPermissionInOrganization('payments.collect', $organization->id))
 <section class="dashboard-card admin-section">
     <div class="dashboard-card-heading"><h2>Product invoices</h2><button type="button" class="desk-primary" data-open-sale>+ New product sale</button></div>
