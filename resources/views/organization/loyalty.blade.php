@@ -1,0 +1,7 @@
+@extends('dashboard.layout')
+@section('title','Loyalty') @section('heading','Loyalty programme') @section('intro','Configure points and review patient balances.')
+@section('content')
+@if(session('status'))<p role="status">{{ session('status') }}</p>@endif
+@if(auth()->user()->hasPermissionInOrganization('loyalty.manage',$organization->id))<section class="dashboard-card admin-section"><h2>Programme settings</h2><form class="workspace-form" method="post" action="{{ route('loyalty.update',$organization->slug) }}">@csrf @method('put')<label>Points per INR 1 <input type="number" name="points_per_100_paise" min="0" max="100" value="{{ data_get($settings,'loyalty.points_per_100_paise',1) }}" required></label><label>Rupees per point when redeemed <input type="number" name="redemption_paise_per_point" min="1" value="{{ data_get($settings,'loyalty.redemption_paise_per_point',100) }}" required></label><button class="button button-primary button-small">Save settings</button></form></section>@endif
+<section class="dashboard-card admin-section"><h2>Patient balances</h2><div class="audit-table-wrap"><table class="audit-table admin-table"><thead><tr><th>Patient</th><th>Patient number</th><th>Points</th></tr></thead><tbody>@forelse($accounts as $account)<tr><td>{{ $account->full_name }}</td><td>{{ $account->patient_number }}</td><td>{{ $account->points }}</td></tr>@empty<tr><td colspan="3">No loyalty balances yet.</td></tr>@endforelse</tbody></table></div>{{ $accounts->links() }}</section>
+@endsection

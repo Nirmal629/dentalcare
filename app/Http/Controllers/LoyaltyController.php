@@ -1,0 +1,7 @@
+<?php
+namespace App\Http\Controllers;
+use App\Models\Organization; use App\Models\SecurityAuditLog; use Illuminate\Http\Request; use Illuminate\Support\Facades\DB;
+class LoyaltyController extends Controller {
+ public function index(Request $request, Organization $organization){$clinic=$organization->users()->whereKey($request->user()->id)->firstOrFail()->pivot->clinic_id;$accounts=DB::table('loyalty_accounts')->join('patients','patients.id','=','loyalty_accounts.patient_id')->where('loyalty_accounts.organization_id',$organization->id)->when($clinic,fn($q)=>$q->where('patients.clinic_id',$clinic))->select('loyalty_accounts.*','patients.full_name','patients.patient_number')->orderByDesc('points')->paginate(25);$settings=$organization->settings??[];return view('organization.loyalty',compact('organization','accounts','settings'));}
+ public function update(Request $request,Organization $organization){$data=$request->validate(['points_per_100_paise'=>['required','integer','min:0','max:100'],'redemption_paise_per_point'=>['required','integer','min:1','max:10000']]);$settings=$organization->settings??[];$settings['loyalty']=array_map('intval',$data);$organization->update(['settings'=>$settings]);SecurityAuditLog::create(['organization_id'=>$organization->id,'actor_user_id'=>$request->user()->id,'action'=>'loyalty.settings_updated','subject_type'=>'Organization','subject_id'=>(string)$organization->id,'metadata'=>$data,'ip_address'=>$request->ip()]);return back()->with('status','Loyalty settings saved.');}
+}

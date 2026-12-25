@@ -166,6 +166,7 @@ class PatientDirectoryTest extends TestCase
         $this->assertDatabaseHas('security_audit_logs', ['action' => 'payment.cash_received']);
         $this->get($receipt)->assertOk()->assertSee('125.05');
         $this->get(route('payments.index',$org->slug))->assertOk()->assertSee('125.05')->assertDontSee($visit->reference);
+        $this->assertDatabaseHas('loyalty_accounts',['organization_id'=>$org->id,'patient_id'=>$patient->id,'points'=>125]);
         $other = $org->clinics()->create(['name' => 'Other', 'slug' => 'other']);
         $org->users()->updateExistingPivot($staff->id, ['clinic_id' => $other->id]);
         $this->get($receipt)->assertNotFound();

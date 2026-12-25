@@ -149,6 +149,7 @@ Route::get('/workspace/{organization:slug}/payments/export', \App\Http\Controlle
     ->middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordChange::class,
         EnsureOrganizationMembership::class, 'organization.permission:payments.export', 'throttle:10,1'])
     ->name('payments.export');
+Route::middleware(['auth','auth.session',\App\Http\Middleware\RequirePasswordChange::class,EnsureOrganizationMembership::class,'organization.permission:loyalty.view'])->prefix('/workspace/{organization:slug}/loyalty')->name('loyalty.')->group(function(){Route::get('/',[\App\Http\Controllers\LoyaltyController::class,'index'])->name('index');Route::put('/',[\App\Http\Controllers\LoyaltyController::class,'update'])->middleware('organization.permission:loyalty.manage')->name('update');});
 Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordChange::class,
     EnsureOrganizationMembership::class, 'organization.permission:products.view'])
     ->prefix('/workspace/{organization:slug}/products')->name('organization.products.')

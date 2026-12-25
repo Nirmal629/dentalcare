@@ -98,6 +98,9 @@ class VisitPaymentController extends Controller
                 'channel' => 'cash', 'account' => 'clinic:'.$record->clinic_id.':cash',
                 'amount_paise' => $paise, 'paid_at' => now('UTC'), 'receipt' => $receipt,
             ]);
+            $rate = (int) data_get($organization->settings, 'loyalty.points_per_100_paise', 1);
+            $points = intdiv($paise, 100) * $rate;
+            if ($points > 0) { DB::table('loyalty_accounts')->insertOrIgnore(['organization_id'=>$organization->id,'clinic_id'=>$record->clinic_id,'patient_id'=>$record->patient_id,'points'=>0,'created_at'=>now(),'updated_at'=>now()]); DB::table('loyalty_accounts')->where(['organization_id'=>$organization->id,'patient_id'=>$record->patient_id])->increment('points',$points,['updated_at'=>now()]); DB::table('loyalty_transactions')->insertOrIgnore(['organization_id'=>$organization->id,'patient_id'=>$record->patient_id,'source_id'=>$id,'source_type'=>'visit_payment','points'=>$points,'reason'=>'Visit payment','created_at'=>now(),'updated_at'=>now()]); }
             SecurityAuditLog::create([
                 'organization_id' => $organization->id, 'actor_user_id' => $request->user()->id,
                 'action' => 'payment.cash_received', 'subject_type' => 'VisitPayment', 'subject_id' => (string) $id,

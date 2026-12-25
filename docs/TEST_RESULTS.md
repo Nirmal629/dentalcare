@@ -123,3 +123,4 @@ Public catalogue validation passed. Full suite passed 60 tests and 540 assertion
 Product invoice slice passed the full isolated suite with 61 tests and 552 assertions. The new test covers separate ledger storage, exact total, price snapshot, invalid quantity, clinic isolation and cross-tenant denial. Local MySQL migration 000021 applied.
 Product invoice retry validation passed. Full isolated suite passed 61 tests and 556 assertions. The invoice test confirms duplicate submission returns the same receipt, changed quantity conflicts, and only one invoice row is stored.
 Combined cash report validation passed. The product invoice test confirms its amount appears in the daily view and accountant CSV. Full isolated suite passed 61 tests and 561 assertions.
+Loyalty regression passed with 61 tests and 562 assertions. Cash payment points were verified against the configured default. Migration 000023 applied to local MySQL.
