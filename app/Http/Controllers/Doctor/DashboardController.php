@@ -20,7 +20,7 @@ class DashboardController extends Controller
             'followUps' => $followUps,
             'pendingFollowUps' => (clone $followUpQuery)->where('status', 'pending')->count(),
             'confirmedFollowUps' => (clone $followUpQuery)->where('status', 'confirmed')->whereDate('preferred_date', '>=', today())->count(),
-            'navItems' => [['label' => 'Overview', 'url' => route('doctor.dashboard'), 'active' => true], ['label' => 'Waiting patients', 'url' => route('doctor.waiting')], ['label' => 'Public website', 'url' => route('home')]],
+            'navItems' => [['label' => 'Overview', 'url' => route('doctor.home'), 'active' => request()->routeIs('doctor.dashboard', 'doctor.home')], ['label' => 'Waiting patients', 'url' => route('doctor.waiting'), 'active' => request()->routeIs('doctor.waiting')], ['label' => 'Public website', 'url' => route('home')]],
         ]);
     }
 

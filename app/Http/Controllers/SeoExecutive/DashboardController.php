@@ -20,7 +20,7 @@ class DashboardController extends Controller
         return view('seo-executive.dashboard', [
             'organization' => $organization,
             'servicePages' => $servicePages,
-            'navItems' => [['label' => 'Overview', 'url' => route('seo.dashboard'), 'active' => true], ['label' => 'Public website', 'url' => route('home')]],
+            'navItems' => [['label' => 'Overview', 'url' => route('seo.home'), 'active' => request()->routeIs('seo.dashboard', 'seo.home')], ['label' => 'SEO pipeline', 'url' => route('seo.pipeline.index', $organization->slug), 'active' => request()->routeIs('seo.pipeline.*')], ['label' => 'Public website', 'url' => route('home')]],
         ]);
     }
 }

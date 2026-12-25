@@ -18,6 +18,7 @@ class OrganizationLeadController extends Controller
 {
     public function index(Request $request, Organization $organization): View
     {
+        $perPage = min(max((int) $request->integer('per_page', 25), 10), 100);
         $membership = $organization->users()->whereKey($request->user()->id)->firstOrFail()->pivot;
         $leads = $this->scopedLeads($request, $organization, (int) $membership->clinic_id);
         $canManageLeads = $request->user()->hasPermissionInOrganization('leads.manage', $organization->id);
@@ -32,7 +33,7 @@ class OrganizationLeadController extends Controller
             'routingClinics' => $canManageLeads && $request->user()->isOrganizationSuperAdmin($organization->id)
                 ? $organization->clinics()->where('status', 'active')->when($membership->clinic_id, fn ($q) => $q->whereKey($membership->clinic_id))->orderBy('name')->get()
                 : collect(),
-            'leads' => $leads->with(['clinic', 'assignee', 'selectedClinic'])->latest()->paginate(25)->withQueryString(),
+            'leads' => $leads->with(['clinic', 'assignee', 'selectedClinic'])->latest()->paginate($perPage)->withQueryString(),
             'assignees' => $assignees,
             'canManageLeads' => $canManageLeads,
             'isSuperAdmin' => $request->user()->isOrganizationSuperAdmin($organization->id),

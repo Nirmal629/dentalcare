@@ -15,6 +15,7 @@ class PatientDirectoryController extends Controller
 {
     public function index(Request $request, Organization $organization): View
     {
+        $perPage = min(max((int) $request->integer('per_page', 25), 10), 100);
         $clinicId = $this->membershipClinicId($request, $organization);
         $patients = Patient::query()->where('organization_id', $organization->id)
             ->when($clinicId, fn ($query) => $query->where('clinic_id', $clinicId))
@@ -30,7 +31,7 @@ class PatientDirectoryController extends Controller
             ->with('clinic')
             ->withCount('appointmentRequests')
             ->orderBy('full_name')
-            ->paginate(25)
+            ->paginate($perPage)
             ->withQueryString();
 
         return view('organization.patients.index', [

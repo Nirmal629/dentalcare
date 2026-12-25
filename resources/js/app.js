@@ -1,5 +1,12 @@
 import './bootstrap';
 
+// Shared destructive-action guard used by every dashboard form.
+document.addEventListener('submit', (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement) || !form.dataset.confirm) return;
+    if (!window.confirm(form.dataset.confirm)) event.preventDefault();
+});
+
 const brandLoader = document.querySelector('.brand-loader');
 if (brandLoader) {
     const finishLoading = () => window.setTimeout(() => brandLoader.classList.add('is-ready'), 220);

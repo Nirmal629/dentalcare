@@ -14,3 +14,8 @@ Local environment note: the configured MySQL database has one active organizatio
 An open hosted payment link blocks cash collection for its visit. If a gateway expiry webhook is delayed or lost, staff need a reconciliation workflow before the visit can be paid by another channel. Do not clear an open link based only on elapsed time because a late payment may still arrive.
 The Payments screen can now reconcile an open sandbox link using Razorpay's status API. Paid sandbox links remain blocked from cash collection because no production ledger posting exists. Delayed paid events, partial payments, refund handling, and live merchant settlement still need a complete reconciliation policy.
 Periodic message queueing is currently a dry run. It creates outbox rows for opted-in recipients and does not call email, WhatsApp or SMS providers. Provider credentials, templates, delivery retries, scheduling and message content review are required before activation.
+## Sanity-check environment findings
+
+- The installed PHP CLI does not have the `intl` extension enabled. Laravel schema-display commands that format numbers fail until `extension=intl` is enabled in the active PHP configuration.
+- The configured MySQL-compatible server does not expose `performance_schema.session_status`, so `php artisan db:show` fails while normal application database connections and migrations work.
+- PsySH cannot write its history file under the current Windows user profile; use a writable `PsySH` history location or run non-interactive diagnostics instead.

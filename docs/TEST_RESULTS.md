@@ -127,3 +127,9 @@ Loyalty regression passed with 61 tests and 562 assertions. Cash payment points 
 SEO pipeline routes and migration validated. Full isolated suite passed 61 tests and 562 assertions. The workspace is permission and tenant scoped. Ranking data and browser acceptance remain unverified.
 Two-doctor capacity validation passed. The new test blocks a third active doctor by default, and the full suite passed 62 tests and 566 assertions.
 SEO review form rendering and route integration were validated by the full isolated suite: 62 tests, 566 assertions, zero failures.
+
+### End-to-end sanity check (2026-12-25)
+
+Application inspection confirmed Laravel 12.78, PHP 8.2.12, MySQL database, database sessions/cache/queues, and all 25 application migrations applied to the configured development database. Direct migration-table and schema inspection commands succeeded. The isolated transactional suite passed 62 tests and 566 assertions, covering public appointment creation, staff confirmation, doctor consultation and follow-up, patient linking, cash payment and receipt, product invoice/idempotency, payment export, gateway sandbox reconciliation, tenant isolation, RBAC denial, reminders, and audit records.
+
+The configured database is development data and no destructive operation or live external transaction was performed. `php artisan db:show` could not complete because the server does not expose `performance_schema.session_status`; `php artisan db:table` reached the schema but Laravel's output formatter requires the missing PHP `intl` extension. `php artisan tinker` was also unavailable because the CLI user cannot write the PsySH history path. These are environment/tooling blockers and do not invalidate the passing isolated workflow tests.

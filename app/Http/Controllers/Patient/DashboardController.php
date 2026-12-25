@@ -24,7 +24,7 @@ class DashboardController extends Controller
             'billing' => $billing,
             'organization' => $organization,
             'clinics' => Clinic::where('organization_id', $organization->id)->where('status', 'active')->orderBy('name')->get(),
-            'navItems' => [['label' => 'Overview', 'url' => route('patient.dashboard'), 'active' => true], ['label' => 'Public website', 'url' => route('home')]],
+            'navItems' => [['label' => 'Overview', 'url' => route('patient.home'), 'active' => request()->routeIs('patient.dashboard', 'patient.home')], ['label' => 'Public website', 'url' => route('home')]],
         ])->header('Cache-Control', 'private, no-store');
     }
 }

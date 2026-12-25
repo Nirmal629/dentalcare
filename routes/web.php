@@ -40,6 +40,14 @@ Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordC
     Route::get('/seo-executive', \App\Http\Controllers\SeoExecutive\DashboardController::class)->middleware(EnsureWorkspaceRole::class.':seo-executive')->name('seo.dashboard');
     Route::get('/chartered-accountant', \App\Http\Controllers\CharteredAccountant\DashboardController::class)->middleware(EnsureWorkspaceRole::class.':chartered-accountant')->name('accountant.dashboard');
     Route::get('/patient', \App\Http\Controllers\Patient\DashboardController::class)->middleware(EnsureWorkspaceRole::class.':patient')->name('patient.dashboard');
+    // Dashboard-prefixed aliases keep every role workspace predictable while retaining legacy links.
+    Route::get('/superadmin/dashboard', \App\Http\Controllers\SuperAdmin\DashboardController::class)->middleware(EnsureWorkspaceRole::class.':super-admin')->name('superadmin.home');
+    Route::get('/doctor/dashboard', \App\Http\Controllers\Doctor\DashboardController::class)->middleware(EnsureWorkspaceRole::class.':doctor')->name('doctor.home');
+    Route::get('/frontdesk/dashboard', \App\Http\Controllers\FrontDesk\DashboardController::class)->middleware(EnsureWorkspaceRole::class.':front-desk')->name('frontdesk.home');
+    Route::get('/lead-executive/dashboard', \App\Http\Controllers\LeadExecutive\DashboardController::class)->middleware(EnsureWorkspaceRole::class.':lead-executive')->name('lead.home');
+    Route::get('/seo-executive/dashboard', \App\Http\Controllers\SeoExecutive\DashboardController::class)->middleware(EnsureWorkspaceRole::class.':seo-executive')->name('seo.home');
+    Route::get('/chartered-accountant/dashboard', \App\Http\Controllers\CharteredAccountant\DashboardController::class)->middleware(EnsureWorkspaceRole::class.':chartered-accountant')->name('accountant.home');
+    Route::get('/patient/dashboard', \App\Http\Controllers\Patient\DashboardController::class)->middleware(EnsureWorkspaceRole::class.':patient')->name('patient.home');
     Route::get('/doctor/waiting', [\App\Http\Controllers\Doctor\DashboardController::class, 'waiting'])->middleware(EnsureWorkspaceRole::class.':doctor')->name('doctor.waiting');
     Route::get('/doctor/{organization:slug}/appointments/{appointmentRequest}/consultation', [\App\Http\Controllers\Doctor\ConsultationController::class, 'edit'])
         ->middleware([EnsureWorkspaceRole::class.':doctor', EnsureOrganizationMembership::class, 'organization.permission:consultations.manage'])->name('doctor.consultations.edit');
