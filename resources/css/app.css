@@ -41,6 +41,11 @@ body { margin: 0; color: var(--ink); background: #fff; font-size: 15px; line-hei
 img { display: block; max-width: 100%; }
 a { color: inherit; text-decoration: none; }
 button, input, select, textarea { font: inherit; }
+button:not(:disabled), a, summary, [role="button"] { cursor: pointer; }
+button:disabled, [aria-disabled="true"] { cursor: not-allowed; }
+.action-icon { display:inline-grid; width:32px; height:32px; place-items:center; padding:0; border:1px solid #d5e0ea; border-radius:6px; color:#29415f; background:#fff; cursor:pointer; }
+.action-icon:hover { color:#0876bd; border-color:#0876bd; background:#f2f8fc; }
+.action-icon.danger:hover { color:#b42318; border-color:#f1a7a0; background:#fff5f4; }
 button, a { -webkit-tap-highlight-color: transparent; }
 ::selection { color: #fff; background: var(--teal); }
 

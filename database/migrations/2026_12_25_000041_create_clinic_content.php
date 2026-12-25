@@ -1,0 +1,3 @@
+<?php
+use Illuminate\Database\Migrations\Migration; use Illuminate\Database\Schema\Blueprint; use Illuminate\Support\Facades\Schema;
+return new class extends Migration { public function up(): void {Schema::create('clinic_content',function(Blueprint $t){$t->id();$t->foreignId('organization_id')->constrained()->cascadeOnDelete();$t->foreignId('clinic_id')->nullable()->constrained()->cascadeOnDelete();$t->string('content_key',160);$t->json('content');$t->string('status',20)->default('published');$t->foreignId('updated_by')->nullable()->constrained('users')->nullOnDelete();$t->timestamps();$t->unique(['organization_id','clinic_id','content_key']);});} public function down(): void {Schema::dropIfExists('clinic_content');} };

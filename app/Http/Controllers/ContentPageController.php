@@ -6,6 +6,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use App\Models\Organization;
+use App\Models\ClinicContent;
 use Throwable;
 
 class ContentPageController extends Controller
@@ -70,6 +71,13 @@ class ContentPageController extends Controller
     private function render(string $type, mixed $content, array $extra = []): View
     {
         abort_unless(is_array($content), 404);
+        try {
+            $organization = Organization::forWebsite(request()->getHost());
+            if ($organization && Schema::hasTable('clinic_content')) {
+                $blocks = ClinicContent::where('organization_id',$organization->id)->where('status','published')->whereIn('content_key',[$type.'.hero_title',$type.'.hero_description',$type.'.title',$type.'.description'])->get()->keyBy('content_key');
+                foreach (['hero_title','hero_description','title','description'] as $field) { $block=$blocks->get($type.'.'.$field); if ($block && filled(data_get($block->content,'title'))) $content[$field]=data_get($block->content,'title'); if ($block && filled(data_get($block->content,'body'))) $content[$field]=data_get($block->content,'body'); }
+            }
+        } catch (Throwable) { }
 
         return view('pages.show', array_merge([
             'clinic' => config('clinic'),
