@@ -33,6 +33,7 @@ class ProductController extends Controller
         if (($filters['stock'] ?? null) === 'low') $catalogue->whereColumn('stock_quantity', '<=', 'low_stock_threshold');
         $products = $catalogue->orderBy('name')->orderBy('id')
             ->paginate($filters['per_page'] ?? 20)->appends($request->only('q', 'availability', 'per_page'));
+        $movements = ($filters['stock'] ?? null) === 'low' ? collect() : DB::table('product_stock_movements')->join('products','products.id','=','product_stock_movements.product_id')->where('product_stock_movements.organization_id',$organization->id)->select('product_stock_movements.*','products.name as product_name','products.sku')->latest('product_stock_movements.id')->limit(25)->get();
 
         return response()->view('organization.products', [
             'organization' => $organization,
@@ -40,6 +41,7 @@ class ProductController extends Controller
             'visible' => $visible,
             'products' => $products,
             'canManage' => $request->user()->hasPermissionInOrganization('products.manage', $organization->id),
+            'movements' => $movements,
         ])->header('Cache-Control', 'private, no-store');
     }
 
@@ -59,6 +61,14 @@ class ProductController extends Controller
         $data=$request->validate(['quantity_delta'=>'required|integer|min:-10000|max:10000','reason'=>'required|string|max:80']);
         DB::transaction(function() use($request,$organization,$product,$data){$locked=Product::where('organization_id',$organization->id)->whereKey($product)->lockForUpdate()->firstOrFail();$next=$locked->stock_quantity+$data['quantity_delta'];abort_unless($next>=0,422,'Stock cannot be negative.');$locked->update(['stock_quantity'=>$next]);DB::table('product_stock_movements')->insert(['organization_id'=>$organization->id,'product_id'=>$locked->id,'quantity_delta'=>$data['quantity_delta'],'reason'=>$data['reason'],'actor_user_id'=>$request->user()->id,'created_at'=>now(),'updated_at'=>now()]);});
         return back()->with('status','Stock adjusted.');
+    }
+
+    public function purchase(Request $request, Organization $organization)
+    {
+        $data = $request->validate(['supplier'=>'required|string|max:160','product_id'=>'required|integer','quantity'=>'required|integer|min:1|max:100000','unit_cost'=>'required|numeric|min:0.01|max:99999999']);
+        [$whole,$fraction]=array_pad(explode('.',(string)$data['unit_cost']),2,''); $cost=(int)$whole*100+(int)str_pad($fraction,2,'0');
+        DB::transaction(function() use($request,$organization,$data,$cost){$product=Product::where('organization_id',$organization->id)->whereKey($data['product_id'])->lockForUpdate()->firstOrFail();$supplier=DB::table('suppliers')->where('organization_id',$organization->id)->where('name',$data['supplier'])->first();$supplierId=$supplier?->id;if(!$supplierId)$supplierId=DB::table('suppliers')->insertGetId(['organization_id'=>$organization->id,'name'=>$data['supplier'],'created_at'=>now(),'updated_at'=>now()]);$total=$cost*$data['quantity'];DB::table('purchase_receipts')->insert(['organization_id'=>$organization->id,'supplier_id'=>$supplierId,'product_id'=>$product->id,'quantity'=>$data['quantity'],'unit_cost_paise'=>$cost,'total_paise'=>$total,'recorded_by'=>$request->user()->id,'created_at'=>now(),'updated_at'=>now()]);$product->increment('stock_quantity',$data['quantity']);DB::table('product_stock_movements')->insert(['organization_id'=>$organization->id,'product_id'=>$product->id,'quantity_delta'=>$data['quantity'],'reason'=>'purchase receipt','actor_user_id'=>$request->user()->id,'created_at'=>now(),'updated_at'=>now()]);});
+        return back()->with('status','Purchase receipt recorded and stock increased.');
     }
 
     public function update(Request $request, Organization $organization, int $product)

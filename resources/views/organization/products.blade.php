@@ -2,7 +2,7 @@
 @section('title','Products')
 @section('heading','Product catalogue')
 @section('actions')
-    @if($canManage)<button class="desk-primary" data-open-product="new">+ New product</button>@else<span>View only</span>@endif
+    @if($canManage)<button class="desk-primary" data-open-product="new">+ New product</button><button class="button button-secondary" type="button" data-open-purchase>+ Record purchase</button>@else<span>View only</span>@endif
 @endsection
 @section('content')
 <section class="catalogue">
@@ -38,7 +38,7 @@
                     <td><strong>{{ $product->stock_quantity }}</strong><small>{{ $product->stock_quantity <= $product->low_stock_threshold ? 'Low stock' : 'In stock' }}</small></td>
                     <td>{{ $product->updated_at->format('d M Y') }}</td>
                     <td><span class="stock-tag {{ $product->is_available ? '' : 'offline' }}">{{ $product->is_available ? 'Available' : 'Unavailable' }}</span></td>
-                    @if($canManage)<td><button data-open-product="{{ $product->id }}" aria-label="Edit {{ $product->name }}">Edit</button><form method="post" action="{{ route('organization.products.stock',[$organization->slug,$product->id]) }}" class="stock-adjust-form"><input type="number" name="quantity_delta" step="1" placeholder="+/- qty" required aria-label="Stock adjustment for {{ $product->name }}"><input name="reason" maxlength="80" placeholder="Reason" required aria-label="Adjustment reason"><button class="button button-secondary button-small">Adjust stock</button>@csrf</form></td>@endif
+                    @if($canManage)<td><button data-open-product="{{ $product->id }}" aria-label="Edit {{ $product->name }}">Edit</button><button type="button" data-open-stock="{{ $product->id }}">Adjust stock</button><dialog class="desk-dialog" id="stock-{{ $product->id }}"><form method="post" action="{{ route('organization.products.stock',[$organization->slug,$product->id]) }}"><header><strong>Adjust stock: {{ $product->name }}</strong><button type="button" data-close>&times;</button></header><div><label>Quantity change<input type="number" name="quantity_delta" step="1" placeholder="+/- quantity" required></label><label>Reason<input name="reason" maxlength="80" placeholder="Purchase, wastage, correction" required></label></div><footer><button type="button" data-close>Cancel</button><button class="desk-primary">Save adjustment</button></footer>@csrf</form></dialog></td>@endif
                 </tr>
             @empty
                 <tr><td colspan="{{ $canManage ? 7 : 6 }}">No products match your filters.</td></tr>
@@ -48,7 +48,9 @@
     </div>
     <footer>Showing {{ $products->firstItem() ?? 0 }}–{{ $products->lastItem() ?? 0 }} of {{ $products->total() }} {{ $products->links('pagination::simple-default') }}</footer>
 </section>
+<section class="dashboard-card admin-section"><div class="dashboard-card-heading"><h2>Recent stock movements</h2><span>Latest 25 changes</span></div><div class="audit-table-wrap"><table class="audit-table admin-table"><thead><tr><th>Product</th><th>Change</th><th>Reason</th><th>Recorded</th></tr></thead><tbody>@forelse($movements as $movement)<tr><td>{{ $movement->product_name }} <small>{{ $movement->sku }}</small></td><td class="{{ $movement->quantity_delta < 0 ? 'text-danger' : 'text-success' }}">{{ $movement->quantity_delta > 0 ? '+' : '' }}{{ $movement->quantity_delta }}</td><td>{{ $movement->reason }}</td><td>{{ CarbonCarbon::parse($movement->created_at)->format('d M Y H:i') }}</td></tr>@empty<tr><td colspan="4">No stock movements recorded.</td></tr>@endforelse</tbody></table></div></section>
 @if($canManage)
+<dialog class="desk-dialog" id="purchase-dialog"><form method="post" action="{{ route('organization.products.purchase',$organization->slug) }}"><header><strong>Record purchase receipt</strong><button type="button" data-close>&times;</button></header><div><label>Supplier<input name="supplier" maxlength="160" required placeholder="Supplier name"></label><label>Product<select name="product_id" required>@foreach($products as $product)<option value="{{ $product->id }}">{{ $product->name }} ({{ $product->sku }})</option>@endforeach</select></label><label>Quantity<input type="number" name="quantity" min="1" max="100000" required></label><label>Unit cost (INR)<input type="number" name="unit_cost" min="0.01" step="0.01" required></label></div><footer><button type="button" data-close>Cancel</button><button class="desk-primary">Record purchase</button></footer>@csrf</form></dialog>
     @foreach(collect($products->items())->prepend(null) as $entry)
         @php
             $key = $entry?->id ?? 'new';

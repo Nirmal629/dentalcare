@@ -1,0 +1,5 @@
+<?php
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+return new class extends Migration { public function up(): void { Schema::create('suppliers', function(Blueprint $t){$t->id();$t->foreignId('organization_id')->constrained()->cascadeOnDelete();$t->string('name',160);$t->string('phone',40)->nullable();$t->string('email',160)->nullable();$t->boolean('is_active')->default(true);$t->timestamps();$t->unique(['organization_id','name']);}); Schema::create('purchase_receipts',function(Blueprint $t){$t->id();$t->foreignId('organization_id')->constrained()->cascadeOnDelete();$t->foreignId('supplier_id')->constrained('suppliers')->restrictOnDelete();$t->foreignId('product_id')->constrained('products')->restrictOnDelete();$t->unsignedInteger('quantity');$t->unsignedBigInteger('unit_cost_paise');$t->unsignedBigInteger('total_paise');$t->foreignId('recorded_by')->constrained('users')->restrictOnDelete();$t->timestamps();$t->index(['organization_id','created_at']);}); } public function down(): void {Schema::dropIfExists('purchase_receipts');Schema::dropIfExists('suppliers');} };

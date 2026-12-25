@@ -335,6 +335,11 @@ if (analyticsChoice && window.crypto?.randomUUID) {
 document.querySelectorAll('[data-open-product]').forEach(trigger => {
     trigger.addEventListener('click', () => document.getElementById('product-' + trigger.dataset.openProduct).showModal());
 });
+document.querySelectorAll('[data-open-stock]').forEach(trigger => {
+    trigger.addEventListener('click', () => document.getElementById('stock-' + trigger.dataset.openStock)?.showModal());
+});
+const purchaseDialog = document.getElementById('purchase-dialog');
+document.querySelector('[data-open-purchase]')?.addEventListener('click', () => purchaseDialog?.showModal());
 document.querySelectorAll('.desk-dialog [data-close]').forEach(button => {
     button.addEventListener('click', () => button.closest('dialog').close());
 });

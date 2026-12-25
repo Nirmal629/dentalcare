@@ -192,3 +192,4 @@ Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordC
         Route::post('/{reference}/refund', 'refund')->whereUuid('reference')->middleware('organization.permission:payments.collect')->name('refund');
     });
 Route::post('/workspace/{organization:slug}/loyalty/redeem',[\App\Http\Controllers\LoyaltyController::class,'redeem'])->middleware(['auth','auth.session',\App\Http\Middleware\RequirePasswordChange::class,EnsureOrganizationMembership::class,'organization.permission:loyalty.manage'])->name('loyalty.redeem');
+Route::post('/workspace/{organization:slug}/products/purchase',[\App\Http\Controllers\ProductController::class,'purchase'])->middleware(['auth','auth.session',\App\Http\Middleware\RequirePasswordChange::class,EnsureOrganizationMembership::class,'organization.permission:products.manage'])->name('organization.products.purchase');
