@@ -125,6 +125,7 @@ Route::get('/location/{slug}/', [ContentPageController::class, 'location'])->nam
 Route::get('/blog/', [ContentPageController::class, 'blog'])->name('blog');
 Route::get('/our-products/', \App\Http\Controllers\PublicProductController::class)->name('products.public');
 Route::get('/contact/', [ContentPageController::class, 'contact'])->name('contact');
+Route::middleware(['auth','auth.session',\App\Http\Middleware\RequirePasswordChange::class,EnsureOrganizationMembership::class,'organization.permission:seo.view'])->prefix('/workspace/{organization:slug}/seo')->name('seo.pipeline.')->group(function(){Route::get('/',[\App\Http\Controllers\SeoPipelineController::class,'index'])->name('index');Route::post('/keywords',[\App\Http\Controllers\SeoPipelineController::class,'keyword'])->middleware('organization.permission:seo.manage')->name('keyword');Route::post('/signals',[\App\Http\Controllers\SeoPipelineController::class,'signal'])->middleware('organization.permission:seo.manage')->name('signal');Route::put('/signals/{signal}',[\App\Http\Controllers\SeoPipelineController::class,'review'])->whereNumber('signal')->middleware('organization.permission:seo.manage')->name('review');});
 
 
 

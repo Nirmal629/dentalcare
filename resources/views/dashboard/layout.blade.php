@@ -20,6 +20,7 @@
                 ['permission' => 'products.view', 'label' => 'Products', 'route' => 'organization.products.index', 'active' => 'organization.products.*'],
                 ['permission' => 'loyalty.view', 'label' => 'Loyalty', 'route' => 'loyalty.index', 'active' => 'loyalty.*'],
                 ['permission' => 'messages.view', 'label' => 'Messages', 'route' => 'messages.index', 'active' => 'messages.*'],
+                ['permission' => 'seo.view', 'label' => 'SEO pipeline', 'route' => 'seo.pipeline.index', 'active' => 'seo.pipeline.*'],
                 ['permission' => 'leads.view', 'label' => 'Lead queue', 'route' => 'organization.leads.index', 'active' => 'organization.leads.*'],
                 ['permission' => 'audit.view', 'label' => 'Security activity', 'route' => 'organization.access.audit', 'active' => 'organization.access.audit'],
             ] as $item) {

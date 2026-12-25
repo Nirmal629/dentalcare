@@ -124,3 +124,4 @@ Product invoice slice passed the full isolated suite with 61 tests and 552 asser
 Product invoice retry validation passed. Full isolated suite passed 61 tests and 556 assertions. The invoice test confirms duplicate submission returns the same receipt, changed quantity conflicts, and only one invoice row is stored.
 Combined cash report validation passed. The product invoice test confirms its amount appears in the daily view and accountant CSV. Full isolated suite passed 61 tests and 561 assertions.
 Loyalty regression passed with 61 tests and 562 assertions. Cash payment points were verified against the configured default. Migration 000023 applied to local MySQL.
+SEO pipeline routes and migration validated. Full isolated suite passed 61 tests and 562 assertions. The workspace is permission and tenant scoped. Ranking data and browser acceptance remain unverified.
