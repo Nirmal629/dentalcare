@@ -61,6 +61,7 @@
                 </div>
             </details>
             <a href="{{ route('blog') }}" @if (request()->routeIs('blog')) aria-current="page" @endif>Blog</a>
+            <a href="{{ route('products.public') }}" @if (request()->routeIs('products.public')) aria-current="page" @endif>Our Products</a>
             <a href="{{ route('contact') }}" @if (request()->routeIs('contact')) aria-current="page" @endif>Contact</a>
         </nav>
 

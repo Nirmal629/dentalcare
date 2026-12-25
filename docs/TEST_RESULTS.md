@@ -115,3 +115,8 @@ Migration 000017 applied locally. Patient profiles store portal_user_id with one
 
 PatientDirectoryTest covers ownership, staff-account rejection, revocation, payment amount mismatch and workspace privacy. SQLite vendor/bin/phpunit passed 55 tests and 481 assertions without failures or skips. Online payment, invoice corrections, browser UAT and operational identity checks remain outstanding.
 Razorpay sandbox slice: 56 tests passed, 496 assertions, zero failures. Local migration 000018 applied. Live merchant and browser payment validation remain outstanding.
+Payment conflict regression, isolated SQLite suite passed 56 tests and 498 assertions. The test confirms cash collection returns HTTP 409 while a sandbox link is open and the ledger remains empty.
+Gateway reconciliation validation passed in isolated SQLite. The full suite passed 57 tests and 508 assertions. Tests cover a verified expiry, cash release, unauthenticated access, and continued blocking after a paid sandbox webhook.
+Cash receipt export validation passed. Full isolated suite reached 58 tests and 519 assertions. Permission denial, clinic scope, export content, and audit logging were covered. Migration 000019 applied to local MySQL.
+Product catalogue validation passed. Full isolated suite passed 59 tests and 532 assertions. ProductCatalogueTest covers exact paise conversion, duplicate SKU rejection, permissions and tenant isolation. Migration 000020 applied locally.
+Public catalogue validation passed. Full suite passed 60 tests and 540 assertions. Vite build passed. Tenant mapping and availability tests passed. Browser UAT and commerce order flow remain open.

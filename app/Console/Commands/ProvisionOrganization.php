@@ -51,7 +51,10 @@ class ProvisionOrganization extends Command
                 ['key' => 'patients.view', 'description' => 'View patient profiles and appointment history'],
                 ['key' => 'patients.manage', 'description' => 'Create patient profiles and link appointments'],
                 ['key' => 'payments.view', 'description' => 'View visit receipts and daily totals'],
+                ['key' => 'payments.export', 'description' => 'Export organization payment receipts'],
                 ['key' => 'payments.collect', 'description' => 'Record cash received for a visit'],
+                ['key' => 'products.view', 'description' => 'View product catalogue'],
+                ['key' => 'products.manage', 'description' => 'Manage product catalogue'],
                 ['key' => 'leads.view', 'description' => 'View organization lead enquiries'],
                 ['key' => 'leads.manage', 'description' => 'Assign leads and record follow-up calls'],
             ])->map(fn (array $permission) => Permission::firstOrCreate(['key' => $permission['key']], ['description' => $permission['description']])->id);

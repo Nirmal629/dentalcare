@@ -36,10 +36,12 @@ class VisitPaymentController extends Controller
         $visits = $collect ? $this->visits($organization, $request)->with('clinic')
             ->whereNotIn('id', DB::table('visit_payments')->select('appointment_request_id'))
             ->latest('id')->paginate(15, ['*'], 'visits')->withQueryString() : null;
+        $openLinks = $collect ? $this->scoped(DB::table('gateway_links'), $organization, $request)
+            ->where('status', 'open')->latest('id')->limit(20)->get() : collect();
         $total = (int) (clone $payments)->sum('amount_paise');
         $receipts = $payments->latest('id')->paginate(20)->withQueryString();
 
-        return response()->view('payments.index', compact('organization','day','zone','visits','receipts','total'))
+        return response()->view('payments.index', compact('organization','day','zone','visits','receipts','total','openLinks'))
             ->header('Cache-Control', 'private, no-store');
     }
 
@@ -64,6 +66,9 @@ class VisitPaymentController extends Controller
             $existing = DB::table('visit_payments')->where('appointment_request_id', $record->id)->first();
             if ($record->charge_paise !== null && (int) $record->charge_paise !== $paise) {
                 throw \Illuminate\Validation\ValidationException::withMessages(['amount' => 'Amount does not match the issued charge.']);
+            }
+            if (! $charge && DB::table('gateway_links')->where('appointment_request_id', $record->id)->whereIn('status', ['open', 'paid'])->exists()) {
+                abort(409, 'This visit has an open or paid online checkout. Reconcile it before collecting cash.');
             }
             if ($charge) {
                 abort_if($existing, 409, 'Visit already paid.');

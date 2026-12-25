@@ -123,6 +123,7 @@ Route::get('/gallery/', [ContentPageController::class, 'gallery'])->name('galler
 Route::get('/locations/', [ContentPageController::class, 'locations'])->name('locations');
 Route::get('/location/{slug}/', [ContentPageController::class, 'location'])->name('location.show');
 Route::get('/blog/', [ContentPageController::class, 'blog'])->name('blog');
+Route::get('/our-products/', \App\Http\Controllers\PublicProductController::class)->name('products.public');
 Route::get('/contact/', [ContentPageController::class, 'contact'])->name('contact');
 
 
@@ -140,3 +141,19 @@ Route::post('/patient/visits/{visit}/checkout', [\App\Http\Controllers\GatewayCo
         EnsureWorkspaceRole::class.':patient','throttle:8,1'])->name('patient.checkout');
 Route::post('/gateway/razorpay/{clinic}', [\App\Http\Controllers\GatewayController::class, 'webhook'])
     ->whereNumber('clinic')->middleware('throttle:120,1')->name('gateway.webhook');
+Route::post('/workspace/{organization:slug}/payments/visits/{visit}/reconcile', [\App\Http\Controllers\GatewayController::class, 'reconcile'])
+    ->whereNumber('visit')->middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordChange::class,
+        EnsureOrganizationMembership::class, 'organization.permission:payments.view',
+        'organization.permission:payments.collect', 'throttle:10,1'])->name('payments.reconcile');
+Route::get('/workspace/{organization:slug}/payments/export', \App\Http\Controllers\PaymentExportController::class)
+    ->middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordChange::class,
+        EnsureOrganizationMembership::class, 'organization.permission:payments.export', 'throttle:10,1'])
+    ->name('payments.export');
+Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordChange::class,
+    EnsureOrganizationMembership::class, 'organization.permission:products.view'])
+    ->prefix('/workspace/{organization:slug}/products')->name('organization.products.')
+    ->controller(\App\Http\Controllers\ProductController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->middleware('organization.permission:products.manage')->name('store');
+        Route::put('/{product}', 'update')->whereNumber('product')->middleware('organization.permission:products.manage')->name('update');
+    });

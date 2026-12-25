@@ -5,6 +5,19 @@
 @section('content')
 @if(session('status'))<p role="status">{{ session('status') }}</p>@endif
 @if($errors->any())<p class="workspace-error" role="alert">{{ $errors->first() }}</p>@endif
+@if($openLinks->isNotEmpty())
+<section class="dashboard-card admin-section">
+    <div class="dashboard-card-heading"><h2>Open online checkouts</h2></div>
+    <p>Check the gateway before accepting cash for these visits.</p>
+    @foreach($openLinks as $link)
+        <form method="post" action="{{ route('payments.reconcile', [$organization->slug, $link->appointment_request_id]) }}">
+            @csrf
+            <span>{{ $link->reference }}</span>
+            <button class="button button-small button-secondary" type="submit">Check gateway status</button>
+        </form>
+    @endforeach
+</section>
+@endif
 <section class="dashboard-card admin-section">
     <div class="dashboard-card-heading">
         <div><p class="eyebrow">Cash received &middot; {{ $day->format('d M Y') }}</p>

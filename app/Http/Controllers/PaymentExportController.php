@@ -1,0 +1,61 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Organization;
+use App\Models\SecurityAuditLog;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class PaymentExportController extends Controller
+{
+    public function __invoke(Request $request, Organization $organization)
+    {
+        $data = $request->validate([
+            'from' => ['required', 'date_format:Y-m-d'],
+            'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ]);
+        $timezone = $organization->settings['billing_timezone'] ?? 'Asia/Kolkata';
+        $start = CarbonImmutable::parse($data['from'], $timezone)->startOfDay();
+        $end = CarbonImmutable::parse($data['to'], $timezone)->addDay()->startOfDay();
+        abort_if($start->diffInDays($end) > 367, 422, 'Select at most one year.');
+        $membership = $organization->users()->whereKey($request->user()->id)->firstOrFail()->pivot;
+        $query = DB::table('visit_payments')->where('organization_id', $organization->id)
+            ->when($membership->clinic_id, fn ($q) => $q->where('clinic_id', $membership->clinic_id))
+            ->where('paid_at', '>=', $start->utc())->where('paid_at', '<', $end->utc())
+            ->where('channel', 'cash');
+        $count = (clone $query)->count();
+        $total = (int) (clone $query)->sum('amount_paise');
+        SecurityAuditLog::create([
+            'organization_id' => $organization->id, 'actor_user_id' => $request->user()->id,
+            'action' => 'payment.exported', 'subject_type' => 'Organization',
+            'subject_id' => (string) $organization->id,
+            'metadata' => ['from' => $data['from'], 'to' => $data['to'], 'count' => $count, 'total_paise' => $total],
+            'ip_address' => $request->ip(),
+        ]);
+        $safe = static function (string $value): string {
+            if (preg_match('/^[\s\x00-\x1f]*[=+\-@]/u', $value)) $value = "'".$value;
+            return $value;
+        };
+
+        return response()->streamDownload(function () use ($query, $timezone, $count, $total, $safe): void {
+            $out = fopen('php://output', 'wb');
+            fputcsv($out, ['Receipt', 'Paid at ('.$timezone.')', 'Clinic', 'Patient', 'Visit slot', 'Channel', 'Account', 'Amount (INR)']);
+            foreach ($query->orderBy('id')->cursor() as $payment) {
+                fputcsv($out, [
+                    $payment->receipt,
+                    CarbonImmutable::parse($payment->paid_at, 'UTC')->setTimezone($timezone)->format('Y-m-d H:i:s'),
+                    $safe($payment->clinic_name), $safe($payment->patient_name), $safe($payment->slot),
+                    $payment->channel, $safe($payment->account),
+                    sprintf('%d.%02d', intdiv($payment->amount_paise, 100), $payment->amount_paise % 100),
+                ]);
+            }
+            fputcsv($out, ['TOTAL', '', '', '', '', '', (string) $count.' receipts',
+                sprintf('%d.%02d', intdiv($total, 100), $total % 100)]);
+            fclose($out);
+        }, 'cash-receipts-'.$data['from'].'-to-'.$data['to'].'.csv', [
+            'Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'private, no-store',
+        ]);
+    }
+}

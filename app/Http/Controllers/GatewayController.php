@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AppointmentRequest;
+use App\Models\Organization;
 use App\Models\SecurityAuditLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -11,6 +12,52 @@ use Illuminate\Support\Str;
 
 class GatewayController extends Controller
 {
+    public function reconcile(Request $request, Organization $organization, int $visit)
+    {
+        $membership = $organization->users()->whereKey($request->user()->id)->firstOrFail()->pivot;
+        $record = AppointmentRequest::where('organization_id', $organization->id)->whereKey($visit)
+            ->when($membership->clinic_id, fn ($query) => $query->where('clinic_id', $membership->clinic_id))
+            ->firstOrFail();
+        $link = DB::table('gateway_links')->where('organization_id', $organization->id)
+            ->where('appointment_request_id', $record->id)->where('status', 'open')->latest('id')->first();
+        abort_unless($link, 404);
+        $keys = $this->credentials($record->clinic_id);
+        abort_unless($link->account === $keys['account'], 409);
+        try {
+            $response = Http::withBasicAuth($keys['key'], $keys['secret'])->withoutRedirecting()->timeout(8)
+                ->get('https://api.razorpay.com/v1/payment_links/'.rawurlencode($link->link_id));
+        } catch (\Illuminate\Http\Client\ConnectionException) {
+            abort(503, 'Gateway status is temporarily unavailable.');
+        }
+        abort_unless($response->successful() && $response->json('id') === $link->link_id
+            && $response->json('reference_id') === $link->reference
+            && $response->json('amount') === (int) $link->amount_paise
+            && $response->json('currency') === 'INR', 502);
+        $status = $response->json('status');
+        abort_unless(in_array($status, ['created', 'partially_paid', 'paid', 'expired', 'cancelled'], true), 502);
+        if (in_array($status, ['created', 'partially_paid'], true)) {
+            return back()->with('status', 'Gateway checkout remains open. Cash collection is blocked.');
+        }
+        if ($status === 'paid') {
+            return back()->with('status', 'Gateway reports this link paid. Cash collection remains blocked pending payment reconciliation.');
+        }
+        abort_unless($response->json('amount_paid') === 0, 409);
+        DB::transaction(function () use ($link, $organization, $request, $status): void {
+            $current = DB::table('gateway_links')->where('id', $link->id)->lockForUpdate()->first();
+            abort_unless($current && in_array($current->status, ['open', $status], true), 409);
+            if ($current->status === $status) return;
+            DB::table('gateway_links')->where('id', $link->id)->update(['status' => $status, 'updated_at' => now()]);
+            SecurityAuditLog::create([
+                'organization_id' => $organization->id, 'actor_user_id' => $request->user()->id,
+                'action' => 'gateway.reconciled_'.$status, 'subject_type' => 'GatewayLink',
+                'subject_id' => (string) $link->id,
+                'metadata' => ['reference' => $link->reference], 'ip_address' => $request->ip(),
+            ]);
+        }, 3);
+
+        return back()->with('status', 'Gateway confirmed this checkout ended without payment. Cash collection can resume.');
+    }
+
     private function credentials(int $clinic): array
     {
         $keys = config("razorpay.clinics.$clinic", []);

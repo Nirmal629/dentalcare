@@ -230,6 +230,12 @@ class PatientDirectoryTest extends TestCase
         \Illuminate\Support\Facades\Http::assertSentCount(1);
         $link = \Illuminate\Support\Facades\DB::table('gateway_links')->first();
         $this->assertSame(80001,$link->amount_paise);
+        $cashierRole = Role::where('key', 'front-desk')->firstOrFail();
+        $cashierRole->permissions()->attach(Permission::whereIn('key', ['payments.view', 'payments.collect'])->pluck('id'));
+        $this->actingAs($staff)->post(route('payments.store', [$org->slug, $visit->id]), [
+            'amount' => '800.01', 'received' => 1,
+        ])->assertConflict();
+        $this->assertDatabaseCount('visit_payments', 0);
         $hook = route('gateway.webhook',$clinic->id);
         $payload = ['account_id'=>'acc_example','event'=>'payment_link.paid','payload'=>[
             'payment_link'=>['entity'=>['id'=>'plink_example','reference_id'=>$link->reference,'currency'=>'INR','amount'=>80001,'status'=>'paid']],
@@ -241,7 +247,82 @@ class PatientDirectoryTest extends TestCase
         $this->postJson($hook,$payload,$headers)->assertNoContent();
         $this->assertDatabaseHas('gateway_links',['payment_id'=>'pay_example','status'=>'paid']);
         $this->assertDatabaseCount('visit_payments',0);
-        $this->get('/patient')->assertSee('Due at the clinic');
+        $this->actingAs($staff)->post(route('payments.store', [$org->slug, $visit->id]), [
+            'amount' => '800.01', 'received' => 1,
+        ])->assertConflict();
+        $this->assertDatabaseCount('visit_payments', 0);
+        $this->actingAs($owner)->get('/patient')->assertSee('Due at the clinic');
+    }
+
+    public function test_gateway_confirmed_expiry_releases_cash_collection(): void
+    {
+        [$org, $clinic, $staff] = $this->tenant();
+        $profile = $this->profile($org, $clinic);
+        $visit = $this->appointment($org, $clinic, ['patient_id' => $profile->id, 'status' => 'completed']);
+        $visit->forceFill(['charge_paise' => 5000])->save();
+        Role::where('key', 'front-desk')->firstOrFail()->permissions()->attach(
+            Permission::whereIn('key', ['payments.view', 'payments.collect'])->pluck('id')
+        );
+        config(["razorpay.clinics.$clinic->id" => [
+            'key' => 'rzp_test_example', 'secret' => 'example', 'account' => 'acc_example', 'webhook' => 'synthetic',
+        ]]);
+        \Illuminate\Support\Facades\DB::table('gateway_links')->insert([
+            'organization_id' => $org->id, 'clinic_id' => $clinic->id, 'patient_id' => $profile->id,
+            'appointment_request_id' => $visit->id, 'initiator_id' => $staff->id,
+            'amount_paise' => 5000, 'account' => 'acc_example', 'reference' => (string) \Illuminate\Support\Str::uuid(),
+            'link_id' => 'plink_expired', 'url' => encrypt('https://rzp.io/i/example'), 'status' => 'open',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $link = \Illuminate\Support\Facades\DB::table('gateway_links')->first();
+        \Illuminate\Support\Facades\Http::preventStrayRequests();
+        \Illuminate\Support\Facades\Http::fake(['https://api.razorpay.com/v1/payment_links/plink_expired' =>
+            \Illuminate\Support\Facades\Http::response([
+                'id' => $link->link_id, 'reference_id' => $link->reference, 'amount' => 5000,
+                'amount_paid' => 0, 'currency' => 'INR', 'status' => 'expired',
+            ])]);
+        $route = route('payments.reconcile', [$org->slug, $visit->id]);
+        $this->post($route)->assertRedirect(route('login'));
+        $this->actingAs($staff)->get(route('payments.index', $org->slug))->assertSee('Open online checkouts');
+        $this->post($route)->assertRedirect();
+        $this->assertDatabaseHas('gateway_links', ['id' => $link->id, 'status' => 'expired']);
+        $this->assertDatabaseHas('security_audit_logs', ['action' => 'gateway.reconciled_expired']);
+        $this->post(route('payments.store', [$org->slug, $visit->id]), [
+            'amount' => '50.00', 'received' => 1,
+        ])->assertRedirect();
+        $this->assertDatabaseCount('visit_payments', 1);
+    }
+
+    public function test_accountant_export_requires_permission_and_scopes_clinic_receipts(): void
+    {
+        [$org, $clinic, $staff] = $this->tenant();
+        $patient = $this->profile($org, $clinic);
+        $visit = $this->appointment($org, $clinic, ['patient_id' => $patient->id, 'status' => 'completed']);
+        Role::where('key', 'front-desk')->firstOrFail()->permissions()->attach(
+            Permission::whereIn('key', ['payments.view', 'payments.collect'])->pluck('id')
+        );
+        $this->actingAs($staff)->post(route('payments.store', [$org->slug, $visit->id]), [
+            'amount' => '125.05', 'received' => 1,
+        ])->assertRedirect();
+        $role = Role::create(['organization_id' => $org->id, 'key' => 'chartered-accountant', 'name' => 'Accountant']);
+        $accountant = User::factory()->create();
+        $org->users()->attach($accountant, ['role_id' => $role->id, 'clinic_id' => $clinic->id, 'is_active' => true]);
+        $url = route('payments.export', [$org->slug, 'from' => today()->toDateString(), 'to' => today()->toDateString()]);
+        $this->actingAs($accountant)->get($url)->assertForbidden();
+        $role->permissions()->attach(Permission::where('key', 'payments.export')->firstOrFail()->id);
+        $response = $this->get($url)->assertOk()->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
+        $this->assertStringContainsString('125.05', $response->streamedContent());
+        $this->assertDatabaseHas('security_audit_logs', ['action' => 'payment.exported']);
+        $otherClinic = $org->clinics()->create(['name' => 'Other clinic', 'slug' => 'other-clinic']);
+        $other = $this->profile($org, $otherClinic, ['patient_number' => 'PT-OTHER001']);
+        $otherVisit = $this->appointment($org, $otherClinic, ['patient_id' => $other->id, 'status' => 'completed']);
+        $org->users()->updateExistingPivot($staff->id, ['clinic_id' => null]);
+        $this->actingAs($staff)->post(route('payments.store', [$org->slug, $otherVisit->id]), [
+            'amount' => '75.00', 'received' => 1,
+        ])->assertRedirect();
+        $this->actingAs($accountant);
+        $scoped = $this->get($url)->assertOk()->streamedContent();
+        $this->assertStringContainsString('125.05', $scoped);
+        $this->assertStringNotContainsString('75.00', $scoped);
     }
 
     private function tenant(): array
