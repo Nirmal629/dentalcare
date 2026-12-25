@@ -57,6 +57,15 @@ class OrganizationAppointmentRequestController extends Controller
                 : null;
             abort_unless($doctorMembership, 422, 'Select an active doctor in this organization.');
             abort_unless(! $doctorMembership->pivot->clinic_id || (int) $doctorMembership->pivot->clinic_id === (int) $appointmentRequest->clinic_id, 422, 'Select a doctor assigned to this clinic.');
+            $doctorBusy = AppointmentRequest::where('organization_id', $organization->id)
+                ->where('clinic_id', $appointmentRequest->clinic_id)
+                ->where('doctor_user_id', $data['doctor_user_id'])
+                ->whereDate('preferred_date', $appointmentRequest->preferred_date)
+                ->where('preferred_time', $appointmentRequest->preferred_time)
+                ->whereIn('status', ['confirmed', 'present'])
+                ->where('id', '!=', $appointmentRequest->id)
+                ->exists();
+            abort_unless(! $doctorBusy, 422, 'That doctor already has a visit at this time.');
         }
         if (! empty($data['patient_number'])) abort_unless($request->user()->hasPermissionInOrganization('patients.manage', $organization->id), 403);
         DB::transaction(function () use ($request, $organization, $appointmentRequest, $data): void {

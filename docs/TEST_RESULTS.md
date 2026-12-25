@@ -136,3 +136,6 @@ The configured database is development data and no destructive operation or live
 
 ### REQ-021 catalogue and demo seeder continuation
 Isolated SQLite in memory. php vendor/bin/phpunit --filter ProductCatalogueTest passed 4 tests with 61 assertions. php vendor/bin/phpunit passed 63 tests with 585 assertions, 0 failures and 0 skipped. npm.cmd run build passed after retry outside the sandbox. Browser UAT and MySQL seeding were not run.
+
+### Appointment availability continuation
+php vendor/bin/phpunit --filter AppointmentRequestTest passed 9 tests and 60 assertions with zero failures. Duplicate public clinic slots and simultaneous doctor assignment are covered by the implemented checks. Calendar-based availability and browser UAT remain pending.

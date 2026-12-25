@@ -13,6 +13,11 @@ Schedule::command('appointments:send-follow-up-reminders')
     ->timezone(config('app.timezone'))
     ->withoutOverlapping();
 
+Schedule::command('consultations:dispatch-summaries')
+    ->hourly()
+    ->timezone(config('app.timezone'))
+    ->withoutOverlapping();
+
 Artisan::command('deployment:check', function () {
     $connection = config('database.default');
     $checks = [

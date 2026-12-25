@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Doctor;
 
+use App\Jobs\SendConsultationSummary;
 use App\Http\Controllers\Controller;
 use App\Models\AppointmentRequest;
 use App\Models\Consultation;
@@ -41,6 +42,11 @@ class ConsultationController extends Controller
             'diagnosis' => ['required', 'string', 'max:20000'],
             'recommendations' => ['nullable', 'string', 'max:20000'],
             'medicines' => ['nullable', 'string', 'max:20000'],
+            'prescriptions' => ['nullable', 'array', 'max:20'],
+            'prescriptions.*.name' => ['required_with:prescriptions', 'string', 'max:160'],
+            'prescriptions.*.dosage' => ['nullable', 'string', 'max:80'],
+            'prescriptions.*.frequency' => ['nullable', 'string', 'max:80'],
+            'prescriptions.*.duration' => ['nullable', 'string', 'max:80'],
             'follow_up_date' => ['nullable', 'date', 'after_or_equal:today', 'before_or_equal:+12 months'],
             'follow_up_time' => ['nullable', 'date_format:H:i', 'required_with:follow_up_date'],
             'follow_up_consent' => ['nullable', 'accepted'],
@@ -64,6 +70,7 @@ class ConsultationController extends Controller
                 'diagnosis' => $data['diagnosis'],
                 'recommendations' => $data['recommendations'] ?? null,
                 'medicines' => $data['medicines'] ?? null,
+                'prescription_items' => array_values(array_filter($data['prescriptions'] ?? [], fn ($item) => filled($item['name'] ?? null))),
                 'status' => 'completed',
                 'completed_at' => $visit->completed_at ?? now(),
             ]);
@@ -77,6 +84,15 @@ class ConsultationController extends Controller
                     || $followUp->preferred_date->toDateString() !== $data['follow_up_date']
                     || substr($followUp->preferred_time, 0, 5) !== $data['follow_up_time'];
                 abort_if($followUp && $followUp->status !== 'pending' && $followUpDateChanged, 409, 'This follow-up has already been confirmed or handled. Ask Front Desk to arrange a change.');
+                $collision = AppointmentRequest::where('organization_id', $organization->id)
+                    ->where('clinic_id', $lockedAppointment->clinic_id)
+                    ->where('doctor_user_id', $request->user()->id)
+                    ->whereDate('preferred_date', $data['follow_up_date'])
+                    ->where('preferred_time', $data['follow_up_time'])
+                    ->whereIn('status', ['confirmed', 'present'])
+                    ->when($followUp, fn ($query) => $query->where('id', '!=', $followUp->id))
+                    ->exists();
+                abort_if($collision, 422, 'The doctor already has a visit at that follow-up time.');
 
                 if (! $followUp || $followUp->status === 'pending') {
                     $followUp ??= new AppointmentRequest([
@@ -131,6 +147,17 @@ class ConsultationController extends Controller
             }
         });
 
+        if ($appointmentRequest->patient_email) {
+            DB::table('consultation_message_outbox')->insertOrIgnore([
+                'organization_id' => $organization->id,
+                'consultation_id' => Consultation::where('appointment_request_id', $appointmentRequest->id)->value('id'),
+                'recipient' => $appointmentRequest->patient_email,
+                'status' => 'queued',
+                'queued_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
         return redirect()->route('doctor.consultations.edit', [$organization->slug, $appointmentRequest->id])->with('status', 'Consultation saved.');
     }
 

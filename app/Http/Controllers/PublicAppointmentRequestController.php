@@ -30,8 +30,18 @@ class PublicAppointmentRequestController extends Controller
             'preferred_time' => ['required', 'date_format:H:i'],
             'contact_consent' => ['accepted'],
         ]);
-        if ($data['service_key'] && ! array_key_exists($data['service_key'], config('pages.services', []))) {
+        if (($data['service_key'] ?? null) && ! array_key_exists($data['service_key'], config('pages.services', []))) {
             return back()->withErrors(['service_key' => 'Choose a service from the list.'])->withInput();
+        }
+        $slotHeld = AppointmentRequest::query()
+            ->where('organization_id', $organization->id)
+            ->where('clinic_id', $clinic->id)
+            ->whereDate('preferred_date', $data['preferred_date'])
+            ->where('preferred_time', $data['preferred_time'])
+            ->whereIn('status', ['pending', 'confirmed', 'present'])
+            ->exists();
+        if ($slotHeld) {
+            return back()->withErrors(['preferred_time' => 'That time is already requested. Please choose another available time.'])->withInput();
         }
 
         $booking = AppointmentRequest::create([

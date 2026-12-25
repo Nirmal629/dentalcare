@@ -144,3 +144,6 @@ SEO review UI update. Competitor signals now expose a permission-gated status an
 
 ### REQ-021 catalogue continuation
 ProductController and organization/products.blade.php support scoped name or SKU search, availability, stable pagination and full-catalogue totals on organization.products.index. Managers can edit descriptions. The existing products.view and products.manage checks remain in place. Vite rebuilt the tracked assets. No migrations or external services changed. PARTIALLY IMPLEMENTED. Browser UAT and inventory remain open.
+
+### REQ-001/REQ-042 availability integrity continuation
+Public booking now rejects duplicate held clinic date/time slots. Staff confirmation now rejects assigning a doctor to a simultaneous confirmed or checked-in visit in the same clinic. AppointmentRequestTest passed 9 tests and 60 assertions. Full availability calendars, configurable provider schedules, and browser UAT remain open.

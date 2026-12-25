@@ -371,3 +371,14 @@ document.querySelector('[data-chart-period]')?.addEventListener('change', event 
         chart.hidden = chart.dataset.period !== event.target.value;
     });
 });
+
+document.querySelectorAll('[data-prescriptions]').forEach(list => {
+    const renumber = () => list.querySelectorAll('.prescription-row').forEach((row, index) => row.querySelectorAll('input').forEach(input => input.name = input.name.replace(/prescriptions\[\d+\]/, 'prescriptions[' + index + ']')));
+    list.parentElement.querySelector('[data-add-prescription]')?.addEventListener('click', () => {
+        if (list.children.length >= 20) return;
+        const row = list.firstElementChild.cloneNode(true);
+        row.querySelectorAll('input').forEach(input => input.value = '');
+        list.append(row); renumber();
+    });
+    list.addEventListener('click', event => { if (event.target.matches('[data-remove-prescription]') && list.children.length > 1) { event.target.closest('.prescription-row').remove(); renumber(); } });
+});

@@ -17,6 +17,32 @@ class AppointmentRequestTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_public_booking_rejects_a_held_clinic_time_slot(): void
+    {
+        [$organization, $clinic] = $this->setupTenant();
+        $payload = [
+            'patient_name' => 'First Patient', 'patient_phone' => '1234567890',
+            'preferred_date' => now()->addDays(2)->toDateString(), 'preferred_time' => '11:00',
+            'contact_consent' => 'yes',
+        ];
+        $this->post(route('appointments.store', [$organization->slug, $clinic->slug]), $payload)->assertRedirect();
+        $this->post(route('appointments.store', [$organization->slug, $clinic->slug]), array_merge($payload, ['patient_name' => 'Second Patient']))
+            ->assertSessionHasErrors('preferred_time');
+        $this->assertDatabaseCount('appointment_requests', 1);
+    }
+
+    public function test_doctor_cannot_be_assigned_to_two_confirmed_visits_at_same_time(): void
+    {
+        [$organization, $clinic, $staff, $doctor] = $this->setupTenant();
+        $base = ['patient_name' => 'Patient', 'patient_phone' => '1234567890', 'preferred_date' => now()->addDays(3)->toDateString(), 'preferred_time' => '12:00', 'contact_consent' => 'yes'];
+        $this->post(route('appointments.store', [$organization->slug, $clinic->slug]), $base);
+        $first = AppointmentRequest::firstOrFail();
+        $this->actingAs($staff)->put(route('organization.appointments.update', [$organization->slug, $first->id]), ['status' => 'confirmed', 'doctor_user_id' => $doctor->id]);
+        $second = AppointmentRequest::create(['organization_id' => $organization->id, 'clinic_id' => $clinic->id, 'reference' => 'AR-SECOND', 'patient_name' => 'Second', 'patient_phone' => '1234567890', 'preferred_date' => $base['preferred_date'], 'preferred_time' => $base['preferred_time'], 'status' => 'pending', 'contact_consent_at' => now()]);
+        $this->actingAs($staff)->put(route('organization.appointments.update', [$organization->slug, $second->id]), ['status' => 'confirmed', 'doctor_user_id' => $doctor->id])->assertStatus(422);
+        $this->assertSame('pending', $second->fresh()->status);
+    }
+
     public function test_patient_request_is_saved_pending_and_staff_can_confirm_it(): void
     {
         [$organization, $clinic, $staff, $doctor] = $this->setupTenant();
@@ -132,7 +158,7 @@ class AppointmentRequestTest extends TestCase
         Role::findOrFail($doctorRole)->permissions()->syncWithoutDetaching([$consultPermission->id]);
         $booking = AppointmentRequest::create([
             'organization_id' => $organization->id, 'clinic_id' => $clinic->id, 'doctor_user_id' => $doctor->id,
-            'reference' => 'AR-CONSULT000001', 'patient_name' => 'Synthetic Patient', 'patient_phone' => '1234567890',
+            'reference' => 'AR-CONSULT000001', 'patient_name' => 'Synthetic Patient', 'patient_phone' => '1234567890', 'patient_email' => 'patient@example.test',
             'preferred_date' => now()->toDateString(), 'preferred_time' => '10:00', 'status' => 'present',
             'contact_consent_at' => now(), 'checked_in_at' => now(),
         ]);
@@ -148,6 +174,7 @@ class AppointmentRequestTest extends TestCase
             'follow_up_date' => $followUpDate, 'follow_up_time' => '10:30', 'follow_up_consent' => 'yes',
         ])->assertRedirect(route('doctor.consultations.edit', [$organization->slug, $booking->id]));
         $this->assertDatabaseHas('consultations', ['appointment_request_id' => $booking->id, 'doctor_user_id' => $doctor->id, 'diagnosis' => 'Synthetic diagnosis']);
+        $this->assertDatabaseHas('consultation_message_outbox', ['consultation_id' => Consultation::first()->id, 'recipient' => 'patient@example.test', 'status' => 'queued']);
         $this->assertDatabaseHas('appointment_requests', ['id' => $booking->id, 'status' => 'completed']);
         $this->assertDatabaseHas('security_audit_logs', ['action' => 'consultation.completed']);
         $this->assertSame(1, Consultation::where('appointment_request_id', $booking->id)->count());

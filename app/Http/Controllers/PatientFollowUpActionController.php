@@ -40,6 +40,8 @@ class PatientFollowUpActionController extends Controller
         DB::transaction(function () use ($request, $organization, $appointmentRequest, $data): void {
             $locked = AppointmentRequest::whereKey($appointmentRequest->id)->lockForUpdate()->firstOrFail();
             $this->authorizeLink($request, $organization, $locked);
+            $collision = AppointmentRequest::where('organization_id', $organization->id)->where('clinic_id', $locked->clinic_id)->where('doctor_user_id', $locked->doctor_user_id)->whereDate('preferred_date', $data['preferred_date'])->where('preferred_time', $data['preferred_time'])->whereIn('status', ['confirmed', 'present'])->where('id', '!=', $locked->id)->exists();
+            abort_if($collision, 422, 'That doctor is unavailable at the requested time.');
             $previousDate = $locked->preferred_date->toDateString();
             $previousTime = substr($locked->preferred_time, 0, 5);
             $locked->update([
