@@ -3,6 +3,7 @@
 @section('heading', 'Cash counter')
 @section('intro', 'Record cash received for completed visits and review daily receipts.')
 @section('content')
+<p><a class="button button-secondary button-small" href="{{ route('product-invoices.index', $organization->slug) }}">Product sales and invoices</a></p>
 @if(session('status'))<p role="status">{{ session('status') }}</p>@endif
 @if($errors->any())<p class="workspace-error" role="alert">{{ $errors->first() }}</p>@endif
 @if($openLinks->isNotEmpty())

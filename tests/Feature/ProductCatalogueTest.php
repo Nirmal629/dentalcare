@@ -14,6 +14,41 @@ class ProductCatalogueTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_product_invoice_is_separate_and_scoped_to_visit_and_clinic(): void
+    {
+        $org = Organization::create(['name' => 'First', 'slug' => 'first']);
+        $other = Organization::create(['name' => 'Other', 'slug' => 'other']);
+        $clinic = $org->clinics()->create(['name' => 'Clinic', 'slug' => 'clinic']);
+        $otherClinic = $org->clinics()->create(['name' => 'Other clinic', 'slug' => 'other-clinic']);
+        $patient = \App\Models\Patient::create(['organization_id' => $org->id, 'clinic_id' => $clinic->id,
+            'patient_number' => 'PT-TEST', 'full_name' => 'Synthetic Patient', 'phone' => '1234567890']);
+        $visit = \App\Models\AppointmentRequest::create(['organization_id' => $org->id, 'clinic_id' => $clinic->id,
+            'patient_id' => $patient->id, 'reference' => 'AR-PRODUCT-01', 'patient_name' => 'Synthetic Patient',
+            'patient_phone' => '1234567890', 'preferred_date' => today(), 'preferred_time' => '10:00',
+            'contact_consent_at' => now(), 'status' => 'completed']);
+        $product = Product::create(['organization_id' => $org->id, 'sku' => 'BRUSH', 'name' => 'Brush',
+            'price_paise' => 12505, 'is_available' => true]);
+        $role = Role::create(['organization_id' => $org->id, 'name' => 'Front Desk', 'key' => 'front-desk']);
+        $role->permissions()->attach(Permission::whereIn('key', ['payments.view', 'payments.collect'])->pluck('id'));
+        $staff = User::factory()->create();
+        $org->users()->attach($staff, ['role_id' => $role->id, 'clinic_id' => $clinic->id, 'is_active' => true]);
+        $url = route('product-invoices.store', $org->slug);
+        $payload = ['visit_id' => $visit->id, 'product_id' => $product->id, 'quantity' => 2, 'received' => 1];
+        $this->actingAs($staff)->post($url, $payload)->assertRedirect();
+        $invoice = \Illuminate\Support\Facades\DB::table('product_invoices')->first();
+        $this->assertSame(25010, $invoice->total_paise);
+        $this->assertDatabaseCount('visit_payments', 0);
+        $this->assertDatabaseHas('security_audit_logs', ['action' => 'product.invoice_paid']);
+        $this->get(route('product-invoices.show', [$org->slug, $invoice->reference]))->assertOk()->assertSee('250.10');
+        $product->update(['price_paise' => 30000]);
+        $this->assertSame(12505, \Illuminate\Support\Facades\DB::table('product_invoices')->first()->unit_paise);
+        $this->post($url, ['visit_id' => $visit->id, 'product_id' => $product->id, 'quantity' => 0, 'received' => 1])->assertSessionHasErrors('quantity');
+        $org->users()->updateExistingPivot($staff->id, ['clinic_id' => $otherClinic->id]);
+        $this->get(route('product-invoices.show', [$org->slug, $invoice->reference]))->assertNotFound();
+        $this->post($url, $payload)->assertNotFound();
+        $this->get(route('product-invoices.index', $other->slug))->assertNotFound();
+    }
+
     public function test_public_catalogue_exposes_only_available_products_for_mapped_tenant(): void
     {
         $first = Organization::create(['name' => 'First', 'slug' => 'first', 'settings' => ['website_domains' => ['first.test']]]);

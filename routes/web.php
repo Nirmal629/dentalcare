@@ -157,3 +157,11 @@ Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordC
         Route::post('/', 'store')->middleware('organization.permission:products.manage')->name('store');
         Route::put('/{product}', 'update')->whereNumber('product')->middleware('organization.permission:products.manage')->name('update');
     });
+Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordChange::class,
+    EnsureOrganizationMembership::class, 'organization.permission:payments.view'])
+    ->prefix('/workspace/{organization:slug}/product-invoices')->name('product-invoices.')
+    ->controller(\App\Http\Controllers\ProductInvoiceController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->middleware('organization.permission:payments.collect')->name('store');
+        Route::get('/{reference}', 'show')->whereUuid('reference')->name('show');
+    });

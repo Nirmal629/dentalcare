@@ -1,0 +1,33 @@
+@extends('dashboard.layout')
+@section('title', 'Product invoices')
+@section('heading', 'Product sales')
+@section('intro', 'Record cash received for a product during a completed visit.')
+@section('content')
+@if($errors->any())<p role="alert" class="workspace-error">{{ $errors->first() }}</p>@endif
+@if(auth()->user()->hasPermissionInOrganization('payments.collect', $organization->id))
+<section class="dashboard-card admin-section">
+    <h2>New product invoice</h2>
+    <form class="workspace-form" method="post" action="{{ route('product-invoices.store', $organization->slug) }}">
+        @csrf
+        <label>Completed visit <select name="visit_id" required><option value="">Select visit</option>
+            @foreach($visits as $visit)<option value="{{ $visit->id }}">{{ $visit->reference }} · {{ $visit->patient_name }}</option>@endforeach
+        </select></label>
+        <label>Product <select name="product_id" required><option value="">Select product</option>
+            @foreach($products as $product)<option value="{{ $product->id }}">{{ $product->name }} · INR {{ intdiv($product->price_paise,100) }}.{{ sprintf('%02d',$product->price_paise%100) }}</option>@endforeach
+        </select></label>
+        <label>Quantity <input name="quantity" type="number" min="1" max="100" value="1" required></label>
+        <label><input type="checkbox" name="received" value="1" required> I received the full product price in cash.</label>
+        <button class="button button-primary button-small">Record sale and open invoice</button>
+    </form>
+</section>
+@endif
+<section class="dashboard-card admin-section">
+    <h2>Product invoices</h2>
+    <div class="audit-table-wrap"><table class="audit-table admin-table"><thead><tr><th>Date</th><th>Product</th><th>Quantity</th><th>Total</th><th>Invoice</th></tr></thead><tbody>
+        @forelse($invoices as $invoice)<tr><td>{{ $invoice->paid_at }}</td><td>{{ $invoice->product_name }}</td><td>{{ $invoice->quantity }}</td>
+            <td>INR {{ intdiv($invoice->total_paise,100) }}.{{ sprintf('%02d',$invoice->total_paise%100) }}</td>
+            <td><a href="{{ route('product-invoices.show', [$organization->slug, $invoice->reference]) }}">Open</a></td></tr>
+        @empty<tr><td colspan="5">No product invoices recorded.</td></tr>@endforelse
+    </tbody></table></div>{{ $invoices->links() }}
+</section>
+@endsection
