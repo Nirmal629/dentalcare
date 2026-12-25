@@ -8,6 +8,7 @@ use App\Models\Organization;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
+use App\Models\DoctorAvailability;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use App\Notifications\PatientCheckedIn;
@@ -41,6 +42,16 @@ class AppointmentRequestTest extends TestCase
         $second = AppointmentRequest::create(['organization_id' => $organization->id, 'clinic_id' => $clinic->id, 'reference' => 'AR-SECOND', 'patient_name' => 'Second', 'patient_phone' => '1234567890', 'preferred_date' => $base['preferred_date'], 'preferred_time' => $base['preferred_time'], 'status' => 'pending', 'contact_consent_at' => now()]);
         $this->actingAs($staff)->put(route('organization.appointments.update', [$organization->slug, $second->id]), ['status' => 'confirmed', 'doctor_user_id' => $doctor->id])->assertStatus(422);
         $this->assertSame('pending', $second->fresh()->status);
+    }
+
+    public function test_doctor_schedule_blocks_confirmation_outside_availability(): void
+    {
+        [$organization, $clinic, $staff, $doctor] = $this->setupTenant();
+        $date = now()->next('Monday')->toDateString();
+        DoctorAvailability::create(['organization_id' => $organization->id, 'clinic_id' => $clinic->id, 'doctor_user_id' => $doctor->id, 'weekday' => 1, 'starts_at' => '09:00', 'ends_at' => '17:00']);
+        $booking = AppointmentRequest::create(['organization_id' => $organization->id, 'clinic_id' => $clinic->id, 'reference' => 'AR-SCHEDULE', 'patient_name' => 'Scheduled Patient', 'patient_phone' => '1234567890', 'preferred_date' => $date, 'preferred_time' => '18:00', 'status' => 'pending', 'contact_consent_at' => now()]);
+        $this->actingAs($staff)->put(route('organization.appointments.update', [$organization->slug, $booking->id]), ['status' => 'confirmed', 'doctor_user_id' => $doctor->id])->assertStatus(422);
+        $this->assertSame('pending', $booking->fresh()->status);
     }
 
     public function test_patient_request_is_saved_pending_and_staff_can_confirm_it(): void

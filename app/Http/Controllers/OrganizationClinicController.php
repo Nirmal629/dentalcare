@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Clinic;
+use App\Models\DoctorAvailability;
+use App\Models\Role;
 use App\Models\Organization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -12,7 +14,8 @@ class OrganizationClinicController extends Controller
 {
     public function index(Organization $organization): View
     {
-        return view('organization.clinics', ['organization' => $organization, 'clinics' => $organization->clinics()->orderBy('name')->get()]);
+        $doctors = $organization->users()->wherePivot('is_active', true)->wherePivot('role_id', Role::where('key','doctor')->value('id'))->orderBy('name')->get();
+        return view('organization.clinics', ['organization' => $organization, 'clinics' => $organization->clinics()->orderBy('name')->get(), 'doctors' => $doctors, 'availability' => DoctorAvailability::where('organization_id',$organization->id)->with(['clinic'])->orderBy('weekday')->orderBy('starts_at')->get()]);
     }
 
     public function store(Request $request, Organization $organization): RedirectResponse
@@ -38,5 +41,14 @@ class OrganizationClinicController extends Controller
         $clinic->update($data);
 
         return back()->with('status', 'Clinic updated.');
+    }
+
+    public function availability(Request $request, Organization $organization): RedirectResponse
+    {
+        $data = $request->validate(['clinic_id'=>'required|integer','doctor_user_id'=>'required|integer','weekday'=>'required|integer|min:0|max:6','starts_at'=>'required|date_format:H:i','ends_at'=>'required|date_format:H:i|after:starts_at']);
+        abort_unless($organization->clinics()->whereKey($data['clinic_id'])->exists(), 404);
+        abort_unless($organization->users()->whereKey($data['doctor_user_id'])->wherePivot('is_active',true)->exists(), 404);
+        DoctorAvailability::updateOrCreate(['organization_id'=>$organization->id,'clinic_id'=>$data['clinic_id'],'doctor_user_id'=>$data['doctor_user_id'],'weekday'=>$data['weekday'],'starts_at'=>$data['starts_at'],'ends_at'=>$data['ends_at']], ['is_active'=>true]);
+        return back()->with('status','Doctor availability saved.');
     }
 }

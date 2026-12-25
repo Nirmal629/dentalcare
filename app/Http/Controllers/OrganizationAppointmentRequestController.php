@@ -8,6 +8,8 @@ use App\Models\SecurityAuditLog;
 use App\Models\Patient;
 use App\Models\Role;
 use App\Notifications\PatientCheckedIn;
+use App\Models\DoctorAvailability;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -57,6 +59,12 @@ class OrganizationAppointmentRequestController extends Controller
                 : null;
             abort_unless($doctorMembership, 422, 'Select an active doctor in this organization.');
             abort_unless(! $doctorMembership->pivot->clinic_id || (int) $doctorMembership->pivot->clinic_id === (int) $appointmentRequest->clinic_id, 422, 'Select a doctor assigned to this clinic.');
+            $hasSchedule = DoctorAvailability::where('organization_id', $organization->id)->where('clinic_id', $appointmentRequest->clinic_id)->where('doctor_user_id', $data['doctor_user_id'])->exists();
+            if ($hasSchedule) {
+                $slot = CarbonImmutable::parse($appointmentRequest->preferred_date->toDateString().' '.substr($appointmentRequest->preferred_time, 0, 5));
+                $available = DoctorAvailability::where('organization_id', $organization->id)->where('clinic_id', $appointmentRequest->clinic_id)->where('doctor_user_id', $data['doctor_user_id'])->where('weekday', $slot->dayOfWeek)->where('is_active', true)->where('starts_at', '<=', $slot->format('H:i:s'))->where('ends_at', '>', $slot->format('H:i:s'))->exists();
+                abort_unless($available, 422, 'The doctor is not available at that time.');
+            }
             $doctorBusy = AppointmentRequest::where('organization_id', $organization->id)
                 ->where('clinic_id', $appointmentRequest->clinic_id)
                 ->where('doctor_user_id', $data['doctor_user_id'])
