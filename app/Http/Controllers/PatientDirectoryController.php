@@ -38,6 +38,7 @@ class PatientDirectoryController extends Controller
             'organization' => $organization,
             'patients' => $patients,
             'canManagePatients' => $request->user()->hasPermissionInOrganization('patients.manage', $organization->id),
+            'clinics' => $this->availableClinics($request, $organization),
             'navItems' => $this->navigation($organization),
         ]);
     }

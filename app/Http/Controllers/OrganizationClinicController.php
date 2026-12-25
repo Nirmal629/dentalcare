@@ -51,4 +51,11 @@ class OrganizationClinicController extends Controller
         DoctorAvailability::updateOrCreate(['organization_id'=>$organization->id,'clinic_id'=>$data['clinic_id'],'doctor_user_id'=>$data['doctor_user_id'],'weekday'=>$data['weekday'],'starts_at'=>$data['starts_at'],'ends_at'=>$data['ends_at']], ['is_active'=>true]);
         return back()->with('status','Doctor availability saved.');
     }
+
+    public function availabilityStatus(Request $request, Organization $organization, DoctorAvailability $availability): RedirectResponse
+    {
+        abort_unless($availability->organization_id === $organization->id, 404);
+        $availability->update(['is_active' => $request->boolean('is_active')]);
+        return back()->with('status', $availability->is_active ? 'Availability activated.' : 'Availability paused.');
+    }
 }

@@ -6,8 +6,8 @@
 @if($errors->any())<p role="alert" class="workspace-error">{{ $errors->first() }}</p>@endif
 @if(auth()->user()->hasPermissionInOrganization('payments.collect', $organization->id))
 <section class="dashboard-card admin-section">
-    <h2>New product invoice</h2>
-    <form class="workspace-form product-sale-form" method="post" action="{{ route('product-invoices.store', $organization->slug) }}">
+    <div class="dashboard-card-heading"><h2>Product invoices</h2><button type="button" class="desk-primary" data-open-sale>+ New product sale</button></div>
+    <dialog class="desk-dialog sale-inline-dialog" id="product-sale-dialog"><form class="workspace-form product-sale-form" method="post" action="{{ route('product-invoices.store', $organization->slug) }}"><header><strong>New product invoice</strong><button type="button" data-close aria-label="Close">×</button></header>
         @csrf
         <input type="hidden" name="request_key" value="{{ old('request_key', (string) \Illuminate\Support\Str::uuid()) }}">
         <label>Completed visit <select name="visit_id" required><option value="">Select visit</option>
@@ -19,7 +19,7 @@
         <label>Quantity <input name="quantity" type="number" min="1" max="100" value="1" required></label>
         <label class="cash-confirm"><input type="checkbox" name="received" value="1" required> <span>I received the full product price in cash.</span></label>
         <button class="button button-primary button-small sale-submit">Record sale and open invoice</button>
-    </form>
+    </form></dialog>
 </section>
 @endif
 <section class="dashboard-card admin-section">

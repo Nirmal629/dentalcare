@@ -338,6 +338,13 @@ document.querySelectorAll('[data-open-product]').forEach(trigger => {
 document.querySelectorAll('.desk-dialog [data-close]').forEach(button => {
     button.addEventListener('click', () => button.closest('dialog').close());
 });
+const patientDialog = document.getElementById('patient-create-dialog');
+const patientOpen = document.querySelector('[data-open-patient]');
+if (patientOpen && patientDialog) patientOpen.addEventListener('click', () => patientDialog.showModal());
+patientDialog?.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => patientDialog.close()));
+const saleDialog = document.getElementById('product-sale-dialog');
+document.querySelector('[data-open-sale]')?.addEventListener('click', () => saleDialog?.showModal());
+saleDialog?.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => saleDialog.close()));
 document.querySelector('.desk-dialog[data-reopen]')?.showModal();
 
 document.querySelectorAll('.clinic-shell .dashboard-card form.workspace-form:not(.product-sale-form):not(.patient-modal-form)').forEach((form) => {

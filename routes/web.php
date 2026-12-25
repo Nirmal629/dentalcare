@@ -86,6 +86,7 @@ Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordC
         Route::post('/', [OrganizationClinicController::class, 'store'])->name('store');
         Route::put('/{clinic}', [OrganizationClinicController::class, 'update'])->name('update');
     Route::post('/availability', [OrganizationClinicController::class, 'availability'])->name('availability');
+    Route::put('/availability/{availability}/status', [OrganizationClinicController::class, 'availabilityStatus'])->name('availability.status');
     });
 Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordChange::class, EnsureOrganizationMembership::class])->prefix('/workspace/{organization:slug}/settings')->name('organization.access.')->group(function (): void {
     Route::get('/access', [OrganizationAccessController::class, 'index'])->middleware('organization.permission:users.manage')->name('index');
