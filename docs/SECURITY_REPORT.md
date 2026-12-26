@@ -70,3 +70,6 @@ Product cash invoices now use an organization-unique request key and a locked vi
 
 ### Local demo provisioning
 DatabaseSeeder now runs only in local and testing environments, applies scoped role grants, generates independent random passwords without printing them, and links the synthetic patient account. Existing demo organizations are skipped. If an earlier version was run, review existing privileges and rotate those credentials before using that environment. No existing accounts were modified during this change.
+## CMS security audit — 2026-12-26
+
+CMS writes, revisions, media actions, reviews, and theme publication are organization-scoped and protected by authenticated membership plus `clinics.manage` where applicable. Media deletion checks CMS references and records an audit event. Public rendering uses published CMS content only and retains static fallback values. Browser security/UAT, production headers, private-media deployment verification, and live provider security review remain outstanding.

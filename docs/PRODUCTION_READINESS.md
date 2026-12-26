@@ -2,6 +2,10 @@
 
 Status: NOT READY FOR PRODUCTION.
 
+## Current CMS release audit — 2026-12-26
+
+CMS automated coverage is green at 73 tests / 631 assertions. Implemented CMS capabilities include tenant-scoped content, revisions/rollback, media upload/update/delete protection, page presets, theme publication, reviews, visibility, public branding/theme rendering, robots.txt and sitemap endpoints. Browser UAT has not been executed. Live provider verification is blocked pending credentials and authorization. Production deployment remains NOT READY until browser/UAT, configuration checks, backup/restore validation, security review, and provider verification are complete.
+
 The app has an applied SaaS tenant foundation and a partially implemented appointment request, confirmation, check-in and doctor notification flow. Automated tests pass in isolated SQLite memory and Vite builds. Remaining work includes most of the 43 functional requirements, privileged MFA, full module RBAC, browser/UAT workflows, dependency audit, production deployment hardening, operational monitoring, backup/restore validation and recovery procedures. Do not use this status as approval for production deployment.
 
 Reminder slice update: five-day email reminders, delivery logging and expiring patient action links are implemented and isolated-tested. Production readiness remains NOT READY: SMTP/provider delivery and monitoring are not configured, provider availability and collision checks are absent, and browser/UAT remains outstanding.

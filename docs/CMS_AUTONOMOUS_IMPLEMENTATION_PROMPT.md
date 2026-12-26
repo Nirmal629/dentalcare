@@ -113,6 +113,14 @@ Do not mark `VERIFIED` or `ACCEPTED` until mandatory automated tests and applica
 
 ## First execution order
 
+## Confirmed product decisions
+
+- Existing public sections remain enabled by default.
+- Clinic content resolves by the organization’s configured website domain.
+- Disabled sections and menu items are hidden completely, including from keyboard navigation, sitemap output, and structured data.
+- Only approved theme tokens may be edited or published.
+- Reviews do not require patient consent or moderation approval; publication authorization and tenant isolation still apply.
+
 ## Visibility and theme configuration
 
 Every page section, homepage block, navigation item, footer item, CTA, banner, form, and menu entry must support enabled/disabled state, ordering, labels, URLs, icons, audience visibility, and optional active dates. Disabled content must not render publicly, remain in keyboard navigation, appear in sitemap output, or be included in structured data.

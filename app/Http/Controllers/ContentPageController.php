@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use App\Models\Organization;
 use App\Models\ClinicContent;
+use App\Services\CmsResolver;
 use Throwable;
 
 class ContentPageController extends Controller
@@ -72,12 +73,14 @@ class ContentPageController extends Controller
     {
         abort_unless(is_array($content), 404);
         try {
-            $organization = Organization::forWebsite(request()->getHost());
-            if ($organization && Schema::hasTable('clinic_content')) {
-                $blocks = ClinicContent::where('organization_id',$organization->id)->where('status','published')->whereIn('content_key',[$type.'.hero_title',$type.'.hero_description',$type.'.title',$type.'.description'])->get()->keyBy('content_key');
-                foreach (['hero_title','hero_description','title','description'] as $field) { $block=$blocks->get($type.'.'.$field); if ($block && filled(data_get($block->content,'title'))) $content[$field]=data_get($block->content,'title'); if ($block && filled(data_get($block->content,'body'))) $content[$field]=data_get($block->content,'body'); }
+            $resolved = app(CmsResolver::class)->resolve(Organization::forWebsite(request()->getHost()));
+            foreach (['hero_title','hero_description','title','description','hero_image','hero_image_alt'] as $field) {
+                if (isset($resolved['content'][$type.'.'.$field])) $content[$field] = $resolved['content'][$type.'.'.$field];
             }
-        } catch (Throwable) { }
+            foreach (['title','description'] as $field) {
+                if (isset($resolved['content'][$type.'.seo.'.$field])) $content['seo'][$field] = $resolved['content'][$type.'.seo.'.$field];
+            }
+        } catch (Throwable) { $resolved = ['branding'=>['logo'=>null,'favicon'=>null], 'theme'=>[], 'visibility'=>[]]; }
 
         return view('pages.show', array_merge([
             'clinic' => config('clinic'),
@@ -85,6 +88,9 @@ class ContentPageController extends Controller
             'page' => $content,
             'pageType' => $type,
             'services' => config('pages.services', []),
+            'branding' => array_merge(['logo'=>null,'favicon'=>null], $resolved['branding'] ?? []),
+            'theme' => $resolved['theme'] ?? [],
+            'cmsVisibility' => $resolved['visibility'] ?? [],
         ], $extra));
     }
 }

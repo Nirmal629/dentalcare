@@ -6,6 +6,11 @@ use Tests\TestCase;
 
 class ContentPageTest extends TestCase
 {
+    public function test_technical_seo_endpoints_are_available(): void
+    {
+        $this->get('/robots.txt')->assertOk()->assertHeader('Content-Type', 'text/plain; charset=UTF-8')->assertSee('Sitemap:');
+        $this->get('/sitemap.xml')->assertOk()->assertHeader('Content-Type', 'application/xml; charset=UTF-8')->assertSee('<urlset', false)->assertSee(route('home'), false);
+    }
     public function test_menu_pages_and_service_pages_render(): void
     {
         foreach ([

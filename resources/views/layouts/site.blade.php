@@ -7,7 +7,7 @@
     <meta name="description" content="{{ $page['seo']['description'] }}">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="{{ rtrim(url()->current(), '/') }}/">
-    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon-32.png') }}?v=2">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset($branding['favicon'] ?? 'favicon-32.png') }}?v=2">
     <link rel="icon" type="image/png" sizes="192x192" href="{{ asset('favicon-192.png') }}?v=2">
     <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('apple-touch-icon.png') }}?v=2">
     <link rel="shortcut icon" href="{{ asset('favicon.ico') }}?v=2">
@@ -28,9 +28,9 @@
 
     @stack('head')
 </head>
-<body>
+<body style="@if(!empty($theme['primary_color']))--blue: {{ e($theme['primary_color']) }};@endif @if(!empty($theme['accent_color']))--teal: {{ e($theme['accent_color']) }};@endif">
     <div class="brand-loader" role="status" aria-label="Loading Endocare Dental">
-        <div class="brand-loader-orbit"><img src="{{ asset('images/endocare-logo.svg') }}" alt=""></div>
+        <div class="brand-loader-orbit"><img src="{{ asset(($branding['logo'] ?? null) ?: 'images/endocare-logo.svg') }}" alt="{{ $clinic['name'] ?? 'Clinic' }}"></div>
         <span>Preparing your smile care</span>
     </div>
     <a class="skip-link" href="#main-content">Skip to content</a>

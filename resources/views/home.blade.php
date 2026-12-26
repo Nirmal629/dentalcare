@@ -167,7 +167,7 @@
         </section>
 
         @endif
-        <section class="section about-section" id="about">
+        @if(($cmsVisibility['about'] ?? true))<section class="section about-section" id="about">
             <div class="container about-grid">
                 <div class="about-visual">
                     <img src="{{ asset($homepage['about']['image']) }}" alt="{{ $homepage['about']['image_alt'] }}" loading="lazy" width="1100" height="900">
@@ -195,7 +195,8 @@
             </div>
         </section>
 
-        <section class="section services-section" id="services">
+        @endif
+        @if(($cmsVisibility['services'] ?? true))<section class="section services-section" id="services">
             <div class="container">
                 <div class="section-heading">
                     <div>
@@ -227,6 +228,7 @@
             </div>
         </section>
 
+        </section>@endif
         <section class="section commitment-section" id="care">
             <div class="container commitment-grid">
                 <div class="commitment-copy">
@@ -501,7 +503,7 @@
             </div>
         </section>
 
-        <section class="location-section" id="location">
+        @if(($cmsVisibility['location'] ?? true))<section class="location-section" id="location">
             <div class="container location-grid">
                 <div class="location-details">
                     <div class="location-heading">
@@ -521,7 +523,7 @@
                 </div>
                 <iframe class="location-map" src="{{ $mapEmbedUrl }}" title="Map showing the clinic location" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
             </div>
-        </section>
+        </section>@endif
 
         <section class="instagram-section" id="instagram">
             <div class="container instagram-panel">

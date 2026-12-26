@@ -23,7 +23,7 @@ class PaymentExportController extends Controller
         $membership = $organization->users()->whereKey($request->user()->id)->firstOrFail()->pivot;
         $visitCash = DB::table('visit_payments')->where('organization_id', $organization->id)
             ->when($membership->clinic_id, fn ($q) => $q->where('clinic_id', $membership->clinic_id))
-            ->where('paid_at', '>=', $start->utc())->where('paid_at', '<', $end->utc())
+            ->whereDate('paid_at', '>=', $data['from'])->whereDate('paid_at', '<=', $data['to'])
             ->where('channel', 'cash')
             ->selectRaw("receipt as reference, paid_at, clinic_name, patient_name, slot, channel, account, amount_paise, 'visit' as receipt_type");
         $productCash = DB::table('product_invoices as invoices')

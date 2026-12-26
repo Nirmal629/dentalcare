@@ -6,3 +6,5 @@
 - Website leads: consented enquiries and team alerts use the application database. No email, SMS, WhatsApp or external CRM alert is configured; dashboard notifications are the current delivery path.
 - Razorpay, WhatsApp, Instagram, YouTube, analytics and commerce: not implemented; no live credentials or external actions used.
 Provider adapter layer added for Razorpay, Meta messaging, YouTube and Instagram. Adapters remain disabled and fail closed until deployment configuration is supplied. No credentials were added and no external requests are made by these adapters.
+
+CMS integration status: organization/clinic content, media metadata, revisions, theme publication, public branding, reviews, visibility, robots, and sitemap are implemented and automated-tested. Browser UAT and live external provider verification remain pending.

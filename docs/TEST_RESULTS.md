@@ -139,3 +139,6 @@ Isolated SQLite in memory. php vendor/bin/phpunit --filter ProductCatalogueTest 
 
 ### Appointment availability continuation
 php vendor/bin/phpunit --filter AppointmentRequestTest passed 9 tests and 60 assertions with zero failures. Duplicate public clinic slots and simultaneous doctor assignment are covered by the implemented checks. Calendar-based availability and browser UAT remain pending.
+### CMS production tranche (2026-12-26)
+
+Full `php artisan test` passed: **71 tests, 619 assertions, 0 failures**. Production `npm run build` passed. CMS content/public-page targeted tests passed: **4 tests, 83 assertions**. Browser UAT was not run in this environment. Live third-party delivery, payment settlement, social publishing, and external ranking remain sandbox/UAT pending.
