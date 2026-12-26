@@ -76,6 +76,7 @@
     <script type="application/ld+json">@json($faqStructuredData)</script>
 </head>
 <body style="@if(!empty($theme['primary_color']))--blue: {{ e($theme['primary_color']) }};@endif @if(!empty($theme['accent_color']))--teal: {{ e($theme['accent_color']) }};@endif">
+@if($cmsEmpty)<div role="status" style="padding:12px 18px;background:#fff7ed;color:#9a3412;text-align:center;font-size:13px">Website content is being configured for this clinic.</div>@endif
     <div class="brand-loader" role="status" aria-label="Loading Endocare Dental">
         <div class="brand-loader-orbit"><img src="{{ asset($branding['logo'] ?: 'images/endocare-logo.svg') }}" alt="{{ $clinic['name'] }}"></div>
         <span>Preparing your smile care</span>

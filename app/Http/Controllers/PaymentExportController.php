@@ -23,7 +23,7 @@ class PaymentExportController extends Controller
         $membership = $organization->users()->whereKey($request->user()->id)->firstOrFail()->pivot;
         $visitCash = DB::table('visit_payments')->where('organization_id', $organization->id)
             ->when($membership->clinic_id, fn ($q) => $q->where('clinic_id', $membership->clinic_id))
-            ->whereDate('paid_at', '>=', $data['from'])->whereDate('paid_at', '<=', $data['to'])
+            ->where('paid_at', '>=', $start->utc())->where('paid_at', '<', $end->utc())
             ->where('channel', 'cash')
             ->selectRaw("receipt as reference, paid_at, clinic_name, patient_name, slot, channel, account, amount_paise, 'visit' as receipt_type");
         $productCash = DB::table('product_invoices as invoices')
@@ -31,10 +31,14 @@ class PaymentExportController extends Controller
             ->join('clinics', 'clinics.id', '=', 'invoices.clinic_id')
             ->where('invoices.organization_id', $organization->id)
             ->when($membership->clinic_id, fn ($q) => $q->where('invoices.clinic_id', $membership->clinic_id))
-            ->whereDate('invoices.paid_at', '>=', $data['from'])->whereDate('invoices.paid_at', '<=', $data['to'])
             ->where('invoices.channel', 'cash')
+            ;
+        $credits = (clone $productCash)->where('invoices.status', 'refunded')
+            ->where('invoices.refunded_at', '>=', $start->utc())->where('invoices.refunded_at', '<', $end->utc())
+            ->selectRaw("invoices.reference, invoices.refunded_at as paid_at, clinics.name as clinic_name, visits.patient_name, visits.reference as slot, invoices.channel, invoices.account, -CAST(invoices.total_paise AS SIGNED) as amount_paise, 'credit' as receipt_type");
+        $productCash->where('invoices.paid_at', '>=', $start->utc())->where('invoices.paid_at', '<', $end->utc())
             ->selectRaw("invoices.reference, invoices.paid_at, clinics.name as clinic_name, visits.patient_name, visits.reference as slot, invoices.channel, invoices.account, invoices.total_paise as amount_paise, 'product' as receipt_type");
-        $query = DB::query()->fromSub($visitCash->unionAll($productCash), 'cash_receipts');
+        $query = DB::query()->fromSub($visitCash->unionAll($productCash)->unionAll($credits), 'cash_receipts');
         $count = (clone $query)->count();
         $total = (int) (clone $query)->sum('amount_paise');
         SecurityAuditLog::create([
@@ -58,11 +62,11 @@ class PaymentExportController extends Controller
                     CarbonImmutable::parse($payment->paid_at, 'UTC')->setTimezone($timezone)->format('Y-m-d H:i:s'),
                     $safe($payment->clinic_name), $safe($payment->patient_name), $safe($payment->slot),
                     $payment->channel, $safe($payment->account),
-                    sprintf('%d.%02d', intdiv($payment->amount_paise, 100), $payment->amount_paise % 100),
+                    sprintf('%s%d.%02d', $payment->amount_paise < 0 ? '-' : '', intdiv(abs($payment->amount_paise), 100), abs($payment->amount_paise) % 100),
                 ]);
             }
             fputcsv($out, ['TOTAL', '', '', '', '', '', '', (string) $count.' receipts',
-                sprintf('%d.%02d', intdiv($total, 100), $total % 100)]);
+                sprintf('%s%d.%02d', $total < 0 ? '-' : '', intdiv(abs($total), 100), abs($total) % 100)]);
             fclose($out);
         }, 'cash-receipts-'.$data['from'].'-to-'.$data['to'].'.csv', [
             'Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'private, no-store',

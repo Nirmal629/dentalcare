@@ -21,7 +21,7 @@ class ProductInvoiceController extends Controller
         $products = Product::where('organization_id', $organization->id)->where('is_available', true)->orderBy('name')->get();
         $invoices = DB::table('product_invoices')->where('organization_id', $organization->id)
             ->when($clinic, fn ($q) => $q->where('clinic_id', $clinic))->latest('id')->paginate(20);
-        $billingSummary = DB::table('product_invoices')->where('organization_id',$organization->id)->when($clinic,fn($q)=>$q->where('clinic_id',$clinic))->selectRaw("SUM(CASE WHEN status='paid' THEN total_paise ELSE 0 END) as paid_total, SUM(CASE WHEN status='refunded' THEN total_paise ELSE 0 END) as credit_total, SUM(tax_paise) as tax_total, COUNT(*) as invoice_count")->first();
+        $billingSummary = DB::table('product_invoices')->where('organization_id',$organization->id)->when($clinic,fn($q)=>$q->where('clinic_id',$clinic))->selectRaw("SUM(CASE WHEN status='paid' THEN total_paise ELSE 0 END) as paid_total, SUM(CASE WHEN status='refunded' THEN total_paise ELSE 0 END) as credit_total, SUM(CASE WHEN status='paid' THEN tax_paise ELSE 0 END) as tax_total, COUNT(*) as invoice_count")->first();
 
         return response()->view('payments.products', compact('organization', 'visits', 'products', 'invoices','billingSummary'))
             ->header('Cache-Control', 'private, no-store');
@@ -88,7 +88,37 @@ class ProductInvoiceController extends Controller
     public function refund(Request $request, Organization $organization, string $reference)
     {
         $data=$request->validate(['reason'=>'required|string|max:200']); $clinic=$organization->users()->whereKey($request->user()->id)->firstOrFail()->pivot->clinic_id;
-        DB::transaction(function() use($request,$organization,$reference,$clinic,$data){$invoice=DB::table('product_invoices')->where('organization_id',$organization->id)->when($clinic,fn($q)=>$q->where('clinic_id',$clinic))->where('reference',$reference)->lockForUpdate()->first();abort_unless($invoice,404);abort_unless($invoice->status==='paid',409,'Invoice is already refunded.');DB::table('product_invoices')->where('id',$invoice->id)->update(['status'=>'refunded','refunded_at'=>now(),'refund_reason'=>$data['reason'],'updated_at'=>now()]);Product::whereKey($invoice->product_id)->increment('stock_quantity',$invoice->quantity);DB::table('product_stock_movements')->insert(['organization_id'=>$organization->id,'product_id'=>$invoice->product_id,'quantity_delta'=>$invoice->quantity,'reason'=>'product_refund','actor_user_id'=>$request->user()->id,'reference'=>$invoice->reference,'created_at'=>now(),'updated_at'=>now()]);SecurityAuditLog::create(['organization_id'=>$organization->id,'actor_user_id'=>$request->user()->id,'action'=>'product.invoice_refunded','subject_type'=>'ProductInvoice','subject_id'=>(string)$invoice->id,'metadata'=>['reference'=>$reference,'reason'=>$data['reason']],'ip_address'=>$request->ip()]);});
+        DB::transaction(function () use ($request, $organization, $reference, $clinic, $data) {
+            $invoice = DB::table('product_invoices')->where('organization_id', $organization->id)
+                ->when($clinic, fn ($q) => $q->where('clinic_id', $clinic))
+                ->where('reference', $reference)->lockForUpdate()->firstOrFail();
+            abort_unless($invoice->status === 'paid' && $invoice->channel === 'cash', 409);
+            $items = DB::table('product_invoice_items')->where('product_invoice_id', $invoice->id)
+                ->where('organization_id', $organization->id)->orderBy('product_id')->lockForUpdate()->get();
+            if ($items->isEmpty()) {
+                $items->push($invoice); // Legacy invoices predate the line table.
+            }
+            foreach ($items as $item) {
+                $product = Product::where('organization_id', $organization->id)->whereKey($item->product_id)
+                    ->lockForUpdate()->firstOrFail();
+                $product->increment('stock_quantity', $item->quantity);
+                DB::table('product_stock_movements')->insert([
+                    'organization_id' => $organization->id, 'product_id' => $product->id,
+                    'quantity_delta' => $item->quantity, 'reason' => 'product_refund',
+                    'actor_user_id' => $request->user()->id, 'reference' => $reference,
+                    'created_at' => now(), 'updated_at' => now(),
+                ]);
+            }
+            DB::table('product_invoices')->where('id', $invoice->id)->update([
+                'status' => 'refunded', 'refunded_at' => now(), 'refund_reason' => $data['reason'], 'updated_at' => now(),
+            ]);
+            SecurityAuditLog::create([
+                'organization_id' => $organization->id, 'actor_user_id' => $request->user()->id,
+                'action' => 'product.invoice_refunded', 'subject_type' => 'ProductInvoice',
+                'subject_id' => (string) $invoice->id, 'metadata' => ['reference' => $reference, 'reason' => $data['reason']],
+                'ip_address' => $request->ip(),
+            ]);
+        }, 3);
         return back()->with('status','Product invoice refunded and stock restored.');
     }
 

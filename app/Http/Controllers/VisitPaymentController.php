@@ -94,6 +94,7 @@ class VisitPaymentController extends Controller
             }
             $receipt = (string) Str::uuid();
             $id = DB::table('visit_payments')->insertGetId([
+                ...\App\Services\VisitRevenueSplit::snapshot($record, $paise),
                 'organization_id' => $organization->id, 'clinic_id' => $record->clinic_id, 'patient_id' => $record->patient_id,
                 'appointment_request_id' => $record->id, 'recorded_by' => $request->user()->id,
                 'patient_name' => $record->patient_name, 'clinic_name' => $record->clinic->name,

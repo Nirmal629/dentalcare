@@ -142,3 +142,8 @@ php vendor/bin/phpunit --filter AppointmentRequestTest passed 9 tests and 60 ass
 ### CMS production tranche (2026-12-26)
 
 Full `php artisan test` passed: **71 tests, 619 assertions, 0 failures**. Production `npm run build` passed. CMS content/public-page targeted tests passed: **4 tests, 83 assertions**. Browser UAT was not run in this environment. Live third-party delivery, payment settlement, social publishing, and external ranking remain sandbox/UAT pending.
+### Patient checkout, clinical portal and finance acceptance run
+
+The isolated SQLite suite completed with 80 passing tests and 692 assertions using `php artisan test`. PatientCartTest covers order review, repeated checkout, simulated payment, refund, cancellation and stock release on expiry. PatientPortalSectionsTest covers clinical record filtering and revoked print access. SandboxCampaignTest exercises deferred retry and terminal simulated delivery. FinanceSummaryTest covers the admin finance link, rate configuration, basis-point rounding and denial of patient writes.
+
+Browser acceptance, MySQL contention, production scheduler execution, live delivery, settlement, statutory tax acceptance and real payouts remain unverified. Existing receipts retain their original values. Provider allocations start with future receipts whose assigned doctor has a configured rate. The report assigns rounding remainder to the clinic.

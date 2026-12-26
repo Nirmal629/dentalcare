@@ -5,5 +5,32 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 class PaymentClosingController extends Controller
 {
- public function close(Request $request, Organization $organization){$data=$request->validate(['clinic_id'=>'required|integer','closing_date'=>'required|date']);$membership=$organization->users()->whereKey($request->user()->id)->firstOrFail()->pivot;abort_unless(!$membership->clinic_id||(int)$membership->clinic_id===(int)$data['clinic_id'],404);$zone=$organization->settings['billing_timezone']??'Asia/Kolkata';$start=\Carbon\CarbonImmutable::parse($data['closing_date'],$zone)->startOfDay()->utc();$end=$start->addDay();$result=DB::transaction(function()use($request,$organization,$data,$start,$end){$existing=DB::table('payment_day_closings')->where(['clinic_id'=>$data['clinic_id'],'closing_date'=>$data['closing_date']])->first();abort_if($existing,409,'This payment day is already closed.');$cash=(int)DB::table('visit_payments')->where('organization_id',$organization->id)->where('clinic_id',$data['clinic_id'])->where('paid_at','>=',$start)->where('paid_at','<',$end)->where('channel','cash')->sum('amount_paise');$gateway=(int)DB::table('visit_payments')->where('organization_id',$organization->id)->where('clinic_id',$data['clinic_id'])->where('paid_at','>=',$start)->where('paid_at','<',$end)->where('channel','!=','cash')->sum('amount_paise');$product=(int)DB::table('product_invoices')->where('organization_id',$organization->id)->where('clinic_id',$data['clinic_id'])->where('paid_at','>=',$start)->where('paid_at','<',$end)->where('status','paid')->sum('total_paise');$refund=(int)DB::table('product_invoices')->where('organization_id',$organization->id)->where('clinic_id',$data['clinic_id'])->where('refunded_at','>=',$start)->where('refunded_at','<',$end)->sum('total_paise');DB::table('payment_day_closings')->insert(['organization_id'=>$organization->id,'clinic_id'=>$data['clinic_id'],'closing_date'=>$data['closing_date'],'cash_paise'=>$cash,'gateway_paise'=>$gateway,'product_paise'=>$product,'refund_paise'=>$refund,'combined_paise'=>$cash+$gateway+$product-$refund,'closed_by'=>$request->user()->id,'closed_at'=>now()]);return $cash+$gateway+$product-$refund;});return back()->with('status','Payment day closed. Total INR '.number_format($result/100,2));}
+    public function close(Request $request, Organization $organization)
+    {
+        $data=$request->validate(['clinic_id'=>'required|integer','closing_date'=>'required|date_format:Y-m-d|before_or_equal:today']);
+        $membership=$organization->users()->whereKey($request->user()->id)->firstOrFail()->pivot;
+        abort_if($membership->clinic_id && (int)$membership->clinic_id !== (int)$data['clinic_id'],404);
+        $day=\Carbon\CarbonImmutable::parse($data['closing_date'],$organization->settings['billing_timezone']??config('app.timezone'))->startOfDay();
+        $result=DB::transaction(function() use($organization,$request,$data,$day){
+            $clinic=$organization->clinics()->lockForUpdate()->findOrFail($data['clinic_id']);
+            $identity=['clinic_id'=>$clinic->id,'closing_date'=>$data['closing_date']];
+            abort_if(DB::table('payment_day_closings')->where($identity)->exists(),409,'This payment day is already closed.');
+            $scope=['organization_id'=>$organization->id,'clinic_id'=>$clinic->id];
+            $during=fn($query,$column)=>$query->where($column,'>=',$day->utc())->where($column,'<',$day->addDay()->utc());
+            $visits=$during(DB::table('visit_payments')->where($scope),'paid_at');
+            $cash=(int)(clone $visits)->where('channel','cash')->sum('amount_paise');
+            $gateway=(int)$visits->where('channel','!=','cash')->sum('amount_paise');
+            $invoices=DB::table('product_invoices')->where($scope);
+            $sales=(int)$during(clone $invoices,'paid_at')->sum('total_paise');
+            $credits=(int)$during($invoices,'refunded_at')->sum('total_paise');
+            $net=$cash+$gateway+$sales-$credits;
+            DB::table('payment_day_closings')->insert($identity+[
+                'organization_id'=>$organization->id,'cash_paise'=>$cash,'gateway_paise'=>$gateway,
+                'product_paise'=>$sales,'refund_paise'=>$credits,'combined_paise'=>$net,
+                'closed_by'=>$request->user()->id,'closed_at'=>now(),
+            ]);
+            return $net;
+        },3);
+        return back()->with('status','Payment day closed. Total INR '.number_format($result/100,2));
+    }
 }

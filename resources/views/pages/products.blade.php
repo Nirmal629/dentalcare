@@ -14,7 +14,15 @@
                 <h2>{{ $product->name }}</h2>
                 @if($product->description)<p>{{ $product->description }}</p>@endif
                 <strong>INR {{ intdiv($product->price_paise,100) }}.{{ sprintf('%02d',$product->price_paise%100) }}</strong>
-                <a href="{{ route('contact') }}">Ask about this product</a>
+                @auth
+                    @if($organization && auth()->user()->activeOrganizations()->whereKey($organization->id)->whereIn('organization_user.role_id', \App\Models\Role::whereOrganizationId($organization->id)->where('key','patient')->select('id'))->exists())
+                        <a href="{{ route('patient.cart') }}">Open shopping cart</a>
+                    @else
+                        <a href="{{ route('contact') }}">Ask about this product</a>
+                    @endif
+                @else
+                    <a href="{{ route('patient.cart') }}">Log in to purchase</a>
+                @endauth
             </article>
             @endforeach
         </div>

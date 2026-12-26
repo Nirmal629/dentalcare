@@ -146,6 +146,7 @@ class GatewayController extends Controller
                     && (int) $visit->charge_paise === (int) $link->amount_paise && ! $visit->payment()->exists(), 409);
                 $changes['payment_id'] = $payment['id'];
                 DB::table('visit_payments')->insertOrIgnore([
+                    ...\App\Services\VisitRevenueSplit::snapshot($visit, (int) $link->amount_paise),
                     'organization_id'=>$link->organization_id,'clinic_id'=>$link->clinic_id,'patient_id'=>$link->patient_id,'appointment_request_id'=>$visit->id,'recorded_by'=>$link->initiator_id,
                     'receipt'=>(string) Str::uuid(),'patient_name'=>$visit->patient_name,'clinic_name'=>$visit->clinic->name,'slot'=>$visit->preferred_date->toDateString().' '.$visit->preferred_time,'channel'=>'razorpay','account'=>$link->account,'amount_paise'=>$link->amount_paise,'paid_at'=>now('UTC'),
                 ]);

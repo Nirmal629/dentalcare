@@ -4,6 +4,8 @@ use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 
+Schedule::command('messages:simulate')->environments(['local', 'testing'])->everyMinute()->withoutOverlapping(5);
+
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
@@ -45,3 +47,15 @@ Artisan::command('deployment:check', function () {
 
     return $failed ? 1 : 0;
 })->purpose('Check deployment configuration without contacting external services');
+
+Artisan::command('orders:release-expired', function(){
+    \App\Models\PatientOrder::whereStatus('pending')->where('reserved_until','<',now())->eachById(function($order){
+        try {
+            app(\App\Services\OrderCheckout::class)->transition($order->id,'expired');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+            if($e->getStatusCode()!==409) throw $e;
+        }
+    });
+})->purpose('Release stock reserved by expired patient orders');
+
+Schedule::command('orders:release-expired')->everyMinute()->withoutOverlapping(5);

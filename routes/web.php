@@ -48,6 +48,15 @@ Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordC
     Route::get('/seo-executive/dashboard', \App\Http\Controllers\SeoExecutive\DashboardController::class)->middleware(EnsureWorkspaceRole::class.':seo-executive')->name('seo.home');
     Route::get('/chartered-accountant/dashboard', \App\Http\Controllers\CharteredAccountant\DashboardController::class)->middleware(EnsureWorkspaceRole::class.':chartered-accountant')->name('accountant.home');
     Route::get('/patient/dashboard', \App\Http\Controllers\Patient\DashboardController::class)->middleware(EnsureWorkspaceRole::class.':patient')->name('patient.home');
+    Route::get('/patient/{section}', \App\Http\Controllers\Patient\DashboardController::class)
+        ->whereIn('section', ['appointments', 'consultations', 'treatments', 'prescriptions', 'products', 'invoices'])
+        ->middleware(EnsureWorkspaceRole::class.':patient')->name('patient.section');
+    Route::post('/patient/orders', [\App\Http\Controllers\Patient\OrderController::class, 'store'])
+        ->middleware(EnsureWorkspaceRole::class.':patient')->name('patient.orders.store');
+    Route::get('/patient/orders', [\App\Http\Controllers\Patient\OrderController::class, 'index'])
+        ->middleware(EnsureWorkspaceRole::class.':patient')->name('patient.orders.index');
+    Route::get('/patient/orders/{reference}', [\App\Http\Controllers\Patient\OrderController::class, 'show'])
+        ->whereUuid('reference')->middleware(EnsureWorkspaceRole::class.':patient')->name('patient.orders.show');
     Route::get('/doctor/waiting', [\App\Http\Controllers\Doctor\DashboardController::class, 'waiting'])->middleware(EnsureWorkspaceRole::class.':doctor')->name('doctor.waiting');
     Route::get('/doctor/{organization:slug}/appointments/{appointmentRequest}/consultation', [\App\Http\Controllers\Doctor\ConsultationController::class, 'edit'])
         ->middleware([EnsureWorkspaceRole::class.':doctor', EnsureOrganizationMembership::class, 'organization.permission:consultations.manage'])->name('doctor.consultations.edit');
@@ -180,6 +189,9 @@ Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordC
     ->prefix('/workspace/{organization:slug}/products')->name('organization.products.')
     ->controller(\App\Http\Controllers\ProductController::class)->group(function () {
         Route::get('/', 'index')->name('index');
+        Route::get('/purchases', 'purchases')->name('purchases');
+        Route::get('/stock', 'stock')->name('stock.index');
+        Route::get('/suppliers', 'suppliers')->name('suppliers');
         Route::post('/', 'store')->middleware('organization.permission:products.manage')->name('store');
         Route::put('/{product}', 'update')->whereNumber('product')->middleware('organization.permission:products.manage')->name('update');
         Route::post('/{product}/stock', 'adjustStock')->whereNumber('product')->middleware('organization.permission:products.manage')->name('stock');
@@ -199,9 +211,20 @@ Route::post('/workspace/{organization:slug}/products/count',[\App\Http\Controlle
 Route::post('/workspace/{organization:slug}/products/count/{count}/approve',[\App\Http\Controllers\ProductController::class,'approveCount'])->middleware(['auth','auth.session',\App\Http\Middleware\RequirePasswordChange::class,EnsureOrganizationMembership::class,'organization.permission:products.manage'])->name('organization.products.count.approve');
 Route::post('/workspace/{organization:slug}/products/wastage',[\App\Http\Controllers\ProductController::class,'wastage'])->middleware(['auth','auth.session',\App\Http\Middleware\RequirePasswordChange::class,EnsureOrganizationMembership::class,'organization.permission:products.manage'])->name('organization.products.wastage');
 Route::get('/workspace/{organization:slug}/product-invoices/export',[\App\Http\Controllers\ProductInvoiceController::class,'export'])->middleware(['auth','auth.session',\App\Http\Middleware\RequirePasswordChange::class,EnsureOrganizationMembership::class,'organization.permission:payments.view'])->name('product-invoices.export');
-Route::middleware(['auth','auth.session',\App\Http\Middleware\RequirePasswordChange::class,EnsureOrganizationMembership::class,'organization.permission:clinics.manage'])->prefix('/workspace/{organization:slug}/content')->name('organization.content.')->group(function(){Route::get('/',[\App\Http\Controllers\OrganizationContentController::class,'index'])->name('index');Route::post('/',[\App\Http\Controllers\OrganizationContentController::class,'save'])->name('save');Route::post('/media',[\App\Http\Controllers\OrganizationContentController::class,'upload'])->name('media.upload');Route::delete('/media/{media}',[\App\Http\Controllers\OrganizationContentController::class,'deleteMedia'])->name('media.delete');});
+Route::middleware(['auth','auth.session',\App\Http\Middleware\RequirePasswordChange::class,EnsureOrganizationMembership::class,'organization.permission:clinics.manage'])->prefix('/workspace/{organization:slug}/content')->name('organization.content.')->group(function(){Route::get('/',[\App\Http\Controllers\OrganizationContentController::class,'index'])->name('index');Route::get('/{section}',[\App\Http\Controllers\OrganizationContentController::class,'index'])->whereIn('section',['pages','services','gallery','locations','blog','products','theme','media','reviews','seo'])->name('section');Route::post('/',[\App\Http\Controllers\OrganizationContentController::class,'save'])->name('save');Route::post('/media',[\App\Http\Controllers\OrganizationContentController::class,'upload'])->name('media.upload');Route::delete('/media/{media}',[\App\Http\Controllers\OrganizationContentController::class,'deleteMedia'])->name('media.delete');});
 Route::middleware(['auth','auth.session',\App\Http\Middleware\RequirePasswordChange::class,EnsureOrganizationMembership::class,'organization.permission:clinics.manage'])->prefix('/workspace/{organization:slug}/reviews')->name('organization.reviews.')->group(function(){Route::post('/',[\App\Http\Controllers\OrganizationReviewController::class,'store'])->name('store');Route::put('/{review}',[\App\Http\Controllers\OrganizationReviewController::class,'moderate'])->name('moderate');});
 Route::get('/workspace/{organization:slug}/reviews',[\App\Http\Controllers\OrganizationReviewController::class,'index'])->middleware(['auth','auth.session',\App\Http\Middleware\RequirePasswordChange::class,EnsureOrganizationMembership::class,'organization.permission:clinics.manage'])->name('organization.reviews.index');
 Route::post('/workspace/{organization:slug}/content/revisions/{revision}/rollback',[\App\Http\Controllers\CmsRevisionController::class,'rollback'])->middleware(['auth','auth.session',\App\Http\Middleware\RequirePasswordChange::class,EnsureOrganizationMembership::class,'organization.permission:clinics.manage'])->name('organization.content.revisions.rollback');
 Route::put('/workspace/{organization:slug}/content/media/{media}',[\App\Http\Controllers\OrganizationContentController::class,'updateMedia'])->middleware(['auth','auth.session',\App\Http\Middleware\RequirePasswordChange::class,EnsureOrganizationMembership::class,'organization.permission:clinics.manage'])->name('organization.content.media.update');
 Route::post('/workspace/{organization:slug}/content/theme/publish',[\App\Http\Controllers\CmsRevisionController::class,'publishTheme'])->middleware(['auth','auth.session',\App\Http\Middleware\RequirePasswordChange::class,EnsureOrganizationMembership::class,'organization.permission:clinics.manage'])->name('organization.content.theme.publish');
+Route::get('/patient/consultations/{consultation}/print', [\App\Http\Controllers\Patient\DashboardController::class, 'printConsultation'])
+    ->whereNumber('consultation')->middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordChange::class, EnsureWorkspaceRole::class.':patient'])->name('patient.consultation.print');
+Route::middleware(['auth','auth.session',\App\Http\Middleware\RequirePasswordChange::class,\App\Http\Middleware\EnsureWorkspaceRole::class.':patient'])->group(function () {
+    Route::match(['get','post'],'/patient/cart',[\App\Http\Controllers\Patient\OrderController::class,'cart'])->name('patient.cart');
+    Route::post('/patient/orders/{reference}/{action}',[\App\Http\Controllers\Patient\OrderController::class,'change'])->whereUuid('reference')->whereIn('action',['pay','refund','cancel'])->name('patient.orders.change');
+});
+Route::middleware(['auth','auth.session',\App\Http\Middleware\RequirePasswordChange::class,EnsureOrganizationMembership::class,'organization.permission:payments.view'])
+    ->prefix('/workspace/{organization:slug}/finance')->group(function () {
+        Route::get('/', [\App\Http\Controllers\FinanceSummaryController::class,'index'])->name('finance.summary');
+        Route::put('/rates', [\App\Http\Controllers\FinanceSummaryController::class,'configure'])->name('finance.rates');
+    });

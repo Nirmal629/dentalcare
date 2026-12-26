@@ -12,6 +12,24 @@ use Illuminate\Validation\ValidationException;
 
 class ProductController extends Controller
 {
+    public function suppliers(Request $request, Organization $organization)
+    {
+        $suppliers = DB::table('suppliers')->where('organization_id',$organization->id)->orderBy('name')->paginate(25);
+        return view('organization.products-suppliers', compact('organization','suppliers'));
+    }
+
+    public function purchases(Request $request, Organization $organization)
+    {
+        $purchases = DB::table('purchase_receipts')->join('suppliers','suppliers.id','=','purchase_receipts.supplier_id')->join('products','products.id','=','purchase_receipts.product_id')->where('purchase_receipts.organization_id',$organization->id)->select('purchase_receipts.*','suppliers.name as supplier_name','products.name as product_name')->latest('purchase_receipts.id')->paginate(25);
+        return view('organization.products-purchases', compact('organization','purchases'));
+    }
+
+    public function stock(Request $request, Organization $organization)
+    {
+        $movements=DB::table('product_stock_movements')->join('products','products.id','=','product_stock_movements.product_id')->where('product_stock_movements.organization_id',$organization->id)->select('product_stock_movements.*','products.name as product_name','products.sku')->latest('product_stock_movements.id')->paginate(25);
+        $pendingCounts=DB::table('stock_counts')->join('products','products.id','=','stock_counts.product_id')->where('stock_counts.organization_id',$organization->id)->where('stock_counts.status','pending')->select('stock_counts.*','products.name as product_name','products.sku')->latest('stock_counts.id')->get();
+        return view('organization.products-stock', compact('organization','movements','pendingCounts'));
+    }
     public function index(Request $request, Organization $organization)
     {
         $filters = $request->validate([

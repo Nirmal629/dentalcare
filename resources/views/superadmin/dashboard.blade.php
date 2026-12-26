@@ -3,6 +3,30 @@
 @section('heading','Clinic dashboard')
 @section('intro','Good to see you.')
 @section('content')
+<section class="dashboard-card admin-section">
+<h2>Organization modules</h2>
+<nav class="desk-filters" aria-label="Organization modules">
+@foreach([
+    ['clinics.manage','organization.clinics.index','Clinics and schedules'],
+    ['users.manage','organization.access.index','Team and roles'],
+    ['clinics.manage','organization.content.index','Website CMS'],
+    ['clinics.manage','organization.reviews.index','Reviews'],
+    ['patients.view','organization.patients.index','Patients'],
+    ['appointments.view','organization.appointments.index','Appointments'],
+    ['leads.view','organization.leads.index','Leads'],
+    ['messages.view','messages.index','Messages'],
+    ['seo.view','seo.pipeline.index','SEO'],
+    ['products.view','organization.products.index','Inventory'],
+    ['loyalty.view','loyalty.index','Loyalty'],
+    ['payments.view','payments.index','Visit payments'],
+    ['payments.view','product-invoices.index','Product invoices'],
+    ['payments.view','finance.summary','Daily finance report'],
+] as [$permission,$destination,$label])
+@if(auth()->user()->hasPermissionInOrganization($permission,$organization->id))
+<a class="button button-secondary" href="{{ route($destination,$organization->slug) }}">{{ $label }}</a>
+@endif
+@endforeach
+</nav></section>
 <div class="dashboard-metrics">
     <article><span>Clinics in workspace</span><strong>{{ $clinicCount }}</strong><small>Locations</small></article>
     <article><span>Team accounts</span><strong>{{ $userCount }}</strong><small>Members</small></article>
