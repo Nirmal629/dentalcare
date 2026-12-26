@@ -9,11 +9,53 @@ class HomeController extends Controller
 {
     public function __invoke(): View
     {
-        $homepage=config('homepage');$reviews=collect();$cmsEmpty=false;try{$siteOrganization=Organization::forWebsite(request()->getHost());$resolved=app(CmsResolver::class)->resolve($siteOrganization);$cmsEmpty=(bool)$siteOrganization && empty($resolved['content']);if($siteOrganization)$reviews=CmsReview::where('organization_id',$siteOrganization->id)->where('moderation_status','approved')->where('publication_status','published')->orderBy('sort_order')->latest('reviewed_on')->limit(12)->get();}catch(\Throwable){$resolved=['content'=>[],'branding'=>[],'theme'=>[]];}$resolved['branding']=array_merge(['logo'=>null,'favicon'=>null],$resolved['branding']??[]);foreach(['hero_title','hero_description'] as $field){if(isset($resolved['content']['home.'.$field]))$homepage[$field]=$resolved['content']['home.'.$field];}
+        $siteOrganization = Organization::forWebsite(request()->getHost());
+        $resolved = app(CmsResolver::class)->resolve($siteOrganization);
+        $homepage = CmsResolver::merge(config('homepage', []), $resolved['site_data']['homepage'] ?? []);
+        $pages = CmsResolver::merge(config('pages', []), $resolved['site_data']['pages'] ?? []);
+        $clinic = CmsResolver::merge(config('clinic', []), $resolved['site_data']['clinic'] ?? []);
+        $navigation = CmsResolver::merge(config('site.navigation', []), $resolved['site_data']['navigation'] ?? []);
+        $siteCopy = CmsResolver::merge(config('sitecopy', []), $resolved['site_data']['copy'] ?? []);
+        $cmsEmpty = (bool) $siteOrganization && ! isset($resolved['site_data']['homepage']);
+        $reviews = $siteOrganization
+            ? CmsReview::where('organization_id', $siteOrganization->id)
+                ->where('moderation_status', 'approved')
+                ->where('publication_status', 'published')
+                ->orderBy('sort_order')
+                ->latest('reviewed_on')
+                ->limit(12)
+                ->get()
+            : collect();
+
+        if (isset($resolved['content']['home.hero_title'])
+            && $resolved['content']['home.hero_title'] !== data_get(config('homepage', []), 'hero.title')) {
+            $homepage['hero']['display_title_first'] = $resolved['content']['home.hero_title'];
+        }
+        if (isset($resolved['content']['home.hero_description'])) {
+            $homepage['hero']['description'] = $resolved['content']['home.hero_description'];
+        }
+        foreach ($navigation['primary'] ?? [] as &$item) {
+            $legacyLabel = $resolved['content']['menu.'.$item['key'].'.label'] ?? $resolved['content']['menu.'.$item['key']] ?? null;
+            if ($legacyLabel !== null) {
+                $item['label'] = $legacyLabel;
+            }
+        }
+        unset($item);
+        if (isset($resolved['content']['footer.copyright'])) {
+            $navigation['footer']['copyright'] = $resolved['content']['footer.copyright'];
+        }
+
         return view('home', [
-            'clinic' => config('clinic'),
+            'clinic' => $clinic,
             'homepage' => $homepage,
-            'branding' => $resolved['branding'], 'theme' => $resolved['theme'], 'cmsVisibility' => $resolved['visibility'] ?? [], 'reviews' => $reviews, 'cmsEmpty' => $cmsEmpty,
+            'pages' => $pages,
+            'navigation' => $navigation,
+            'siteCopy' => $siteCopy,
+            'branding' => $resolved['branding'],
+            'theme' => $resolved['theme'],
+            'cmsVisibility' => $resolved['visibility'] ?? [],
+            'reviews' => $reviews,
+            'cmsEmpty' => $cmsEmpty,
         ]);
     }
 }

@@ -18,10 +18,12 @@ const menuButton = document.querySelector('.menu-toggle');
 const navigation = document.querySelector('.primary-navigation');
 
 if (menuButton && navigation) {
+    const openMenuLabel = menuButton.dataset.openLabel;
+    const closeMenuLabel = menuButton.dataset.closeLabel;
     const closeMenu = () => {
         menuButton.classList.remove('is-open');
         menuButton.setAttribute('aria-expanded', 'false');
-        menuButton.setAttribute('aria-label', 'Open navigation');
+        menuButton.setAttribute('aria-label', openMenuLabel);
         navigation.classList.remove('is-open');
     };
 
@@ -29,7 +31,7 @@ if (menuButton && navigation) {
         const isOpen = menuButton.getAttribute('aria-expanded') === 'true';
         menuButton.classList.toggle('is-open', !isOpen);
         menuButton.setAttribute('aria-expanded', String(!isOpen));
-        menuButton.setAttribute('aria-label', isOpen ? 'Open navigation' : 'Close navigation');
+        menuButton.setAttribute('aria-label', isOpen ? openMenuLabel : closeMenuLabel);
         navigation.classList.toggle('is-open', !isOpen);
     });
 
@@ -54,21 +56,23 @@ if (appointmentForm) {
         const isContactForm = appointmentForm.hasAttribute('data-contact-form');
         const fields = isContactForm
             ? [
-                ['Full name', formData.get('full_name')],
-                ['Email', formData.get('email')],
-                ['Phone', formData.get('phone')],
-                ['Message', formData.get('message')],
+                [appointmentForm.dataset.labelFullName, formData.get('full_name')],
+                [appointmentForm.dataset.labelEmail, formData.get('email')],
+                [appointmentForm.dataset.labelPhone, formData.get('phone')],
+                [appointmentForm.dataset.labelMessage, formData.get('message')],
             ]
             : [
-                ['First name', formData.get('first_name')],
-                ['Last name', formData.get('last_name')],
-                ['Phone', formData.get('phone')],
-                ['Email', formData.get('email')],
-                ['Clinic', formData.get('clinic')],
-                ['Concern', formData.get('concern')],
+                [appointmentForm.dataset.labelFirstName, formData.get('first_name')],
+                [appointmentForm.dataset.labelLastName, formData.get('last_name')],
+                [appointmentForm.dataset.labelPhone, formData.get('phone')],
+                [appointmentForm.dataset.labelEmail, formData.get('email')],
+                [appointmentForm.dataset.labelClinic, formData.get('clinic')],
+                [appointmentForm.dataset.labelConcern, formData.get('concern')],
             ];
         const message = [
-            isContactForm ? 'Hello, I would like to contact Endocare Dental.' : 'Hello, I would like to request an appointment.',
+            isContactForm
+                ? appointmentForm.dataset.whatsappContactIntro
+                : appointmentForm.dataset.whatsappAppointmentIntro,
             ...fields
                 .filter(([, value]) => typeof value === 'string' && value.trim() !== '')
                 .map(([label, value]) => `${label}: ${value}`),
@@ -216,7 +220,7 @@ if (storyGrid && carouselDots && previousButton && nextButton) {
             carouselDots.replaceChildren(...pageStarts.map((_, pageIndex) => {
                 const dot = document.createElement('button');
                 dot.type = 'button';
-                dot.setAttribute('aria-label', `Show patient story page ${pageIndex + 1}`);
+                dot.setAttribute('aria-label', carouselDots.dataset.pageLabelTemplate.replace('{page}', String(pageIndex + 1)));
                 dot.addEventListener('click', () => {
                     const maxScroll = storyGrid.scrollWidth - storyGrid.clientWidth;
 

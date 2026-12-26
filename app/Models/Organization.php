@@ -5,6 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class Organization extends Model
 {
@@ -22,6 +24,17 @@ class Organization extends Model
 
     public static function forWebsite(string $host): ?self
     {
+        $connection = DB::connection();
+        if ($connection->getDriverName() === 'sqlite') {
+            $database = $connection->getDatabaseName();
+            if ($database !== ':memory:' && ! is_file($database)) {
+                return null;
+            }
+        }
+        if (! Schema::hasTable('organizations')) {
+            return null;
+        }
+
         $tenants = static::all(['id', 'settings', 'status', 'slug']);
         $matches = $tenants->filter(fn ($tenant) => in_array($host, $tenant->settings['website_domains'] ?? [], true));
         if ($matches->isEmpty() && $tenants->count() === 1 && empty($tenants->first()->settings['website_domains'])) {

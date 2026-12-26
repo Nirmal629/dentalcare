@@ -8,6 +8,8 @@ return [
     'hero' => [
         'eyebrow' => 'Thoughtful dental care in Lucknow',
         'title' => 'Best Dental Clinic in Lucknow with Modern Facilities',
+        'display_title_first' => 'Your smile,',
+        'display_title_second' => 'in expert hands.',
         'title_prefix' => 'Best ',
         'title_highlight' => 'Dental Clinic in Lucknow',
         'title_suffix' => ' with Modern Facilities',

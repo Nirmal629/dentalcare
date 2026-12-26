@@ -7,6 +7,7 @@ use App\Models\Clinic;
 use App\Models\Organization;
 use App\Models\ClinicClosure;
 use App\Models\DoctorAvailability;
+use App\Services\CmsResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,7 +19,14 @@ class PublicAppointmentRequestController extends Controller
     public function create(Organization $organization, Clinic $clinic): View
     {
         abort_unless($clinic->organization_id === $organization->id && $organization->status === 'active' && $clinic->status === 'active', 404);
-        return view('appointments.request', ['organization' => $organization, 'clinic' => $clinic, 'services' => config('pages.services', [])]);
+        $resolved = app(CmsResolver::class)->resolve($organization);
+        $pages = CmsResolver::merge(config('pages', []), $resolved['site_data']['pages'] ?? []);
+        return view('appointments.request', [
+            'organization' => $organization,
+            'clinic' => $clinic,
+            'services' => $pages['services'] ?? [],
+            'branding' => $resolved['branding'] ?? [],
+        ]);
     }
 
     public function store(Request $request, Organization $organization, Clinic $clinic): RedirectResponse
@@ -33,7 +41,9 @@ class PublicAppointmentRequestController extends Controller
             'preferred_time' => ['required', 'date_format:H:i'],
             'contact_consent' => ['accepted'],
         ]);
-        if (($data['service_key'] ?? null) && ! array_key_exists($data['service_key'], config('pages.services', []))) {
+        $resolved = app(CmsResolver::class)->resolve($organization);
+        $pages = CmsResolver::merge(config('pages', []), $resolved['site_data']['pages'] ?? []);
+        if (($data['service_key'] ?? null) && ! array_key_exists($data['service_key'], $pages['services'] ?? [])) {
             return back()->withErrors(['service_key' => 'Choose a service from the list.'])->withInput();
         }
         if (ClinicClosure::where('organization_id',$organization->id)->where('clinic_id',$clinic->id)->whereDate('closed_on',$data['preferred_date'])->exists()) {

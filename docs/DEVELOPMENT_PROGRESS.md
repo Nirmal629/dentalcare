@@ -1,5 +1,13 @@
 ﻿# Development Progress
 
+## Database-backed public website CMS — 2026-12-26
+
+The public website now stores the configured homepage, page catalog, clinic details and navigation in organization-scoped `clinic_content` snapshots. `cms:backfill-static` is non-destructive (`firstOrCreate`) and populates missing content for an organization. CMS editors can update the complete JSON datasets, branding asset paths, and standard content fields; snapshot saves validate JSON shape and HTTP(S) URL fields and preserve revisions.
+
+`HomeController`, public content/product/booking controllers and sitemap resolution now use the tenant snapshots, while the existing config remains the initial fallback/seed source. Header/footer navigation, brand logo and favicon variants use CMS records. The local host `127.0.0.1` was mapped to the user-selected `endocare` organization; the demo organization was not mapped.
+
+Validation on 2026-12-26: `php artisan test` — 85 passed, 723 assertions, 0 failures; `php artisan view:cache` passed. CMS targeted cases cover dataset save/revision, malformed or unsafe URL rejection, backfill without overwrite, CMS page output and public route rendering. Browser smoke test confirmed the local homepage title, navigation, logo, footer logo and favicon links. Authenticated browser editing/media UAT is pending. Some literal template copy remains outside the CMS and full copy parity is not claimed.
+
 ## Tranche 01 â€” Existing application audit and requirement analysis
 
 Status: BLOCKED for requirement analysis; repository audit and safe baseline checks completed.
@@ -147,3 +155,9 @@ ProductController and organization/products.blade.php support scoped name or SKU
 
 ### REQ-001/REQ-042 availability integrity continuation
 Public booking now rejects duplicate held clinic date/time slots. Staff confirmation now rejects assigning a doctor to a simultaneous confirmed or checked-in visit in the same clinic. AppointmentRequestTest passed 9 tests and 60 assertions. Full availability calendars, configurable provider schedules, and browser UAT remain open.
+
+### Public CMS copy and tabbed editor completion — 2026-12-26
+
+Added the organization-scoped `site.copy` snapshot and wired public page labels, section copy, forms, accessibility names and interactive menu/appointment/carousel messages to it. CMS now uses keyboard-accessible tabs with labeled form controls, collapsible groups and repeatable cards for homepage, pages/services, copy, navigation/footer and clinic data. Branding/theme, visibility and media use grouped forms and organization-scoped media selectors; saves create revisions. `cms:backfill-static` merges newly added copy defaults without overwriting existing copy and imports legacy bundled images into `cms_media`. The local `endocare` and `demo-endocare` records were backfilled, with 43 media records in each tenant; the public storage link was created.
+
+The public browser check confirmed logo and homepage image files load from tenant CMS storage. CMS feature coverage is 13 tests / 75 assertions; homepage regression tests are 3 / 20 assertions. Blade cache and Vite production build passed. Authenticated CMS browser UAT is pending because the route redirected to staff sign-in. Full suite: 88 passed / 741 assertions / 2 failed. The failures are existing payment-export UTC-vs-Asia/Kolkata date fixtures; no payment code was changed.

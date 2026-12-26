@@ -1,6 +1,14 @@
 <?php
 
 return [
+    'products_page' => [
+        'seo' => [
+            'title' => 'Our Products | Endocare Dental & Maxillofacial Clinic',
+            'description' => 'Explore dental care products available from our clinic.',
+        ],
+        'hero_title' => 'Our Products',
+        'hero_description' => 'Explore products currently available from our clinic. Contact the clinic to confirm stock and arrange collection.',
+    ],
     'about' => [
         'seo' => [
             'title' => 'About Us | Endocare Dental & Maxillofacial Clinic',

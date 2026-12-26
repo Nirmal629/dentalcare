@@ -1,4 +1,6 @@
 @php
+    $homeCopy = $siteCopy['home'];
+    $highlightResult = $homepage['results'][0] ?? null;
     $phoneLink = $clinic['phone'] ? preg_replace('/[^0-9+]/', '', $clinic['phone']) : null;
     $whatsappLink = $phoneLink ? 'https://wa.me/'.preg_replace('/\D/', '', $clinic['phone']) : null;
     $mapLink = $homepage['location']['map_url'] ?: 'https://www.google.com/maps/search/?api=1&query='.rawurlencode($clinic['address']);
@@ -51,20 +53,20 @@
     <meta name="description" content="{{ $homepage['seo']['description'] }}">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="{{ route('home') }}">
-    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset($branding['favicon'] ?: 'favicon-32.png') }}?v=2">
-    <link rel="icon" type="image/png" sizes="192x192" href="{{ asset('favicon-192.png') }}?v=2">
-    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('apple-touch-icon.png') }}?v=2">
-    <link rel="shortcut icon" href="{{ asset('favicon.ico') }}?v=2">
+    @if (!empty($branding['favicon']))<link rel="icon" type="image/png" sizes="32x32" href="{{ asset($branding['favicon']) }}">@endif
+    @if (!empty($branding['icon_192']))<link rel="icon" type="image/png" sizes="192x192" href="{{ asset($branding['icon_192']) }}">@endif
+    @if (!empty($branding['apple_touch_icon']))<link rel="apple-touch-icon" sizes="180x180" href="{{ asset($branding['apple_touch_icon']) }}">@endif
+    @if (!empty($branding['shortcut_icon']))<link rel="shortcut icon" href="{{ asset($branding['shortcut_icon']) }}">@endif
 
     <meta property="og:type" content="website">
     <meta property="og:title" content="{{ $homepage['seo']['title'] }}">
     <meta property="og:description" content="{{ $homepage['seo']['description'] }}">
     <meta property="og:url" content="{{ route('home') }}">
-    <meta property="og:image" content="{{ asset($homepage['hero']['image']) }}">
+    @if (!empty($homepage['hero']['image']))<meta property="og:image" content="{{ asset($homepage['hero']['image']) }}">@endif
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="{{ $homepage['seo']['title'] }}">
     <meta name="twitter:description" content="{{ $homepage['seo']['description'] }}">
-    <meta name="twitter:image" content="{{ asset($homepage['hero']['image']) }}">
+    @if (!empty($homepage['hero']['image']))<meta name="twitter:image" content="{{ asset($homepage['hero']['image']) }}">@endif
 
     <title>{{ $homepage['seo']['title'] }}</title>
 
@@ -76,12 +78,18 @@
     <script type="application/ld+json">@json($faqStructuredData)</script>
 </head>
 <body style="@if(!empty($theme['primary_color']))--blue: {{ e($theme['primary_color']) }};@endif @if(!empty($theme['accent_color']))--teal: {{ e($theme['accent_color']) }};@endif">
-@if($cmsEmpty)<div role="status" style="padding:12px 18px;background:#fff7ed;color:#9a3412;text-align:center;font-size:13px">Website content is being configured for this clinic.</div>@endif
-    <div class="brand-loader" role="status" aria-label="Loading Endocare Dental">
-        <div class="brand-loader-orbit"><img src="{{ asset($branding['logo'] ?: 'images/endocare-logo.svg') }}" alt="{{ $clinic['name'] }}"></div>
-        <span>Preparing your smile care</span>
+@if($cmsEmpty)<div role="status" style="padding:12px 18px;background:#fff7ed;color:#9a3412;text-align:center;font-size:13px">{{ data_get($siteCopy, 'shared.website_configuring') }}</div>@endif
+    <div class="brand-loader" role="status" aria-label="{{ data_get($siteCopy, 'shared.loading') }}">
+        <div class="brand-loader-orbit">
+            @if (!empty($branding['logo']))
+                <img src="{{ asset($branding['logo']) }}" alt="{{ $clinic['name'] }}">
+            @else
+                <span class="brand-loader-name">{{ $clinic['name'] }}</span>
+            @endif
+        </div>
+        <span>{{ data_get($siteCopy, 'shared.loading') }}</span>
     </div>
-    <a class="skip-link" href="#main-content">Skip to content</a>
+    <a class="skip-link" href="#main-content">{{ data_get($siteCopy, 'shared.skip_content') }}</a>
 
     <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
         <symbol id="icon-tooth" viewBox="0 0 24 24"><path d="M12 3.2c-1.6-1.4-4.1-1.5-5.8-.2-2 1.6-2 4.3-1.2 6.6.6 1.7 1.2 2.9 1.7 5.2.4 1.9.9 5 2.3 5 .9 0 1.2-1.2 1.6-2.6.3-1.2.7-2.5 1.4-2.5s1.1 1.3 1.4 2.5c.4 1.4.7 2.6 1.6 2.6 1.4 0 1.9-3.1 2.3-5 .5-2.3 1.1-3.5 1.7-5.2.8-2.3.8-5-1.2-6.6-1.7-1.3-4.2-1.2-5.8.2Z"/><path d="M8.2 6.1c1-.7 2.1-.7 3.1-.1"/></symbol>
@@ -109,62 +117,64 @@
         <section class="welcome" id="home">
             <div class="container welcome-grid">
                 <div class="welcome-copy">
-                    <p class="kicker"><svg class="icon"><use href="#icon-pin"/></svg> Specialist dental care in {{ $clinic['city'] }}</p>
-                    <h1>Your smile, <br>in <em>expert hands.</em></h1>
-                    <p class="welcome-description">From your child&rsquo;s first check-up to implants and smile design, meet the specialists who will care for your whole family.</p>
+                    <p class="kicker"><svg class="icon"><use href="#icon-pin"/></svg> {{ $homepage['hero']['eyebrow'] }}</p>
+                    <h1>{{ $homepage['hero']['display_title_first'] }}<br><em>{{ $homepage['hero']['display_title_second'] }}</em></h1>
+                    <p class="welcome-description">{{ $homepage['hero']['description'] }}</p>
                     <div class="welcome-actions">
-                        <a class="button button-primary" href="#contact"><svg class="icon"><use href="#icon-calendar"/></svg>Book Appointment</a>
-                        <a href="#services">Explore services <svg class="icon"><use href="#icon-arrow"/></svg></a>
+                        <a class="button button-primary" href="#contact"><svg class="icon"><use href="#icon-calendar"/></svg>{{ data_get($homeCopy, 'hero.book') }}</a>
+                        <a href="#services">{{ data_get($homeCopy, 'hero.explore') }} <svg class="icon"><use href="#icon-arrow"/></svg></a>
                     </div>
-                    <a class="rating-line" href="{{ $homepage['reviews_url'] }}"><strong>{{ $homepage['stories']['review_score'] }}/5</strong> <span aria-hidden="true">&#9733;&#9733;&#9733;&#9733;&#9733;</span> {{ $homepage['stories']['review_count'] }} Google reviews</a>
+                    <a class="rating-line" href="{{ $homepage['reviews_url'] }}"><strong>{{ $homepage['stories']['review_score'] }}/5</strong> <span aria-hidden="true">&#9733;&#9733;&#9733;&#9733;&#9733;</span> {{ $homepage['stories']['review_count'] }} {{ data_get($homeCopy, 'hero.review_count_suffix') }}</a>
                 </div>
                 <div class="portrait">
                     <div class="halo"></div>
                     <span class="dental-float dental-float-one" aria-hidden="true"><svg class="icon"><use href="#icon-tooth"/></svg></span>
                     <span class="dental-float dental-float-two" aria-hidden="true"><svg class="icon"><use href="#icon-spark"/></svg></span>
                     <svg class="icon glint"><use href="#icon-spark"/></svg>
-                    <img src="{{ asset($homepage['hero']['image']) }}" alt="{{ $homepage['hero']['image_alt'] }}" fetchpriority="high">
+                    @if (!empty($homepage['hero']['image']))
+                        <img src="{{ asset($homepage['hero']['image']) }}" alt="{{ $homepage['hero']['image_alt'] }}" fetchpriority="high">
+                    @endif
                     @if (!empty($homepage['dentists'][0]))
-                        <a href="#team" class="signature"><svg class="icon"><use href="#icon-check"/></svg><span>MEET YOUR SPECIALIST<strong>{{ $homepage['dentists'][0]['name'] }}</strong></span></a>
+                        <a href="#team" class="signature"><svg class="icon"><use href="#icon-check"/></svg><span>{{ data_get($homeCopy, 'hero.meet_specialist') }}<strong>{{ $homepage['dentists'][0]['name'] }}</strong></span></a>
                     @endif
                 </div>
             </div>
         </section>
         <div class="container finder">
             <svg class="icon"><use href="#icon-tooth"/></svg>
-            <label for="treatment">Find a treatment</label>
+            <label for="treatment">{{ data_get($homeCopy, 'finder.label') }}</label>
             <select id="treatment">
-                <option value="{{ route('services') }}">All dental services</option>
-                @foreach (config('pages.services') as $slug => $service)
+                <option value="{{ route('services') }}">{{ data_get($homeCopy, 'finder.all') }}</option>
+                @foreach ($pages['services'] as $slug => $service)
                     <option value="{{ route('service.show', ['slug' => $slug]) }}">{{ $service['nav_title'] }}</option>
                 @endforeach
             </select>
-            <a class="button button-primary" href="{{ route('services') }}">View details <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
+            <a class="button button-primary" href="{{ route('services') }}">{{ data_get($homeCopy, 'finder.details') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
         </div>
 
         <section class="care-selector section" aria-labelledby="care-selector-title">
             <div class="container">
                 <div class="section-heading compact-heading">
-                    <div><p class="eyebrow"><span class="eyebrow-dot"></span>Start where you are</p><h2 id="care-selector-title">What would you like help with?</h2></div>
-                    <p class="section-intro">Choose a starting point and we’ll guide you to the right care.</p>
+                    <div><p class="eyebrow"><span class="eyebrow-dot"></span>{{ data_get($homeCopy, 'care_selector.eyebrow') }}</p><h2 id="care-selector-title">{{ data_get($homeCopy, 'care_selector.title') }}</h2></div>
+                    <p class="section-intro">{{ data_get($homeCopy, 'care_selector.description') }}</p>
                 </div>
                 <div class="care-selector-grid">
-                    <a class="care-choice" href="#services"><span class="care-choice-icon"><svg class="icon"><use href="#icon-heart"/></svg></span><span><strong>I have a dental problem</strong><small>Comfortable, expert treatment</small></span><svg class="icon" aria-hidden="true"><use href="#icon-arrow-up-right"/></svg></a>
-                    <a class="care-choice" href="{{ route('service.show', ['slug' => 'smile-design']) }}"><span class="care-choice-icon"><svg class="icon"><use href="#icon-spark"/></svg></span><span><strong>I want to improve my smile</strong><small>Explore cosmetic options</small></span><svg class="icon" aria-hidden="true"><use href="#icon-arrow-up-right"/></svg></a>
-                    <a class="care-choice" href="{{ route('service.show', ['slug' => 'pediatric-dentistry']) }}"><span class="care-choice-icon"><svg class="icon"><use href="#icon-child"/></svg></span><span><strong>I’m booking for my child</strong><small>Gentle family dentistry</small></span><svg class="icon" aria-hidden="true"><use href="#icon-arrow-up-right"/></svg></a>
+                    @foreach (data_get($homeCopy, 'care_selector.choices', []) as $choice)
+                        <a class="care-choice" href="{{ $loop->first ? '#services' : route('service.show', ['slug' => $choice['service']]) }}"><span class="care-choice-icon"><svg class="icon"><use href="#{{ $loop->first ? 'icon-heart' : ($loop->last ? 'icon-child' : 'icon-spark') }}"/></svg></span><span><strong>{{ $choice['title'] }}</strong><small>{{ $choice['description'] }}</small></span><svg class="icon" aria-hidden="true"><use href="#icon-arrow-up-right"/></svg></a>
+                    @endforeach
                 </div>
             </div>
         </section>
 
         <section class="visit-guide section" aria-labelledby="visit-guide-title">
             <div class="container visit-guide-grid">
-                <div><p class="eyebrow"><span class="eyebrow-dot"></span>A calmer first visit</p><h2 id="visit-guide-title">Know what to expect before you arrive.</h2><p class="body-copy">Every first visit is a conversation. We make space for your questions, explain what we find and help you choose your next step with confidence.</p><a class="button button-primary" href="#contact">Book your first visit <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a></div>
-                <div class="visit-steps"><article><b>01</b><h3>Meet your dentist</h3><p>Tell us what brings you in and what matters most.</p></article><article><b>02</b><h3>Understand your options</h3><p>Get clear explanations in simple, reassuring language.</p></article><article><b>03</b><h3>Leave with a plan</h3><p>Know your next step, timeline and expected investment.</p></article></div>
+                <div><p class="eyebrow"><span class="eyebrow-dot"></span>{{ data_get($homeCopy, 'visit.eyebrow') }}</p><h2 id="visit-guide-title">{{ data_get($homeCopy, 'visit.title') }}</h2><p class="body-copy">{{ data_get($homeCopy, 'visit.description') }}</p><a class="button button-primary" href="#contact">{{ data_get($homeCopy, 'visit.cta') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a></div>
+                <div class="visit-steps">@foreach (data_get($homeCopy, 'visit.steps', []) as $step)<article><b>{{ str_pad((string) $loop->iteration, 2, '0', STR_PAD_LEFT) }}</b><h3>{{ $step['title'] }}</h3><p>{{ $step['description'] }}</p></article>@endforeach</div>
             </div>
         </section>
 
         @if(($cmsVisibility['smile-results'] ?? true))<section class="results-section section" id="smile-results">
-            <div class="container results-highlight"><div><p class="eyebrow"><span class="eyebrow-dot"></span>Real transformations</p><h2>Small changes can make a big difference.</h2><p class="body-copy">Explore a few of the smiles our team has helped restore and refine.</p><a class="button button-outline" href="{{ route('gallery') }}">See more results <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a></div><div class="before-after-card"><div class="before-after-images"><img src="{{ asset('images/result-before-1.webp') }}" alt="Before treatment smile" loading="lazy"><img src="{{ asset('images/result-after-1.webp') }}" alt="After treatment smile" loading="lazy"><span class="before-label">Before</span><span class="after-label">After</span><input type="range" min="10" max="90" value="50" aria-label="Compare before and after result"></div></div></div>
+            <div class="container results-highlight"><div><p class="eyebrow"><span class="eyebrow-dot"></span>{{ data_get($homeCopy, 'results_highlight.eyebrow') }}</p><h2>{{ data_get($homeCopy, 'results_highlight.title') }}</h2><p class="body-copy">{{ data_get($homeCopy, 'results_highlight.description') }}</p><a class="button button-outline" href="{{ route('gallery') }}">{{ data_get($homeCopy, 'results_highlight.cta') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a></div>@if($highlightResult)<div class="before-after-card"><div class="before-after-images"><img src="{{ asset($highlightResult['before_image']) }}" alt="{{ $highlightResult['before_alt'] }}" loading="lazy"><img src="{{ asset($highlightResult['after_image']) }}" alt="{{ $highlightResult['after_alt'] }}" loading="lazy"><span class="before-label">{{ data_get($homeCopy, 'results_highlight.before') }}</span><span class="after-label">{{ data_get($homeCopy, 'results_highlight.after') }}</span><input type="range" min="10" max="90" value="50" aria-label="{{ data_get($homeCopy, 'results_highlight.compare_aria') }}"></div></div>@endif</div>
         </section>
 
         @endif
@@ -182,16 +192,16 @@
                         <p class="body-copy">{{ $paragraph }}</p>
                     @endforeach
                     <ul class="check-list">
-                        <li><span><svg class="icon"><use href="#icon-check"/></svg></span>Time to talk through your concerns</li>
-                        <li><span><svg class="icon"><use href="#icon-check"/></svg></span>Clear explanations before treatment</li>
-                        <li><span><svg class="icon"><use href="#icon-check"/></svg></span>A plan shaped around your needs</li>
+                        @foreach (data_get($homeCopy, 'about.checklist', []) as $point)
+                            <li><span><svg class="icon"><use href="#icon-check"/></svg></span>{{ $point }}</li>
+                        @endforeach
                     </ul>
                     <div class="about-facts">
                         @foreach ($homepage['about']['facts'] as $fact)
                             <div><strong>{{ $fact['value'] }}</strong><small>{{ $fact['label'] }}</small></div>
                         @endforeach
                     </div>
-                    <a class="text-link" href="#care">Discover our approach <svg class="icon"><use href="#icon-arrow"/></svg></a>
+                    <a class="text-link" href="#care">{{ data_get($homeCopy, 'about.approach') }} <svg class="icon"><use href="#icon-arrow"/></svg></a>
                 </div>
             </div>
         </section>
@@ -201,17 +211,17 @@
             <div class="container">
                 <div class="section-heading">
                     <div>
-                        <p class="eyebrow"><span class="eyebrow-dot"></span>Care for every stage of your smile</p>
-                        <h2>Comprehensive dental care, tailored for every smile.</h2>
-                        <p class="section-intro">Start with what matters to you. We’ll help you understand the available care and choose a comfortable next step.</p>
+                        <p class="eyebrow"><span class="eyebrow-dot"></span>{{ data_get($homeCopy, 'services.eyebrow') }}</p>
+                        <h2>{{ data_get($homeCopy, 'services.title') }}</h2>
+                        <p class="section-intro">{{ data_get($homeCopy, 'services.description') }}</p>
                     </div>
-                    <a class="button button-outline" href="{{ route('services') }}">Explore all services <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
+                    <a class="button button-outline" href="{{ route('services') }}">{{ data_get($homeCopy, 'services.all_cta') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
                 </div>
 
                 <div class="service-grid">
                     @foreach ($homepage['services'] as $service)
                         <article class="service-card">
-                            <a class="service-image" href="{{ route('service.show', ['slug' => $service['slug']]) }}" aria-label="Learn about {{ $service['title'] }}">
+                            <a class="service-image" href="{{ route('service.show', ['slug' => $service['slug']]) }}" aria-label="{{ data_get($homeCopy, 'services.learn_aria', 'Learn about') }} {{ $service['title'] }}">
                                 <img src="{{ asset($service['image']) }}" alt="" loading="lazy" width="720" height="360">
                             </a>
                             <div class="service-card-top">
@@ -219,13 +229,13 @@
                                 <span class="service-index">{{ str_pad($loop->iteration, 2, '0', STR_PAD_LEFT) }}</span>
                             </div>
                             <h3><a href="{{ route('service.show', ['slug' => $service['slug']]) }}">{{ $service['title'] }}</a></h3>
-                            <span class="service-price">{{ $service['price'] }} <small>Consultation confirms final cost</small></span>
+                            <span class="service-price">{{ $service['price'] }} <small>{{ data_get($homeCopy, 'services.price_note') }}</small></span>
                             <p>{{ $service['description'] }}</p>
-                            <a class="card-link" href="{{ route('service.show', ['slug' => $service['slug']]) }}" aria-label="Learn about {{ $service['title'] }}">Explore treatment <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
+                            <a class="card-link" href="{{ route('service.show', ['slug' => $service['slug']]) }}" aria-label="{{ data_get($homeCopy, 'services.learn_aria', 'Learn about') }} {{ $service['title'] }}">{{ data_get($homeCopy, 'services.treatment_cta') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
                         </article>
                     @endforeach
                 </div>
-                <p class="medical-note">Treatment suitability is assessed individually. A dental professional can discuss options for your needs.</p>
+                <p class="medical-note">{{ data_get($homeCopy, 'services.medical_note') }}</p>
             </div>
         </section>
 
@@ -261,12 +271,12 @@
         <section class="section faq-section" id="faq">
             <div class="container faq-grid">
                 <div class="faq-intro">
-                    <p class="eyebrow"><span class="eyebrow-dot"></span>FAQs</p>
-                    <h2>Everything you need to know about dental care</h2>
-                    <p class="body-copy">Find quick answers about the clinic, treatments and your visit. For advice about your own dental health, speak with a dentist.</p>
+                    <p class="eyebrow"><span class="eyebrow-dot"></span>{{ data_get($homeCopy, 'faq.eyebrow') }}</p>
+                    <h2>{{ data_get($homeCopy, 'faq.title') }}</h2>
+                    <p class="body-copy">{{ data_get($homeCopy, 'faq.description') }}</p>
                     <a class="faq-note" href="{{ $phoneLink ? 'tel:'.$phoneLink : '#contact' }}">
                         <span class="faq-note-icon"><svg class="icon"><use href="#icon-phone"/></svg></span>
-                        <span><small>We always take care of your smile</small><strong>Emergency Care</strong><small>{{ $clinic['phone'] }}</small></span>
+                        <span><small>{{ data_get($homeCopy, 'faq.reassurance') }}</small><strong>{{ data_get($homeCopy, 'faq.emergency') }}</strong><small>{{ $clinic['phone'] }}</small></span>
                     </a>
                 </div>
                 <div class="faq-list">
@@ -286,7 +296,7 @@
                     <p class="eyebrow eyebrow-light"><span class="eyebrow-dot"></span>{{ $homepage['stories']['eyebrow'] }}</p>
                     <h2>{{ $homepage['stories']['title'] }}</h2>
                 </div>
-                <a class="button button-light" href="#contact">Contact us now <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
+                <a class="button button-light" href="#contact">{{ data_get($homeCopy, 'stories.contact') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
             </div>
         </section>
 
@@ -294,9 +304,9 @@
             <div class="container">
                 <div class="google-review-panel">
                     <div class="google-review-summary">
-                        <strong>EXCELLENT</strong>
-                        <span class="review-stars" aria-label="5 out of 5 stars">★★★★★</span>
-                        <small>Based on {{ $homepage['stories']['review_count'] }} reviews</small>
+                        <strong>{{ data_get($homeCopy, 'stories.excellent') }}</strong>
+                        <span class="review-stars" aria-label="{{ data_get($homeCopy, 'stories.rating_aria') }}">★★★★★</span>
+                        <small>{{ str_replace('{count}', $homepage['stories']['review_count'], data_get($homeCopy, 'stories.based_on')) }}</small>
                         <span class="google-wordmark">Google</span>
                     </div>
                     <div class="review-grid">
@@ -305,43 +315,43 @@
                                 <span class="review-source-mark">G</span>
                                 <div class="review-stars" aria-label="{{ data_get($review,'rating',5) }} out of 5 stars">★★★★★</div>
                                 <p>{{ data_get($review,'review_text',data_get($review,'summary','')) }}</p>
-                                <div class="review-author"><span>G</span><div><strong>Google patient review</strong><small>Public feedback summary</small></div></div>
+                                <div class="review-author"><span>G</span><div><strong>{{ data_get($homeCopy, 'stories.review_author') }}</strong><small>{{ data_get($homeCopy, 'stories.review_summary') }}</small></div></div>
                             </article>
                         @endforeach
                     </div>
-                    <a class="review-panel-link" href="{{ $homepage['reviews_url'] }}" target="_blank" rel="noopener noreferrer">Read all Google reviews <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
+                    <a class="review-panel-link" href="{{ $homepage['reviews_url'] }}" target="_blank" rel="noopener noreferrer">{{ data_get($homeCopy, 'stories.all_reviews') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
                 </div>
 
                 <div class="video-stories-heading">
                     <div>
-                        <p class="eyebrow"><span class="eyebrow-dot"></span>In their own words</p>
-                        <h2>Hear from our real patients</h2>
+                        <p class="eyebrow"><span class="eyebrow-dot"></span>{{ data_get($homeCopy, 'stories.video_eyebrow') }}</p>
+                        <h2>{{ data_get($homeCopy, 'stories.video_title') }}</h2>
                     </div>
-                    <a class="text-link" href="{{ $homepage['reviews_url'] }}" target="_blank" rel="noopener noreferrer">View all <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
+                    <a class="text-link" href="{{ $homepage['reviews_url'] }}" target="_blank" rel="noopener noreferrer">{{ data_get($homeCopy, 'stories.view_all') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
                 </div>
                 <div class="video-story-carousel">
-                    <button class="carousel-arrow carousel-previous" type="button" aria-label="Previous patient stories" data-carousel-prev>
+                    <button class="carousel-arrow carousel-previous" type="button" aria-label="{{ data_get($homeCopy, 'stories.previous') }}" data-carousel-prev>
                         <svg class="icon"><use href="#icon-arrow"/></svg>
                     </button>
                     <div class="video-story-grid" id="patient-story-carousel">
                         @foreach ($homepage['stories']['videos'] as $video)
                             <article class="video-story-card">
                                 <div class="video-story-frame">
-                                    <iframe src="https://www.youtube-nocookie.com/embed/{{ $video['video_id'] }}?rel=0" title="Patient story: {{ $video['title'] }}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+                                    <iframe src="https://www.youtube-nocookie.com/embed/{{ $video['video_id'] }}?rel=0" title="{{ str_replace('{title}', $video['title'], data_get($homeCopy, 'stories.story_title')) }}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
                                 </div>
                                 <div class="video-story-copy">
-                                    <span class="review-stars" aria-label="5 out of 5 stars">★★★★★</span>
+                                    <span class="review-stars" aria-label="{{ data_get($homeCopy, 'stories.rating_aria') }}">★★★★★</span>
                                     <strong>{{ $video['title'] }}</strong>
                                     <small>{{ $video['treatment'] }}</small>
                                 </div>
                             </article>
                         @endforeach
                     </div>
-                    <button class="carousel-arrow carousel-next" type="button" aria-label="Next patient stories" data-carousel-next>
+                    <button class="carousel-arrow carousel-next" type="button" aria-label="{{ data_get($homeCopy, 'stories.next') }}" data-carousel-next>
                         <svg class="icon"><use href="#icon-arrow"/></svg>
                     </button>
                 </div>
-                <div class="carousel-dots" role="group" aria-label="Patient story pages"></div>
+                <div class="carousel-dots" role="group" aria-label="{{ data_get($homeCopy, 'stories.pages_aria') }}" data-page-label-template="{{ data_get($homeCopy, 'stories.page_button_aria') }}"></div>
             </div>
         </section>
 
@@ -350,10 +360,10 @@
             <div class="container">
                 <div class="section-heading">
                     <div>
-                        <p class="eyebrow"><span class="eyebrow-dot"></span>Smile transformations</p>
-                        <h2>Stunning results that showcase the impact of smile care.</h2>
+                        <p class="eyebrow"><span class="eyebrow-dot"></span>{{ data_get($homeCopy, 'results.eyebrow') }}</p>
+                        <h2>{{ data_get($homeCopy, 'results.title') }}</h2>
                     </div>
-                    <a class="button button-primary" href="#contact">Contact us <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
+                    <a class="button button-primary" href="#contact">{{ data_get($homeCopy, 'results.contact') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
                 </div>
                 <div class="results-grid">
                     @foreach ($homepage['results'] as $result)
@@ -361,16 +371,16 @@
                             <div class="result-comparison" style="--split: 50%">
                                 <img class="result-before" src="{{ asset($result['before_image']) }}" alt="{{ $result['before_alt'] }}" loading="lazy" width="768" height="512">
                                 <img class="result-after" src="{{ asset($result['after_image']) }}" alt="{{ $result['after_alt'] }}" loading="lazy" width="768" height="512">
-                                <span class="comparison-label comparison-before">Before</span>
-                                <span class="comparison-label comparison-after">After</span>
+                                <span class="comparison-label comparison-before">{{ data_get($homeCopy, 'results.before') }}</span>
+                                <span class="comparison-label comparison-after">{{ data_get($homeCopy, 'results.after') }}</span>
                                 <span class="comparison-divider" aria-hidden="true"><svg class="icon"><use href="#icon-arrow"/></svg></span>
-                                <input class="comparison-range" type="range" min="0" max="100" value="50" aria-label="Drag to compare before and after images">
+                                <input class="comparison-range" type="range" min="0" max="100" value="50" aria-label="{{ data_get($homeCopy, 'results.compare_aria') }}">
                             </div>
                             <p>{{ $result['caption'] }}</p>
                         </article>
                     @endforeach
                 </div>
-                <p class="medical-note">Individual results vary from patient to patient.</p>
+                <p class="medical-note">{{ data_get($homeCopy, 'results.medical_note') }}</p>
             </div>
         </section>
 
@@ -378,10 +388,10 @@
             <div class="container">
                 <div class="section-heading">
                     <div>
-                        <p class="eyebrow"><span class="eyebrow-dot"></span>Our doctors</p>
-                        <h2>Meet our expert dentists</h2>
+                        <p class="eyebrow"><span class="eyebrow-dot"></span>{{ data_get($homeCopy, 'team.eyebrow') }}</p>
+                        <h2>{{ data_get($homeCopy, 'team.title') }}</h2>
                     </div>
-                    <a class="button button-primary" href="#contact">Contact <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
+                    <a class="button button-primary" href="#contact">{{ data_get($homeCopy, 'team.contact') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
                 </div>
                 <div class="team-grid">
                     @forelse ($homepage['dentists'] as $dentist)
@@ -394,16 +404,16 @@
                             <div>
                                 <span class="team-department">{{ $dentist['department'] }}</span>
                                 <h3>{{ $dentist['name'] }}</h3>
-                                <p>Lead Dentist</p>
+                                <p>{{ data_get($homeCopy, 'team.lead_dentist') }}</p>
                                 <small>{{ $dentist['qualification'] }}</small>
-                                <a class="team-profile-link" href="#contact">Book a consultation <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
+                                <a class="team-profile-link" href="#contact">{{ data_get($homeCopy, 'team.consultation') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
                             </div>
                         </article>
                     @empty
                         @for ($slot = 0; $slot < 2; $slot++)
                             <article class="team-card team-placeholder">
                                 <div class="team-image-placeholder"><svg class="icon"><use href="#icon-child"/></svg></div>
-                                <div><h3>Clinician profile</h3><p>Add verified name and qualifications</p><small>Profiles can be managed in the homepage content.</small></div>
+                                <div><h3>{{ data_get($homeCopy, 'team.placeholder_title') }}</h3><p>{{ data_get($homeCopy, 'team.placeholder_description') }}</p><small>{{ data_get($homeCopy, 'team.placeholder_note') }}</small></div>
                             </article>
                         @endfor
                     @endforelse
@@ -415,10 +425,10 @@
             <div class="container">
                 <div class="section-heading">
                     <div>
-                        <p class="eyebrow"><span class="eyebrow-dot"></span>From our blog</p>
-                        <h2>Dental care tips and guides</h2>
+                        <p class="eyebrow"><span class="eyebrow-dot"></span>{{ data_get($homeCopy, 'guides.eyebrow') }}</p>
+                        <h2>{{ data_get($homeCopy, 'guides.title') }}</h2>
                     </div>
-                    <a class="text-link" href="https://endocaredental.in/blog/" target="_blank" rel="noopener noreferrer">View all articles <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
+                    <a class="text-link" href="{{ route('blog') }}">{{ data_get($homeCopy, 'guides.all') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
                 </div>
                 <div class="guide-grid">
                     @foreach ($homepage['guides'] as $guide)
@@ -428,7 +438,7 @@
                                 <p class="guide-category">{{ $guide['category'] }}</p>
                                 <h3>{{ $guide['title'] }}</h3>
                                 <p>{{ $guide['description'] }}</p>
-                                <a class="card-link" href="{{ $guide['url'] }}" target="_blank" rel="noopener noreferrer" aria-label="Read {{ $guide['title'] }}">Read article <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
+                                <a class="card-link" href="{{ $guide['url'] }}" target="_blank" rel="noopener noreferrer" aria-label="{{ data_get($homeCopy, 'guides.read') }} {{ $guide['title'] }}">{{ data_get($homeCopy, 'guides.read') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
                             </div>
                         </article>
                     @endforeach
@@ -448,7 +458,7 @@
                 <div class="appointment-grid">
                     <aside class="appointment-aside">
                         <div class="appointment-aside-top">
-                            <h3>Working Hours</h3>
+                            <h3>{{ data_get($homeCopy, 'appointment.hours') }}</h3>
                             <div class="working-hours-list">
                                 @foreach ($clinic['hours_schedule'] as $schedule)
                                     <div><strong>{{ $schedule['days'] }}</strong><span>{{ $schedule['hours'] }}</span></div>
@@ -458,28 +468,28 @@
                         @if ($phoneLink)
                             <a class="appointment-emergency" href="tel:{{ $phoneLink }}">
                                 <span class="emergency-icon"><svg class="icon"><use href="#icon-phone"/></svg></span>
-                                <span><small>We always take care of your smile</small><strong>Emergency Care</strong><small>{{ $clinic['phone'] }}</small></span>
+                                <span><small>{{ data_get($homeCopy, 'appointment.reassurance') }}</small><strong>{{ data_get($homeCopy, 'appointment.emergency') }}</strong><small>{{ $clinic['phone'] }}</small></span>
                             </a>
                         @endif
                     </aside>
-                    <form class="appointment-form" action="{{ $clinic['email'] ? 'mailto:'.$clinic['email'].'?subject='.rawurlencode('Appointment request - '.$clinic['name']) : '#contact' }}" method="get" @if (!$clinic['email'] && $whatsappLink) data-whatsapp-url="{{ $whatsappLink }}" @endif>
-                        <p class="appointment-form-intro">Same-day appointments may be available. The clinic will confirm by WhatsApp.</p>
+                    <form class="appointment-form" action="{{ $clinic['email'] ? 'mailto:'.$clinic['email'].'?subject='.rawurlencode(data_get($homeCopy, 'appointment.email_subject_prefix').' - '.$clinic['name']) : '#contact' }}" method="get" @if (!$clinic['email'] && $whatsappLink) data-whatsapp-url="{{ $whatsappLink }}" data-whatsapp-appointment-intro="{{ data_get($homeCopy, 'appointment.whatsapp_appointment_intro') }}" data-whatsapp-contact-intro="{{ str_replace('{clinic}', $clinic['name'], data_get($homeCopy, 'appointment.whatsapp_contact_intro')) }}" data-clinic-name="{{ $clinic['name'] }}" data-label-first-name="{{ data_get($homeCopy, 'appointment.first_name') }}" data-label-last-name="{{ data_get($homeCopy, 'appointment.last_name') }}" data-label-full-name="{{ data_get($homeCopy, 'appointment.full_name') }}" data-label-phone="{{ data_get($homeCopy, 'appointment.phone') }}" data-label-email="{{ data_get($homeCopy, 'appointment.email') }}" data-label-clinic="{{ data_get($homeCopy, 'appointment.clinic') }}" data-label-concern="{{ data_get($homeCopy, 'appointment.concern') }}" data-label-message="{{ data_get($homeCopy, 'appointment.message') }}" @endif>
+                        <p class="appointment-form-intro">{{ data_get($homeCopy, 'appointment.form_intro') }}</p>
                         <div class="form-grid">
-                            <label>First name<input name="first_name" autocomplete="given-name" placeholder="First name" required></label>
-                            <label>Last name<input name="last_name" autocomplete="family-name" placeholder="Last name" required></label>
-                            <label>Email<input name="email" type="email" autocomplete="email" placeholder="name@example.com"></label>
-                            <label>Phone<input name="phone" type="tel" autocomplete="tel" placeholder="+91" required></label>
-                            <label>Clinic
+                            <label>{{ data_get($homeCopy, 'appointment.first_name') }}<input name="first_name" autocomplete="given-name" placeholder="{{ data_get($homeCopy, 'appointment.first_name') }}" required></label>
+                            <label>{{ data_get($homeCopy, 'appointment.last_name') }}<input name="last_name" autocomplete="family-name" placeholder="{{ data_get($homeCopy, 'appointment.last_name') }}" required></label>
+                            <label>{{ data_get($homeCopy, 'appointment.email') }}<input name="email" type="email" autocomplete="email" placeholder="{{ data_get($homeCopy, 'appointment.email_placeholder') }}"></label>
+                            <label>{{ data_get($homeCopy, 'appointment.phone') }}<input name="phone" type="tel" autocomplete="tel" placeholder="{{ data_get($homeCopy, 'appointment.phone_placeholder') }}" required></label>
+                            <label>{{ data_get($homeCopy, 'appointment.clinic') }}
                                 <select name="clinic" required>
-                                    <option value="">Choose a clinic</option>
+                                    <option value="">{{ data_get($homeCopy, 'appointment.choose_clinic') }}</option>
                                     @foreach ($homepage['appointment']['available_clinics'] as $location)
                                         <option value="{{ $location }}">{{ $location }}</option>
                                     @endforeach
                                 </select>
                             </label>
-                            <label>Concern
+                            <label>{{ data_get($homeCopy, 'appointment.concern') }}
                                 <select name="concern" required>
-                                    <option value="">Choose a concern</option>
+                                    <option value="">{{ data_get($homeCopy, 'appointment.choose_concern') }}</option>
                                     @foreach ($homepage['appointment']['available_services'] as $service)
                                         <option value="{{ $service }}">{{ $service }}</option>
                                     @endforeach
@@ -487,16 +497,16 @@
                             </label>
                         </div>
                         @if ($clinic['email'])
-                            <label class="form-consent"><input type="checkbox" name="consent" value="yes" required> I agree to be contacted about this appointment request.</label>
-                            <button class="button button-primary form-submit" type="submit">Book free consultation <svg class="icon"><use href="#icon-arrow-up-right"/></svg></button>
-                            <small class="form-privacy">This opens your email app to send your request. Please don’t include sensitive health information.</small>
+                            <label class="form-consent"><input type="checkbox" name="consent" value="yes" required> {{ data_get($homeCopy, 'appointment.consent') }}</label>
+                            <button class="button button-primary form-submit" type="submit">{{ data_get($homeCopy, 'appointment.book') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></button>
+                            <small class="form-privacy">{{ data_get($homeCopy, 'appointment.email_privacy') }}</small>
                         @else
                             @if ($whatsappLink)
-                                <button class="button button-primary form-submit" type="submit">Book free consultation <svg class="icon"><use href="#icon-arrow-up-right"/></svg></button>
-                                <p class="form-notice">This opens WhatsApp with your appointment details. Please don’t include sensitive health information.</p>
+                                <button class="button button-primary form-submit" type="submit">{{ data_get($homeCopy, 'appointment.book') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></button>
+                                <p class="form-notice">{{ data_get($homeCopy, 'appointment.whatsapp_notice') }}</p>
                             @else
-                                <button class="button button-primary form-submit" type="button" disabled>Booking contact not configured</button>
-                                <p class="form-notice">Add the clinic’s phone number or email in the server’s private `.env` to enable appointment requests.</p>
+                                <button class="button button-primary form-submit" type="button" disabled>{{ data_get($homeCopy, 'appointment.disabled') }}</button>
+                                <p class="form-notice">{{ data_get($homeCopy, 'appointment.not_configured') }}</p>
                             @endif
                         @endif
                     </form>
@@ -508,21 +518,21 @@
             <div class="container location-grid">
                 <div class="location-details">
                     <div class="location-heading">
-                    <p class="eyebrow"><span class="eyebrow-dot"></span>Find us</p>
+                    <p class="eyebrow"><span class="eyebrow-dot"></span>{{ data_get($homeCopy, 'location.eyebrow') }}</p>
                     <h2>{{ $homepage['location']['title'] }}</h2>
                     <p class="section-intro">{{ $homepage['location']['description'] }}</p>
                     </div>
                     <article class="location-card">
                         <span class="contact-card-icon"><svg class="icon"><use href="#icon-pin"/></svg></span>
                         <div><h3>{{ $clinic['name'] }}</h3><p>{{ $clinic['address'] }}</p></div>
-                        <a class="text-link" href="{{ $mapLink }}" target="_blank" rel="noopener noreferrer">Get directions <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
+                        <a class="text-link" href="{{ $mapLink }}" target="_blank" rel="noopener noreferrer">{{ data_get($homeCopy, 'location.directions') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
                         @if ($phoneLink)
                             <a class="location-phone" href="tel:{{ $phoneLink }}"><svg class="icon"><use href="#icon-phone"/></svg>{{ $clinic['phone'] }}</a>
                         @endif
                         <small class="location-hours">{{ $clinic['hours'] }}</small>
                     </article>
                 </div>
-                <iframe class="location-map" src="{{ $mapEmbedUrl }}" title="Map showing the clinic location" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+                <iframe class="location-map" src="{{ $mapEmbedUrl }}" title="{{ data_get($homeCopy, 'location.map_title') }}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
             </div>
         </section>@endif
 
@@ -530,14 +540,14 @@
             <div class="container instagram-panel">
                 <div class="instagram-copy">
                     <span class="instagram-mark" aria-hidden="true">◎</span>
-                    <p class="eyebrow">Follow us</p>
-                    <h2>More smiles, every week on Instagram</h2>
-                    <div class="instagram-topics"><span>Before &amp; afters</span><span>Patient stories</span><span>Clinic life in Lucknow</span></div>
-                    <a class="button button-instagram" href="{{ $homepage['instagram']['url'] }}" target="_blank" rel="noopener noreferrer">Follow {{ $homepage['instagram']['handle'] }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
+                    <p class="eyebrow">{{ data_get($homeCopy, 'instagram.eyebrow') }}</p>
+                    <h2>{{ data_get($homeCopy, 'instagram.title') }}</h2>
+                    <div class="instagram-topics">@foreach (data_get($homeCopy, 'instagram.topics', []) as $topic)<span>{{ $topic }}</span>@endforeach</div>
+                    <a class="button button-instagram" href="{{ $homepage['instagram']['url'] }}" target="_blank" rel="noopener noreferrer">{{ str_replace('{handle}', $homepage['instagram']['handle'], data_get($homeCopy, 'instagram.follow')) }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
                 </div>
                 <div class="instagram-image-grid">
                     @foreach ($homepage['instagram_images'] as $image)
-                        <a href="{{ $homepage['instagram']['url'] }}" target="_blank" rel="noopener noreferrer" aria-label="View Endocare on Instagram">
+                        <a href="{{ $homepage['instagram']['url'] }}" target="_blank" rel="noopener noreferrer" aria-label="{{ data_get($homeCopy, 'instagram.view_aria') }}">
                             <img src="{{ asset($image['image']) }}" alt="{{ $image['alt'] }}" loading="lazy" width="384" height="256">
                         </a>
                     @endforeach
@@ -547,12 +557,12 @@
 
         <section class="footer-cta">
             <div class="container footer-cta-inner">
-                <div><h2>Ready to book your dental visit?</h2><p>Specialist dental care in Lucknow, seven days a week. Call, book online or message us on WhatsApp.</p></div>
+                <div><h2>{{ data_get($homeCopy, 'closing_cta.title') }}</h2><p>{{ data_get($homeCopy, 'closing_cta.description') }}</p></div>
                 <div class="footer-cta-actions">
-                    <a class="button button-light" href="#contact">Book an appointment <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
+                    <a class="button button-light" href="#contact">{{ data_get($homeCopy, 'closing_cta.book') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
                     @if ($phoneLink)
                         <a class="button button-ghost" href="tel:{{ $phoneLink }}"><svg class="icon"><use href="#icon-phone"/></svg> {{ $clinic['phone'] }}</a>
-                        <a class="button button-ghost" href="{{ $whatsappLink }}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+                        <a class="button button-ghost" href="{{ $whatsappLink }}" target="_blank" rel="noopener noreferrer">{{ data_get($homeCopy, 'closing_cta.whatsapp') }}</a>
                     @endif
                 </div>
             </div>

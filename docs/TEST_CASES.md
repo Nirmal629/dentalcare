@@ -1,5 +1,18 @@
 ﻿# Current Workflow Test Cases
 
+## Public CMS content tests — 2026-12-27
+
+- Organization CMS presents labeled fields, collapsible groups and add/remove repeaters rather than raw website JSON.
+- A complete form submission saves the typed website dataset and revision; repeater rows with removed indexes normalize into a valid ordered list.
+- Malformed website data and non-HTTP(S) CMS-managed URLs are rejected.
+- Branding, theme and visibility controls save as grouped transactions; a media path owned by another tenant is rejected.
+- Image upload accepts JPG, PNG and WebP files; the media library exposes metadata editing and referenced images cannot be deleted.
+- Backfill inserts homepage/pages/clinic/navigation/copy snapshots, imports local legacy images into organization media, rewrites references and retains existing edits.
+- Organization CMS exposes keyboard-accessible tabs for homepage, pages/services, website text, menus/footer, clinic details, logo/colors, visibility, media and other content.
+- When no CMS logo or favicon exists, public pages do not render bundled logo/favicon fallbacks. Mapped public pages render database-managed image and branding paths.
+- Public content, service, location, blog, gallery, contact and product routes render with CMS data.
+- Website content is resolved using the explicitly configured tenant host mapping; demo tenant content is not selected for `127.0.0.1`.
+
 - Public appointment request requires valid contact data, preferred date/time and contact consent; it persists as pending.
 - Request reference page states requested time is not confirmed.
 - Staff can confirm a pending request with an active doctor from the same organization and clinic; cross-clinic doctor assignment is rejected.

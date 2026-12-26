@@ -2,9 +2,29 @@
 
 Date: 2026-12-25 (Asia/Calcutta)
 
+## Form-based website CMS — 2026-12-27
+
+- `php artisan test --filter=CmsContentTest` — 13 passed, 75 assertions; includes form saves/revisions, repeater normalization, tenant-scoped media, image import, reference-protected deletion, and no-logo fallback behavior.
+- `php artisan test --filter=ExampleTest` — 3 passed, 20 assertions.
+- `php artisan view:cache` — passed.
+- `npm run build` — passed; Vite 6.4.6 transformed 62 modules.
+- `php artisan cms:backfill-static endocare` and `php artisan cms:backfill-static demo-endocare` — passed in the local environment. Read-only checks found 43 organization-scoped media records per tenant, a CMS-managed logo for both, and zero remaining bundled image references in their homepage/page datasets.
+- `php artisan storage:link` — passed. Browser checks confirmed all 27 unique public homepage image sources decoded successfully from CMS storage.
+- Full `php artisan test` — 88 passed, 741 assertions, 2 failed. Failures are existing payment export date fixtures in `PatientDirectoryTest` and `ProductCatalogueTest`: fixtures use UTC `today()` while the export range uses Asia/Kolkata. No payment code was changed.
+- CMS page browser UAT remains pending: opening the protected CMS URL redirected to staff sign-in; no authenticated editor session was available.
+
+## Database-backed public website CMS — 2026-12-26
+
+- `php artisan test` — 85 passed, 723 assertions, 0 failures.
+- CMS targeted tests — 8 passed, 38 assertions.
+- `php artisan view:cache` — passed.
+- `php artisan cms:backfill-static` — inserted missing snapshots and legacy content for `endocare` and `demo-endocare`, preserving pre-existing content.
+- Browser smoke test at `http://127.0.0.1:8000/` confirmed homepage title, navigation, logo, footer logo and favicon paths after mapping the host to `endocare`.
+- Authenticated CMS editing/media browser workflows were not executed. No production host was mapped or deployed. Vite assets were not rebuilt because CSS/JavaScript dependencies were unchanged.
+
 ## Database isolation
 
-`phpunit.xml` sets `APP_ENV=testing`, cache array, queue sync and session array, but its DB_CONNECTION and DB_DATABASE overrides are commented out. The working `.env` points to the local MySQL database. To protect it, the suite was run with process-scoped PowerShell overrides to SQLite and `:memory:`. The command was `$env:DB_CONNECTION='sqlite'; $env:DB_DATABASE=':memory:'; php artisan test`. No database migrations or destructive commands were run by the test suite.
+`phpunit.xml` forces `APP_ENV=testing`, `DB_CONNECTION=sqlite`, `DB_DATABASE=:memory:`, array cache/session, and sync queue. The automated test suite runs against isolated in-memory SQLite. The additive CMS backfill was separately run against the explicitly local application environment; no destructive database commands were run.
 
 ## Results
 
@@ -147,3 +167,12 @@ Full `php artisan test` passed: **71 tests, 619 assertions, 0 failures**. Produc
 The isolated SQLite suite completed with 80 passing tests and 692 assertions using `php artisan test`. PatientCartTest covers order review, repeated checkout, simulated payment, refund, cancellation and stock release on expiry. PatientPortalSectionsTest covers clinical record filtering and revoked print access. SandboxCampaignTest exercises deferred retry and terminal simulated delivery. FinanceSummaryTest covers the admin finance link, rate configuration, basis-point rounding and denial of patient writes.
 
 Browser acceptance, MySQL contention, production scheduler execution, live delivery, settlement, statutory tax acceptance and real payouts remain unverified. Existing receipts retain their original values. Provider allocations start with future receipts whose assigned doctor has a configured rate. The report assigns rounding remainder to the clinic.
+
+### Public CMS copy and section-tab completion — 2026-12-26
+
+- `php artisan test --filter=CmsContentTest`: **8 passed, 47 assertions, 0 failures**.
+- Latest complete `php artisan test`: **83 passed, 713 assertions, 2 failures**. Both failures are the existing UTC-`today()` versus Asia/Kolkata billing-date mismatch in the accountant payment export and product invoice export tests; no payment code was changed. A complete run earlier in this workday passed before crossing the local billing-date boundary.
+- `npm run build`: passed (Vite 6.4.6; 62 modules transformed).
+- `php artisan view:cache`: passed.
+- `php artisan cms:backfill-static endocare` and `php artisan cms:backfill-static demo-endocare`: passed; the command adds missing copy defaults without overwriting existing copy values.
+- Browser smoke check: public homepage loaded with the mapped tenant, menu, logo and dynamic copy. Navigating to `/workspace/endocare/content` redirected to staff sign-in; authenticated CMS tab editing/media UAT is not claimed.

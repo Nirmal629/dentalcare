@@ -14,17 +14,17 @@ class ContentPageController extends Controller
 {
     public function about(): View
     {
-        return $this->render('about', config('pages.about'));
+        return $this->render('about', $this->websitePages()['about'] ?? []);
     }
 
     public function services(): View
     {
-        return $this->render('services', config('pages.services_page'));
+        return $this->render('services', $this->websitePages()['services_page'] ?? []);
     }
 
     public function service(string $slug): View
     {
-        $service = config('pages.services.'.$slug);
+        $service = data_get($this->websitePages(), 'services.'.$slug);
 
         abort_unless(is_array($service), 404);
 
@@ -33,17 +33,17 @@ class ContentPageController extends Controller
 
     public function gallery(): View
     {
-        return $this->render('gallery', config('pages.gallery'));
+        return $this->render('gallery', $this->websitePages()['gallery'] ?? []);
     }
 
     public function locations(): View
     {
-        return $this->render('locations', config('pages.locations_page'));
+        return $this->render('locations', $this->websitePages()['locations_page'] ?? []);
     }
 
     public function location(string $slug): View
     {
-        $location = config('pages.locations.'.$slug);
+        $location = data_get($this->websitePages(), 'locations.'.$slug);
 
         abort_unless(is_array($location), 404);
 
@@ -52,7 +52,7 @@ class ContentPageController extends Controller
 
     public function blog(): View
     {
-        return $this->render('blog', config('pages.blog_page'));
+        return $this->render('blog', $this->websitePages()['blog_page'] ?? []);
     }
 
     public function contact(Request $request): View
@@ -66,29 +66,76 @@ class ContentPageController extends Controller
             $leadClinics = collect();
         }
 
-        return $this->render('contact', config('pages.contact'), ['leadClinics' => $leadClinics]);
+        return $this->render('contact', $this->websitePages()['contact'] ?? [], ['leadClinics' => $leadClinics]);
+    }
+
+    private function websitePages(): array
+    {
+        $resolved = app(CmsResolver::class)->resolve(Organization::forWebsite(request()->getHost()));
+
+        return CmsResolver::merge(config('pages', []), $resolved['site_data']['pages'] ?? []);
     }
 
     private function render(string $type, mixed $content, array $extra = []): View
     {
         abort_unless(is_array($content), 404);
-        try {
-            $resolved = app(CmsResolver::class)->resolve(Organization::forWebsite(request()->getHost()));
-            foreach (['hero_title','hero_description','title','description','hero_image','hero_image_alt'] as $field) {
-                if (isset($resolved['content'][$type.'.'.$field])) $content[$field] = $resolved['content'][$type.'.'.$field];
+        $resolved = app(CmsResolver::class)->resolve(Organization::forWebsite(request()->getHost()));
+        $pages = CmsResolver::merge(config('pages', []), $resolved['site_data']['pages'] ?? []);
+        $homepage = CmsResolver::merge(config('homepage', []), $resolved['site_data']['homepage'] ?? []);
+        $clinic = CmsResolver::merge(config('clinic', []), $resolved['site_data']['clinic'] ?? []);
+        $navigation = CmsResolver::merge(config('site.navigation', []), $resolved['site_data']['navigation'] ?? []);
+        $siteCopy = CmsResolver::merge(config('sitecopy', []), $resolved['site_data']['copy'] ?? []);
+
+        $contentPath = match ($type) {
+            'service' => 'services.'.request()->route('slug'),
+            'location' => 'locations.'.request()->route('slug'),
+            'services' => 'services_page',
+            'locations' => 'locations_page',
+            'blog' => 'blog_page',
+            default => $type,
+        };
+        $content = CmsResolver::merge($content, data_get($pages, $contentPath, []));
+
+        foreach (['hero_title', 'hero_description', 'title', 'description', 'hero_image', 'hero_image_alt'] as $field) {
+            if (isset($resolved['content'][$type.'.'.$field])) {
+                $content[$field] = $resolved['content'][$type.'.'.$field];
             }
-            foreach (['title','description'] as $field) {
-                if (isset($resolved['content'][$type.'.seo.'.$field])) $content['seo'][$field] = $resolved['content'][$type.'.seo.'.$field];
+        }
+        if ($type === 'service') {
+            $slug = request()->route('slug');
+            foreach (['title' => 'title', 'description' => 'hero_description'] as $legacyField => $pageField) {
+                if (isset($resolved['content']['services.'.$slug.'.'.$legacyField])) {
+                    $content[$pageField] = $resolved['content']['services.'.$slug.'.'.$legacyField];
+                }
             }
-        } catch (Throwable) { $resolved = ['branding'=>['logo'=>null,'favicon'=>null], 'theme'=>[], 'visibility'=>[]]; }
+        }
+        foreach (['title', 'description'] as $field) {
+            if (isset($resolved['content'][$type.'.seo.'.$field])) {
+                $content['seo'][$field] = $resolved['content'][$type.'.seo.'.$field];
+            }
+        }
+
+        foreach ($navigation['primary'] ?? [] as &$item) {
+            $legacyLabel = $resolved['content']['menu.'.$item['key'].'.label'] ?? $resolved['content']['menu.'.$item['key']] ?? null;
+            if ($legacyLabel !== null) {
+                $item['label'] = $legacyLabel;
+            }
+        }
+        unset($item);
+        if (isset($resolved['content']['footer.copyright'])) {
+            $navigation['footer']['copyright'] = $resolved['content']['footer.copyright'];
+        }
 
         return view('pages.show', array_merge([
-            'clinic' => config('clinic'),
-            'homepage' => config('homepage'),
+            'clinic' => $clinic,
+            'homepage' => $homepage,
             'page' => $content,
             'pageType' => $type,
-            'services' => config('pages.services', []),
-            'branding' => array_merge(['logo'=>null,'favicon'=>null], $resolved['branding'] ?? []),
+            'pages' => $pages,
+            'navigation' => $navigation,
+            'siteCopy' => $siteCopy,
+            'services' => $pages['services'] ?? [],
+            'branding' => $resolved['branding'] ?? [],
             'theme' => $resolved['theme'] ?? [],
             'cmsVisibility' => $resolved['visibility'] ?? [],
         ], $extra));

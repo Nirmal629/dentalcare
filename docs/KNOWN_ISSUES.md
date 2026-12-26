@@ -4,7 +4,11 @@
 - Patient login/self-service history, historical patient identity reconciliation, structured prescriptions, billing, payment, ledger, configurable lead alert fallback, SEO workflows, marketing messaging and external integrations remain unimplemented. Website lead capture/calls and appointment requests, consultations, patient profiles and follow-up reminders exist.
 - Privileged-account MFA and administrative session revocation are not implemented.
 - Local migration state is applied, but MySQL-specific migration behavior has not been exercised by the isolated automated suite.
-- Browser-level workflows were not run.
+- Full browser UAT remains open; a public homepage smoke check was performed, but authenticated CMS and patient workflows were not run.
+- Public homepage, page catalog, clinic details, navigation, public labels and copy, logos, favicon references and legacy website images are organization-scoped CMS data after `cms:backfill-static`. Legacy bundled images are copied into `cms_media` and the public disk. Authenticated CMS editing/media browser UAT remains unverified because no editor session was available.
+- CMS data is now edited through labeled, nested forms with repeatable cards and media-library selectors. Production-domain mapping, storage permissions/CDN configuration, and authenticated usability UAT remain outstanding.
+- The default-UTC full test run currently has two unrelated payment-export assertions that depend on the Asia/Kolkata billing date (`PatientDirectoryTest` accountant export and `ProductCatalogueTest` product invoice export). They return zero rows when UTC has crossed 18:30 but the tests still choose UTC `today()`; the application export filters by the configured billing timezone. This test-fixture mismatch is outside the CMS change.
+- Production web hosts still need explicit `organizations.settings.website_domains` mappings; only local `127.0.0.1` was mapped during this change.
 - `composer audit` network access was unavailable in the earlier baseline; dependency vulnerability status is unknown.
 - Current code is not production-ready until remaining requirements, deployment hardening, security and acceptance workflows are complete.
 
