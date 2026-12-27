@@ -32,7 +32,7 @@
             }
             foreach ([
                 ['permission' => 'clinics.manage', 'label' => 'Clinics', 'route' => 'organization.clinics.index', 'active' => 'organization.clinics.*', 'children' => [['label' => 'All clinics', 'route' => 'organization.clinics.index', 'active' => 'organization.clinics.*']]],
-                ['permission' => 'users.manage', 'label' => 'Users & roles', 'route' => 'organization.access.index', 'active' => 'organization.access.index', 'children' => [['label' => 'Users & roles', 'route' => 'organization.access.index', 'active' => 'organization.access.index'], ['label' => 'Security activity', 'route' => 'organization.access.audit', 'active' => 'organization.access.audit']]],
+                ['permission' => 'users.manage', 'label' => 'Users & roles', 'route' => 'organization.access.index', 'active' => 'organization.access.index'],
                 ['permission' => 'appointments.view', 'label' => 'Appointment requests', 'route' => 'organization.appointments.index', 'active' => 'organization.appointments.*'],
                 ['permission' => 'patients.view', 'label' => 'Patients', 'route' => 'organization.patients.index', 'active' => 'organization.patients.*'],
                 ['permission' => 'products.view', 'label' => 'Products', 'route' => 'organization.products.index', 'active' => 'organization.products.*'],
@@ -45,7 +45,7 @@
                 ['permission' => 'clinics.manage', 'label' => 'CMS', 'route' => 'organization.content.index', 'active' => 'organization.content.*'],
                 ['permission' => 'clinics.manage', 'label' => 'Reviews', 'route' => 'organization.reviews.index', 'active' => 'organization.reviews.*'],
             ] as $item) {
-                if (auth()->user()->hasPermissionInOrganization($item['permission'], $organization->id)) {
+                if (($item['route'] !== 'organization.integrations.index' || $isOrganizationSuperAdmin) && auth()->user()->hasPermissionInOrganization($item['permission'], $organization->id)) {
                     $children = collect($item['children'] ?? [])->map(fn ($child) => ['label' => $child['label'], 'url' => route($child['route'], $organization->slug), 'active' => request()->routeIs($child['active'])])->all();
                     $dashboardNavItems[] = ['label' => $item['label'], 'url' => route($item['route'], $organization->slug), 'active' => request()->routeIs($item['active']) || collect($children)->contains(fn ($child) => $child['active']), 'children' => $children];
                 }

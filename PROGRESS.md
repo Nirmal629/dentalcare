@@ -1,5 +1,14 @@
 # Progress
 
+## 2026-12-27 — Reported 403 and access-control UX
+
+- The screenshot showed `/workspace/demo-endocare/settings/access` on temporary port 8204, which was not running during this investigation. The user identified the role as Front Desk and did not know how the page was opened. Default and repaired Front Desk grants do not include `users.manage`, so denial is expected for those grants; the historical session's exact grants cannot be inspected. No permissions were expanded.
+- Fixed confirmed UI mismatches: a user with `users.manage` but without `audit.view` no longer sees a Security activity child link; a non-Super Admin cannot see an Integrations link merely because `integrations.manage` was assigned; role/user mutation controls match the controller's Super Admin and permission checks. Super Admin dashboard shortcuts now respect their route permissions.
+- Added a standalone 403 page with clear administrator guidance and a dashboard return, preserving HTTP 403 and JSON responses. Mobile dashboards now show account-security and sign-out controls that were previously hidden.
+- `php artisan test --filter='AuthenticationAndTenantRoutesTest|TenantAccessTest|IntegrationManagementTest'` — **43 passed / 332 assertions / 0 failures** with in-memory SQLite. `npm.cmd run build`, `php artisan view:cache`, changed-test Pint and `git diff --check` passed. The full suite was not rerun after these changes.
+- Isolated SQLite browser UAT on port 8210: Front Desk received 403 with guidance and returned to its dashboard; Super Admin accessed Users & Roles (200); a synthetic custom access reader saw read-only controls and no unauthorized audit/integration links. At 390px the 403 page had no horizontal overflow; dashboard sign-out and account security were visible, sign-out succeeded and subsequent access redirected to login. Test server stopped and only the named synthetic database was removed. No configured database or provider was used.
+- The screenshot's navigation path and exact historical session grants remain unknown. Broader role/action/tenant UAT and the payment-day MySQL concurrency work remain open.
+
 ## 2026-12-27 — Payment closing integrity and sampled RBAC UAT
 
 - Seven seeded roles were exercised in isolated synthetic browser UAT on sampled permitted and forbidden routes. Fixed dashboard Overview active state for staff dashboards and aliases, and hid the day-close form from accountants lacking `payments.collect`. This is not exhaustive action or tenant-isolation UAT.

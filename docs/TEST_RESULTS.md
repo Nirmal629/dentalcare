@@ -4,6 +4,12 @@ Date: 2026-12-25 (Asia/Calcutta)
 
 Current results are recorded first. Older sections are checkpoint history; the former direct Razorpay sandbox checkout/reconciliation behavior was removed on 2026-12-27 and is not current.
 
+## 403 and access-control UX — 2026-12-27
+
+- `php artisan test --filter='AuthenticationAndTenantRoutesTest|TenantAccessTest|IntegrationManagementTest'` — **43 passed / 332 assertions / 0 failures**. Tests use in-memory SQLite; server-side forbidden and tenant checks remain enforced, including JSON 403.
+- Browser UAT on an isolated seeded SQLite database: synthetic Front Desk was denied Users & Roles with an explanatory 403 and could return to its dashboard; Super Admin opened Users & Roles with authorized controls; custom access reader received read-only Users & Roles with no audit/integration links or mutation buttons. At 390px the 403 page had no horizontal overflow, and account security and sign-out were visible and functional. Session signed out, test server stopped and exact synthetic database removed.
+- `npm.cmd run build`, `php artisan view:cache`, changed-test Pint and `git diff --check` passed. Full suite not rerun after these changes. User identified the screenshot's role as Front Desk but did not know its navigation path; default/repaired Front Desk grants do not permit Users & Roles.
+
 ## Payment closing and sampled role UAT — 2026-12-27
 
 - `php artisan test --filter='ProductCatalogueTest|AuthenticationAndTenantRoutesTest|PatientDirectoryTest'` — **47 passed / 485 assertions / 0 failures** with in-memory SQLite. Covers new posting rejection, no financial/stock mutation, existing-payment/sale replay, duplicate/future closes, timezone boundary and next-day recovery; browser-form and JSON validation; navigation state and day-close permission.

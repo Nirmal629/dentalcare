@@ -48,6 +48,61 @@ class AuthenticationAndTenantRoutesTest extends TestCase
         $this->assertSame(0, Role::where('key', 'patient')->firstOrFail()->permissions()->count());
     }
 
+    public function test_forbidden_workspace_page_explains_denial_without_granting_access(): void
+    {
+        Artisan::call('db:seed');
+        $desk = User::where('email', 'frontdesk@demo.test')->firstOrFail();
+        $url = route('organization.access.index', 'demo-endocare');
+
+        $this->actingAs($desk)->get($url)->assertForbidden()
+            ->assertSeeText('You do not have access to this page.')
+            ->assertSeeText('Contact your organization administrator')
+            ->assertSee(route('mfa.continue'), false)
+            ->assertDontSee('Team members');
+        $this->getJson($url)->assertForbidden()->assertJsonStructure(['message']);
+    }
+
+    public function test_access_navigation_and_controls_match_actual_permissions(): void
+    {
+        Artisan::call('db:seed');
+        $organization = Organization::where('slug', 'demo-endocare')->firstOrFail();
+        $role = Role::create(['organization_id' => $organization->id, 'name' => 'Access reader', 'key' => 'access-reader']);
+        $role->permissions()->attach(Permission::whereIn('key', ['users.manage', 'integrations.manage'])->pluck('id'));
+        $reader = User::factory()->create();
+        $organization->users()->attach($reader, ['role_id' => $role->id, 'is_active' => true]);
+        $other = User::where('email', 'frontdesk@demo.test')->firstOrFail();
+
+        $response = $this->actingAs($reader)->get(route('organization.access.index', $organization->slug))->assertOk()
+            ->assertSeeText('Only an organization Super Admin can change users and roles.')
+            ->assertDontSee(route('organization.access.audit', $organization->slug), false)
+            ->assertDontSee(route('organization.integrations.index', $organization->slug), false)
+            ->assertDontSee('action="'.route('organization.access.roles.store', $organization->slug).'"', false)
+            ->assertDontSee('action="'.route('organization.access.users.store', $organization->slug).'"', false)
+            ->assertDontSee(route('organization.access.users.update', [$organization->slug, $other->id]), false)
+            ->assertDontSee('Save role permissions');
+        $this->assertStringContainsString('disabled', $response->getContent());
+        $this->get(route('organization.access.audit', $organization->slug))->assertForbidden();
+        $this->get(route('organization.integrations.index', $organization->slug))->assertForbidden();
+        $this->put(route('organization.access.users.status', [$organization->slug, $other->id]), ['is_active' => 0])->assertForbidden();
+        $this->assertTrue($other->activeOrganizations()->whereKey($organization->id)->exists());
+
+        $admin = User::where('email', 'superadmin@demo.test')->firstOrFail();
+        $adminRole = Role::where('organization_id', $organization->id)->where('key', 'super-admin')->firstOrFail();
+        $adminRole->permissions()->detach(Permission::whereIn('key', ['roles.manage', 'users.manage', 'audit.view', 'clinics.manage', 'appointments.view'])->pluck('id'));
+        $this->flushSession();
+        $this->actingAs($admin)->get(route('superadmin.dashboard'))->assertOk()
+            ->assertDontSee(route('organization.access.index', $organization->slug), false)
+            ->assertDontSee(route('organization.access.audit', $organization->slug), false)
+            ->assertDontSee(route('organization.clinics.index', $organization->slug), false)
+            ->assertDontSee(route('organization.appointments.index', $organization->slug), false);
+        $this->get(route('organization.access.index', $organization->slug))->assertForbidden();
+        $adminRole->permissions()->attach(Permission::where('key', 'users.manage')->value('id'));
+        $this->get(route('organization.access.index', $organization->slug))->assertOk()
+            ->assertSee('action="'.route('organization.access.users.store', $organization->slug).'"', false)
+            ->assertDontSee('action="'.route('organization.access.roles.store', $organization->slug).'"', false)
+            ->assertDontSee('Save role permissions');
+    }
+
     public function test_dashboard_navigation_marks_overview_current_for_each_role_and_alias(): void
     {
         Artisan::call('db:seed');

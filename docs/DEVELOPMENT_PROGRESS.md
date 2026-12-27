@@ -1,5 +1,9 @@
 # Development Progress
 
+## Reported 403 and access-control UX — 2026-12-27
+
+The user identified Front Desk as the role in the screenshot and did not know the navigation path. The temporary server was no longer running; default/repaired Front Desk grants do not allow Users & Roles. Fixed confirmed navigation/control mismatches against existing RBAC checks, added a clear 403 page without changing status or permissions, and restored mobile dashboard sign-out/account security. Affected SQLite tests: **43 passed / 332 assertions**. Isolated browser UAT covered Front Desk denial and dashboard return, Super Admin Users & Roles access, custom-reader read-only controls, and 390px denial/sign-out. No configured database/provider was used. Full suite was not rerun.
+
 ## Payment closing and sampled role UAT — 2026-12-27
 
 Closed-day guards coordinate cash receipt, product sale and refund writes with the clinic row lock; duplicate/future closes and blocked postings return visible validation errors. Closure is audited; billing fallback is aligned with the counter. Staff dashboard Overview state and accountant day-close control visibility were corrected. Affected isolated SQLite suites: **47 passed / 485 assertions**; full suite **147 passed / 1,258 assertions**. Synthetic browser UAT verified a zero day close, blocked cash/sale with visible messages and unchanged ledger/stock; refund denial was automated, not browser-tested. Seven roles had sampled permitted/forbidden routes checked, not exhaustive action or tenant acceptance. MySQL concurrent closing/posting and historical timezone reconciliation remain open, so financial close is not production-verified.

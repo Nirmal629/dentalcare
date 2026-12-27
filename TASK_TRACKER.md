@@ -2,6 +2,7 @@
 
 | Task | Status | Evidence |
 |---|---|---|
+| Reported 403 experience and access controls | VERIFIED | User identified Front Desk; its default/repaired grants do not include Users & Roles access. Fixed verified navigation/control mismatches and added a safe 403 page; 43 affected tests passed and three synthetic roles were browser-tested. Navigation path was not known. |
 | Payment day closure integrity and feedback | IN PROGRESS | Sequential isolated SQLite tests and synthetic browser checks passed for closed-day posting guards and feedback. MySQL concurrent close/post tests and historical timezone reconciliation remain outstanding; do not rely on closure for production reconciliation yet. |
 | Sampled seven-role navigation and authorization UAT | IN PROGRESS | Isolated synthetic browser checks sampled allowed and forbidden routes for all seven roles; not every action or tenant boundary was exercised. Doctor/Front Desk seed versus repair-grant policy remains unresolved. |
 | Centralized integration configuration and simulation foundation | VERIFIED | Super Admin settings screen, encrypted organization/clinic configuration, audited activity, disabled/simulation/live controls, local simulation outcomes and one-time safe retry; 10 feature tests / 63 assertions and browser UAT passed |

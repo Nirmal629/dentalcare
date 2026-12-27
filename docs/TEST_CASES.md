@@ -1,5 +1,12 @@
 ﻿# Current Workflow Test Cases
 
+## 403 and access-control UX — 2026-12-27
+
+- A forbidden workspace page retains HTTP 403, provides generic help and dashboard return, and does not expose protected content. JSON clients retain a 403 JSON response.
+- A custom `users.manage` reader without Super Admin, `audit.view` or integration-role access sees no denied audit/integration navigation or mutation controls; direct mutations and protected pages remain forbidden.
+- Super Admin shortcuts and role-creation controls follow the relevant route permissions. Dashboard account security and sign-out remain usable on a 390px viewport.
+- Focused SQLite suite and synthetic browser checks passed; the reported Front Desk screenshot's navigation path and exhaustive cross-role acceptance remain unknown.
+
 ## Payment close and RBAC regression — 2026-12-27
 
 - A closed billing day rejects new cash receipts, cash product invoices and cash refunds without changing ledger, invoice status or stock; matching prior receipt/sale replays remain idempotent.
