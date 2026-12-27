@@ -18,6 +18,34 @@ class AuthenticationAndTenantRoutesTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_patient_cannot_use_staff_permissions_even_if_granted_by_mistake(): void
+    {
+        Artisan::call('db:seed');
+        $patient = User::where('email', 'patient@demo.test')->firstOrFail();
+        $organization = $patient->activeOrganizations()->firstOrFail();
+        $role = Role::findOrFail($organization->pivot->role_id);
+        $role->permissions()->sync(Permission::pluck('id'));
+        $this->actingAs($patient)->get(route('patient.dashboard'))->assertOk()
+            ->assertDontSee(route('payments.index', $organization->slug), false)
+            ->assertDontSee(route('organization.access.index', $organization->slug), false);
+        foreach (['product-invoices.index', 'payments.index', 'organization.access.index', 'organization.content.index', 'organization.products.index'] as $route) {
+            $this->get(route($route, $organization->slug))->assertForbidden();
+        }
+    }
+
+    public function test_seeded_workspace_grants_and_navigation_remain_limited_across_pages(): void
+    {
+        Artisan::call('db:seed');
+        $desk = User::where('email', 'frontdesk@demo.test')->firstOrFail();
+        $organization = $desk->activeOrganizations()->firstOrFail();
+        $this->actingAs($desk)->get(route('product-invoices.index', $organization->slug))->assertOk()
+            ->assertSee(route('frontdesk.dashboard'), false)
+            ->assertDontSee(route('organization.access.index', $organization->slug), false)
+            ->assertDontSee(route('organization.clinics.index', $organization->slug), false);
+        $this->get(route('organization.access.index', $organization->slug))->assertForbidden();
+        $this->assertSame(0, Role::where('key', 'patient')->firstOrFail()->permissions()->count());
+    }
+
     public function test_password_rotation_invalidates_existing_login_before_dashboard_access(): void
     {
         [, $user] = $this->makeMember();

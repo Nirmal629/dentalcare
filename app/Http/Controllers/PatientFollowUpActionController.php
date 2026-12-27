@@ -15,6 +15,7 @@ class PatientFollowUpActionController extends Controller
     public function show(Request $request, Organization $organization, AppointmentRequest $appointmentRequest): View
     {
         $this->authorizeLink($request, $organization, $appointmentRequest);
+
         return view('appointments.follow-up-manage', compact('organization', 'appointmentRequest'));
     }
 
@@ -27,7 +28,7 @@ class PatientFollowUpActionController extends Controller
             $this->audit($request, $organization, $locked, 'patient.follow_up_cancelled', ['reference' => $locked->reference]);
         });
 
-        return redirect()->route('appointments.followups.result')->with('followup_result', 'Your follow-up request was cancelled.');
+        return redirect()->route('appointments.followups.result')->with('followup_organization_id', $organization->id)->with('followup_result', 'Your follow-up request was cancelled.');
     }
 
     public function reschedule(Request $request, Organization $organization, AppointmentRequest $appointmentRequest): RedirectResponse
@@ -63,13 +64,14 @@ class PatientFollowUpActionController extends Controller
             ]);
         });
 
-        return redirect()->route('appointments.followups.result')->with('followup_result', 'Your new preferred time was sent to the clinic for confirmation.');
+        return redirect()->route('appointments.followups.result')->with('followup_organization_id', $organization->id)->with('followup_result', 'Your new preferred time was sent to the clinic for confirmation.');
     }
 
     public function result(): View
     {
         abort_unless(session()->has('followup_result'), 404);
-        return view('appointments.follow-up-result');
+
+        return view('appointments.follow-up-result', ['organization' => Organization::find(session('followup_organization_id'))]);
     }
 
     private function authorizeLink(Request $request, Organization $organization, AppointmentRequest $appointmentRequest): void

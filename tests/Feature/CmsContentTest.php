@@ -8,6 +8,7 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -17,7 +18,15 @@ class CmsContentTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function editor(Organization $organization): User
+    public function test_cms_editor_cannot_change_organization_branding(): void
+    {
+        $organization = Organization::create(['name' => 'Logo tenant', 'slug' => 'logo-tenant']);
+        $user = $this->editor($organization);
+        $this->actingAs($user)->post(route('organization.content.save', $organization->slug), ['branding' => ['logo' => '']])->assertForbidden();
+        $this->post(route('organization.content.save', $organization->slug), ['content_key' => 'site.logo', 'body' => '', 'status' => 'published'])->assertForbidden();
+    }
+
+    private function editor(Organization $organization, bool $superAdmin = false): User
     {
         $permission = Permission::firstOrCreate(
             ['key' => 'clinics.manage'],
@@ -26,7 +35,7 @@ class CmsContentTest extends TestCase
         $role = Role::create([
             'organization_id' => $organization->id,
             'name' => 'CMS editor',
-            'key' => 'cms-editor',
+            'key' => $superAdmin ? 'super-admin' : 'cms-editor',
         ]);
         $role->permissions()->attach($permission);
         $user = User::factory()->create();
@@ -94,7 +103,7 @@ class CmsContentTest extends TestCase
         $organization = Organization::create(['name' => 'CMS org', 'slug' => 'cms-org']);
         $other = Organization::create(['name' => 'Other', 'slug' => 'other']);
         $user = $this->editor($organization);
-        $file = \Illuminate\Http\UploadedFile::fake()->create('hero.png', 100, 'image/png');
+        $file = UploadedFile::fake()->create('hero.png', 100, 'image/png');
 
         $this->actingAs($user)->post(route('organization.content.media.upload', $organization->slug), [
             'media' => $file,
@@ -213,7 +222,7 @@ class CmsContentTest extends TestCase
     {
         $organization = Organization::create(['name' => 'CMS org', 'slug' => 'cms-org']);
         $other = Organization::create(['name' => 'Other CMS org', 'slug' => 'other-cms-org']);
-        $user = $this->editor($organization);
+        $user = $this->editor($organization, true);
         $otherUser = User::factory()->create();
         $other->users()->attach($otherUser, ['role_id' => Role::create([
             'organization_id' => $other->id,
@@ -251,6 +260,7 @@ class CmsContentTest extends TestCase
             'organization_id' => $organization->id,
             'content_key' => 'theme.primary_color',
         ]);
+        $this->get(route('organization.dashboard', $organization->slug))->assertOk()->assertSee(asset('storage/'.$path), false);
         $this->actingAs($user)->post(route('organization.content.save', $organization->slug), [
             'branding' => ['logo' => 'storage/'.$foreignPath],
         ])->assertSessionHasErrors('branding.logo');

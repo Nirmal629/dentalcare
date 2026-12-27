@@ -16,6 +16,20 @@ class PatientCartTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_unlinked_patient_gets_guidance_without_access_to_cart_or_checkout(): void
+    {
+        $this->seed();
+        $user = User::whereEmail('patient@demo.test')->firstOrFail();
+        Patient::wherePortalUserId($user->id)->update(['portal_user_id' => null]);
+        $this->actingAs($user)->get(route('patient.cart'))->assertOk()
+            ->assertSee('Your patient profile needs to be linked')
+            ->assertSee(route('patient.home'), false);
+        $this->get(route('patient.orders.index'))->assertOk()->assertSee('Your patient profile needs to be linked');
+        $this->post(route('patient.cart'), ['product_id' => 1, 'quantity' => 1])->assertForbidden();
+        $this->post(route('patient.orders.store'), [])->assertForbidden();
+        $this->assertDatabaseCount('patient_orders', 0);
+    }
+
     public function test_cancel_and_expiry_each_restore_the_reservation_once(): void
     {
         $this->seed();

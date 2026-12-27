@@ -3,14 +3,15 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class User extends Authenticatable
 {
-    /** @use HasFactory<\Database\Factories\UserFactory> */
+    /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
     public function organizations(): BelongsToMany
@@ -31,6 +32,7 @@ class User extends Authenticatable
     public function isOrganizationSuperAdmin(int $organizationId): bool
     {
         $membership = $this->activeOrganizations()->where('organizations.id', $organizationId)->first();
+
         return $membership !== null && Role::query()->whereKey($membership->pivot->role_id)->where('key', 'super-admin')->where('organization_id', $organizationId)->exists();
     }
 
@@ -40,7 +42,8 @@ class User extends Authenticatable
 
         return $membership !== null && Role::query()
             ->whereKey($membership->pivot->role_id)
-            ->where(fn ($query) => $query->whereNull('organization_id')->orWhere('organization_id', $organizationId))
+            ->where('organization_id', $organizationId)
+            ->where('key', '<>', 'patient')
             ->whereHas('permissions', fn ($query) => $query->where('key', $permission))
             ->exists();
     }

@@ -44,6 +44,7 @@ class DatabaseSeeder extends Seeder
                         'role_id' => $superAdminRoleId,
                     ]);
                 }
+
                 return;
             }
             $grants = [
@@ -75,7 +76,7 @@ class DatabaseSeeder extends Seeder
                 $roles[$key] = DB::table('roles')->where(['organization_id' => $orgId, 'key' => $key])->value('id') ?: DB::table('roles')->insertGetId(['organization_id' => $orgId, 'name' => $name, 'key' => $key, 'is_system' => true, 'created_at' => now(), 'updated_at' => now()]);
             }
             foreach ($roles as $key => $roleId) {
-                foreach (($key === 'super-admin' ? $permissionIds : $permissionIds->only($grants[$key])) as $permissionId) {
+                foreach (($key === 'super-admin' ? $permissionIds : $permissionIds->filter(fn ($id, $permission) => in_array($permission, $grants[$key], true))) as $permissionId) {
                     DB::table('permission_role')->insertOrIgnore(['role_id' => $roleId, 'permission_id' => $permissionId]);
                 }
             }

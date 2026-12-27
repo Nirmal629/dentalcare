@@ -106,6 +106,10 @@ class OrganizationContentController extends Controller
             'visibility.*' => 'required|in:enabled,disabled',
         ]);
         $clinicId = $data['clinic_id'] ?? null;
+        if (array_key_exists('branding', $data) || in_array($data['content_key'] ?? '', ['site.logo', 'site.favicon', 'site.icon_192', 'site.apple_touch_icon', 'site.shortcut_icon'], true)) {
+            abort_unless($request->user()->isOrganizationSuperAdmin($organization->id), 403);
+            abort_if($clinicId, 422, 'Branding must be saved for the whole organization.');
+        }
         $membership = $organization->users()->whereKey($request->user()->id)->firstOrFail()->pivot;
         abort_unless(! $membership->clinic_id || (int) $membership->clinic_id === (int) ($clinicId ?? 0), 404);
         if ($clinicId) {

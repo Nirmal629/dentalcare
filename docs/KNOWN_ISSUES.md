@@ -32,3 +32,7 @@ Browser/mobile UAT and real concurrent MySQL submissions remain unverified. Exis
 
 ## Blog editorial limitations — 2026-12-27
 Local guide/article links and pages work, and staff can edit configured guide records in Website CMS → Homepage and articles. REQ-027 remains PARTIALLY IMPLEMENTED: the CMS does not provide the required Doctor draft → Super Admin review/approval → publish history workflow or dedicated article records. Website video publishing is separately managed under Workspace → Publishing; YouTube/Instagram outcomes are simulation-only. Authenticated editor browser UAT remains pending.
+2026-12-27 RBAC: broad built-in demo role over-grants repaired and audited; original source of existing grants remains unconfirmed. Patient staff-route bypass regression is covered. Authenticated multi-role sidebar browser UAT remains pending.
+
+## Patient cart missing profile — 2026-12-27
+Read-only local investigation confirmed the patient account in demo-endocare has zero linked patient profiles. `OrderController::context` used firstOrFail and returned an unexplained 404. Added a private patient-shop unavailable page with profile-linking guidance and dashboard return. GET cart/orders now show guidance; mutations remain forbidden (403), with no automatic linking or patient-data writes. Linked-patient cart behavior remains unchanged. Checkout for the reported account is BLOCKED until staff links the correct active patient profile within the assigned active clinic. Validation results recorded in TEST_RESULTS.md.

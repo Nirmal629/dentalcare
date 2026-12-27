@@ -87,3 +87,6 @@ PublicReviewController persists validated guest reviews to existing cms_reviews 
 
 ## Local website guides
 `HomeController` and `ContentPageController` pass configured/tenant guide datasets through `WebsiteGuideResolver`. Guide slugs resolve at `/blog/{slug}/`; old absolute guide URLs are mapped to tenant-local routes. The CMS homepage guides collection is a repeatable dataset. `NormalizeWebsiteGuides` updates an explicitly selected organization to fill article defaults and local paths without replacing unrelated homepage fields. Video publication uses the separate social workflow.
+
+## Shared organization logo — 2026-12-27
+Public header/footer/login already resolved published organization CMS branding. Shared dashboard layout now resolves the same database `site.logo` for every role. Follow-up manage/result screens use the shared database logo partial instead of a fixed image; result redirects preserve organization identity in the session. Missing logo falls back to organization identity without a config image. Logo/favicon save paths and branding revision rollback now require organization Super Admin; organization-wide branding cannot be saved under clinic scope. Website CMS ? Logo & colors provides the existing media picker; its save button is disabled for non-Super Admin editors. No schema or application-data modifications.

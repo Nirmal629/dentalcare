@@ -50,3 +50,9 @@
 | Replace patient header text controls with icons | VERIFIED | Added accessible dashboard and logout SVG icons with aria-label/title; desktop navigation and mobile header retain actions |
 | Homepage missing patient icons | COMPLETED | Replaced obsolete inline icon library with shared partial; Blade cache compiled |
 | Duplicate patient header controls | COMPLETED | Scoped responsive visibility overrides; Vite build passed |
+| RBAC over-grants and cross-page sidebar repair | IN PROGRESS | Local built-in role grants repaired with audit; server patient/staff boundary and consistent role navigation implemented; tests running |
+| RBAC repaired grant and authorization acceptance | VERIFIED | 34 tests / 313 assertions; local role grant read-back and six audit entries confirmed; browser UAT pending |
+| Patient cart unexplained 404 | COMPLETED | Missing patient-profile state now gives explicit guidance; mutations denied; no automatic patient linking |
+| Reported account checkout eligibility | BLOCKED | Account has no linked patient profile; staff must identify and link correct active patient profile |
+| Shared Super Admin managed organization logo | COMPLETED | Dashboards and follow-up pages use published CMS logo; save and revision restore enforce Super Admin; tests running |
+| Shared organization logo automated acceptance | VERIFIED | 37 tests / 254 assertions; final focused branding test 1 / 11; Blade cache, Pint and diff check passed; browser visual UAT pending |

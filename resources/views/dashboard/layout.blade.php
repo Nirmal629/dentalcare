@@ -4,14 +4,28 @@
 <body class="workspace-body dashboard-body">
     @include('partials.icon-library')
     @php
+        $dashboardBranding = app(\App\Services\CmsResolver::class)->resolve($organization)['branding'];
         $dashboardNavItems = $navItems ?? [];
-        if (empty($dashboardNavItems) || request()->routeIs('superadmin.dashboard')) {
+        $membership = auth()->user()->activeOrganizations()->whereKey($organization->id)->firstOrFail();
+        $workspaceRole = \App\Models\Role::whereKey($membership->pivot->role_id)->where('organization_id', $organization->id)->value('key');
+        if ($workspaceRole === 'patient') {
+            $dashboardNavItems = [['label' => 'Overview', 'url' => route('patient.home'), 'active' => request()->routeIs('patient.dashboard', 'patient.home')]];
+            foreach (['appointments' => 'Appointments', 'consultations' => 'Consultations', 'treatments' => 'Treatment history', 'prescriptions' => 'Prescriptions', 'invoices' => 'Invoices', 'products' => 'Products'] as $section => $label) {
+                $dashboardNavItems[] = ['label' => $label, 'url' => route('patient.section', $section), 'active' => request()->routeIs('patient.section') && request()->route('section') === $section];
+            }
+            $dashboardNavItems[] = ['label' => 'Orders', 'url' => route('patient.orders.index'), 'active' => request()->routeIs('patient.orders.*', 'patient.cart')];
+            $dashboardNavItems[] = ['label' => 'Public website', 'url' => route('home')];
+        } else {
             $isOrganizationSuperAdmin = auth()->user()->isOrganizationSuperAdmin($organization->id);
-            $overviewUrl = $isOrganizationSuperAdmin ? route('superadmin.dashboard') : route('organization.dashboard', $organization->slug);
+            $roleOverview = ['doctor' => 'doctor.home', 'front-desk' => 'frontdesk.dashboard', 'lead-executive' => 'lead.dashboard', 'seo-executive' => 'seo.dashboard', 'chartered-accountant' => 'accountant.dashboard'][$workspaceRole] ?? null;
+            $overviewUrl = $isOrganizationSuperAdmin ? route('superadmin.dashboard') : ($roleOverview ? route($roleOverview) : route('organization.dashboard', $organization->slug));
             $overviewActive = $isOrganizationSuperAdmin
                 ? request()->routeIs('superadmin.dashboard', 'organization.dashboard')
                 : request()->routeIs('organization.dashboard');
             $dashboardNavItems = [['label' => 'Overview', 'url' => $overviewUrl, 'active' => $overviewActive]];
+            if ($workspaceRole === 'doctor') {
+                $dashboardNavItems[] = ['label' => 'Waiting patients', 'url' => route('doctor.waiting'), 'active' => request()->routeIs('doctor.waiting')];
+            }
             foreach ([
                 ['permission' => 'clinics.manage', 'label' => 'Clinics', 'route' => 'organization.clinics.index', 'active' => 'organization.clinics.*', 'children' => [['label' => 'All clinics', 'route' => 'organization.clinics.index', 'active' => 'organization.clinics.*']]],
                 ['permission' => 'users.manage', 'label' => 'Users & roles', 'route' => 'organization.access.index', 'active' => 'organization.access.index', 'children' => [['label' => 'Users & roles', 'route' => 'organization.access.index', 'active' => 'organization.access.index'], ['label' => 'Security activity', 'route' => 'organization.access.audit', 'active' => 'organization.access.audit']]],
@@ -48,8 +62,12 @@
     @endphp
     <aside class="clinic-rail dashboard-sidebar-panel">
         <a class="clinic-brand" href="{{ route('home') }}">
-            <b>{{ mb_strtoupper(mb_substr($organization->name,0,2)) }}</b>
-            <span>{{ $organization->name }}<small>Dental workspace</small></span>
+            @if (!empty($dashboardBranding['logo']))
+                <img src="{{ asset($dashboardBranding['logo']) }}" alt="{{ $organization->name }}" style="display:block;width:100%;max-height:60px;object-fit:contain">
+            @else
+                <b>{{ mb_strtoupper(mb_substr($organization->name,0,2)) }}</b>
+                <span>{{ $organization->name }}<small>Dental workspace</small></span>
+            @endif
         </a>
         <nav aria-label="Dashboard navigation">
             @foreach(['Operations','Outreach','Products & billing','Administration'] as $group)

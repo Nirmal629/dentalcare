@@ -141,8 +141,8 @@
                     </div>
                 </div>
                 <div class="cms-save-bar">
-                    <p>Branding and theme colors are saved together.</p>
-                    <button class="desk-primary" type="submit">Save branding and colors</button>
+                    <p>One organization logo is shared by the website and all dashboards. Only Super Admin can change branding.</p>
+                    <button class="desk-primary" type="submit" @disabled(!auth()->user()->isOrganizationSuperAdmin($organization->id))>Save branding and colors</button>
                 </div>
             </form>
         </section>

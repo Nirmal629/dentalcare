@@ -21,7 +21,12 @@ class OrderController extends Controller
         $org = app('currentOrganization');
         $patient = Patient::whereOrganizationId($org->id)->wherePortalUserId(auth()->id())->whereStatus('active')
             ->when($org->pivot->clinic_id, fn ($q) => $q->whereClinicId($org->pivot->clinic_id))
-            ->whereHas('clinic', fn ($q) => $q->whereOrganizationId($org->id)->whereStatus('active'))->firstOrFail();
+            ->whereHas('clinic', fn ($q) => $q->whereOrganizationId($org->id)->whereStatus('active'))->first();
+
+        if (! $patient) {
+            abort(response()->view('patient.shop-unavailable', ['organization' => $org], request()->isMethodSafe() ? 200 : 403)
+                ->header('Cache-Control', 'private, no-store'));
+        }
 
         return [$org, $patient, "cart.$org->id.$patient->id.".auth()->id()];
     }
