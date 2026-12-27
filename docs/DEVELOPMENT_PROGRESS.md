@@ -219,3 +219,9 @@ Visitor review regression checkpoint: full suite passed 131 tests / 1,082 assert
 
 ### Local blog route and CMS guide continuation — 2026-12-27
 Configured two local article slugs and authored tenant-backed article bodies. Added GET `/blog/{slug}/`, resolver normalization for legacy absolute guide URLs, and `cms:normalize-guides` for targeted tenant data repair. Homepage/blog cards use local URLs. CMS guide records render as repeatable article fields. Publishing navigation identifies the video draft/review/publish section. Tests: 24 focused CMS/content/social tests passed with 246 assertions; local HTTP homepage, listing and both article pages returned 200; Blade cache, Pint and diff check passed. REQ-027 is still PARTIALLY IMPLEMENTED because Doctor draft and Super Admin article approval/history are not present. Social API publishing remains simulation-only. Authenticated CMS browser UAT pending.
+
+### Patient portal navigation — 2026-12-27
+The public header resolves the current website organization and links active patient members to `patient.dashboard`; guests see `patient.login`, while staff do not see a patient-only link. Patient dashboard already links back to `home`. Feature test: AuthenticationAndTenantRoutesTest passed 20/157. No database changes. Authenticated browser UAT not run in this phase.
+
+Patient navigation follow-up — 2026-12-27: changed public-header role detection to use the active membership selected by authentication rather than requiring a website-domain mapping. Added public header logout action (CSRF-protected POST /logout) for patients on desktop and mobile. Focused patient/staff test pair passed 2 / 27; Blade cache, Pint, Vite build and diff check passed.
+Patient header icon refinement — 2026-12-27: dashboard and logout controls now use custom dashboard/sign-out SVG icons with accessible names and titles. Patient feature test passed 1 / 17; Blade cache, Pint, direct Vite production build and diff check passed.

@@ -43,3 +43,10 @@
 | Local blog routes and tenant guide editing | COMPLETED | Added local article routes, guide repeater editor, canonical local links and targeted legacy tenant-data normalization command |
 | Local blog automated acceptance | VERIFIED | `php artisan test --filter='CmsContentTest|ContentPageTest|SocialPublishingTest'`: 24 passed / 246 assertions; direct HTTP homepage, listing and both article pages returned 200; Blade cache passed |
 | Full editorial workflow under REQ-027 | PARTIALLY IMPLEMENTED | Static tenant guides and CMS editing work; doctor draft, Super Admin approval, author/status/publication history and dedicated editorial records remain unimplemented |
+| Patient portal navigation between public site and dashboard | VERIFIED | Public header shows the patient dashboard link only for an active patient membership in the mapped website organization; guests keep the patient login link; patient dashboard already links back to the public website |
+| Patient portal navigation regression acceptance | VERIFIED | AuthenticationAndTenantRoutesTest: 20 passed / 157 assertions; includes guest/patient/staff visibility and both navigation directions |
+| Patient-facing dashboard and logout controls on public website | VERIFIED | Dashboard link now follows the active membership selected during login; patient-only public logout form added for desktop navigation and mobile header |
+| Patient public-header navigation regression | VERIFIED | Focused patient/staff tests: 2 passed / 27 assertions; logout route/action rendered for patient and not for staff; Blade, Pint and Vite build passed |
+| Replace patient header text controls with icons | VERIFIED | Added accessible dashboard and logout SVG icons with aria-label/title; desktop navigation and mobile header retain actions |
+| Homepage missing patient icons | COMPLETED | Replaced obsolete inline icon library with shared partial; Blade cache compiled |
+| Duplicate patient header controls | COMPLETED | Scoped responsive visibility overrides; Vite build passed |

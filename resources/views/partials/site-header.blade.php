@@ -1,4 +1,9 @@
 @php
+    $patientMembership = auth()->check() ? auth()->user()->activeOrganizations()->first() : null;
+    $patientPortalDashboardUrl = $patientMembership
+        && \App\Models\Role::query()->whereKey($patientMembership->pivot->role_id)->where('organization_id', $patientMembership->id)->where('key', 'patient')->exists()
+            ? route('patient.dashboard')
+            : null;
     $headerPhone = $clinic['phone'] ? preg_replace('/[^0-9+]/', '', $clinic['phone']) : null;
     $headerWhatsapp = $headerPhone ? 'https://wa.me/'.preg_replace('/\D/', '', $clinic['phone']) : null;
 @endphp
@@ -33,11 +38,17 @@
             <svg class="icon menu-open"><use href="#icon-menu"/></svg>
             <svg class="icon menu-close"><use href="#icon-close"/></svg>
         </button>
-        @guest
+        @if ($patientPortalDashboardUrl)
+            <a class="button button-small button-outline patient-portal-mobile" href="{{ $patientPortalDashboardUrl }}" aria-label="Patient dashboard" title="Patient dashboard"><svg class="icon" aria-hidden="true"><use href="#icon-dashboard"/></svg></a>
+            <form class="patient-logout-mobile" method="post" action="{{ route('logout') }}">
+                @csrf
+                <button class="button button-small button-outline" type="submit" aria-label="Log out" title="Log out"><svg class="icon" aria-hidden="true"><use href="#icon-logout"/></svg></button>
+            </form>
+        @elseif (auth()->guest())
             <a class="button button-small button-outline patient-portal-mobile" href="{{ route('patient.login') }}" aria-label="{{ data_get($siteCopy, 'shared.header.patient_portal_aria') }}">
                 {{ data_get($siteCopy, 'shared.header.patient_portal_short') }}
             </a>
-        @endguest
+        @endif
 
         <nav class="primary-navigation" id="primary-navigation" aria-label="{{ data_get($siteCopy, 'shared.header.navigation_aria') }}">
             @foreach (collect($navigation['primary'] ?? [])->sortBy('sort_order') as $item)
@@ -75,11 +86,17 @@
                     @endif
                 @endif
             @endforeach
-            @guest
+            @if ($patientPortalDashboardUrl)
+                <a href="{{ $patientPortalDashboardUrl }}" aria-label="Patient dashboard" title="Patient dashboard"><svg class="icon" aria-hidden="true"><use href="#icon-dashboard"/></svg></a>
+                <form class="patient-logout-nav" method="post" action="{{ route('logout') }}">
+                    @csrf
+                    <button type="submit" aria-label="Log out" title="Log out"><svg class="icon" aria-hidden="true"><use href="#icon-logout"/></svg></button>
+                </form>
+            @elseif (auth()->guest())
                 <a href="{{ route('patient.login') }}" aria-label="{{ data_get($siteCopy, 'shared.header.patient_portal_aria') }}">
                     {{ data_get($siteCopy, 'shared.header.patient_portal') }}
                 </a>
-            @endguest
+            @endif
         </nav>
 
         <a class="button button-small button-primary nav-cta" href="{{ $appointmentUrl ?? route('contact').'#appointment' }}">

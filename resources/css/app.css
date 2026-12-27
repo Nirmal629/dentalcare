@@ -85,6 +85,11 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .site-header { position: sticky; z-index: 50; top: 0; background: rgba(255,255,255,.96); border-bottom: 1px solid rgba(220,232,240,.85); backdrop-filter: blur(14px); }
 .nav-wrap { position: relative; display: flex; min-height: 84px; align-items: center; justify-content: space-between; gap: 18px; }
 .patient-portal-mobile { display: none; }
+.patient-logout-mobile { display: none; margin: 0; }
+.patient-logout-nav { margin: 0; }
+.patient-logout-nav button { padding: 0; color: #243f59; background: none; border: 0; font: inherit; font-size: 14px; font-weight: 650; cursor: pointer; }
+.patient-logout-nav button:hover, .patient-logout-nav button:focus-visible { color: var(--blue); }
+.patient-logout-nav .icon, .primary-navigation > a[aria-label="Patient dashboard"] .icon { width: 20px; height: 20px; vertical-align: middle; }
 .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--navy); }
 .brand-logo { display: block; width: min(240px, 22vw); height: auto; }
 .brand-mark { display: grid; width: 42px; height: 42px; place-items: center; color: #fff; background: linear-gradient(145deg, #0d81c7, #07558c); border-radius: 13px 13px 13px 5px; box-shadow: 0 7px 16px rgba(8, 118, 189, .2); }
@@ -350,6 +355,9 @@ button, a { -webkit-tap-highlight-color: transparent; }
     .nav-wrap { min-height: 64px; }
     .menu-toggle { display: flex; margin-left: auto; }
     .patient-portal-mobile { display: inline-flex; min-height: 38px; padding: 7px 9px; font-size: 11px; white-space: nowrap; }
+    .patient-logout-mobile { display: inline-flex; }
+    .patient-logout-mobile .button { min-height: 38px; padding: 7px 9px; font-size: 11px; white-space: nowrap; }
+    .patient-portal-mobile .icon, .patient-logout-mobile .icon { width: 18px; height: 18px; }
     .menu-toggle.is-open .menu-open { display: none; }
     .menu-toggle.is-open .menu-close { display: block; }
     .primary-navigation { position: absolute; top: calc(100% + 1px); right: 0; left: 0; display: none; align-items: stretch; gap: 0; padding: 10px 18px 18px; background: #fff; border-bottom: 1px solid var(--line); box-shadow: 0 18px 28px rgba(8,41,74,.09); }
@@ -1851,3 +1859,13 @@ body { background:#fbfcfa; color:#173d39; }
 @media(max-width:1000px){.cms-media-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cms-tabs{gap:6px}.cms-tab{padding-inline:10px}}
 @media(max-width:700px){.cms-workspace-heading{align-items:flex-start;flex-direction:column}.cms-editor-panel{padding:13px}.cms-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.cms-tab{white-space:normal}.cms-form-grid,.cms-visibility-form{grid-template-columns:1fr}.cms-field-wide,.cms-object-fields,.cms-repeater,.cms-object-section,.cms-brand-field,.cms-settings-grid{grid-column:1}.cms-save-bar{align-items:stretch;flex-direction:column}.cms-save-bar .desk-primary{width:100%}.cms-visibility-card{align-items:flex-start;flex-direction:column}.cms-media-grid{grid-template-columns:1fr}.cms-section-heading{flex-direction:column}}
 .brand-loader-name{max-width:90px;color:#dff8ee;font-size:12px;font-weight:800;line-height:1.2;text-align:center}.footer-logo-wrap>strong{color:#fff;font-size:20px;line-height:1.2}
+
+/* Keep the mobile patient shortcut out of the desktop navigation. */
+@media (min-width: 801px) {
+    .site-header .patient-portal-mobile,
+    .site-header .patient-logout-mobile { display: none; }
+}
+@media (max-width: 800px) {
+    .site-header .primary-navigation > a[aria-label="Patient dashboard"],
+    .site-header .primary-navigation > .patient-logout-nav { display: none; }
+}

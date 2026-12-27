@@ -2,12 +2,16 @@
 
 namespace Tests\Feature;
 
+use App\Models\Clinic;
 use App\Models\Organization;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Notification;
+use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
 class AuthenticationAndTenantRoutesTest extends TestCase
@@ -32,20 +36,24 @@ class AuthenticationAndTenantRoutesTest extends TestCase
         $url = route('organization.access.users.store', $organization->slug);
         $payload = ['name' => 'Doctor One', 'email' => 'one@example.test', 'password' => 'Strong-Password-123', 'password_confirmation' => 'Strong-Password-123', 'role_id' => $doctorRole->id, 'clinic_id' => $clinic->id];
         $this->actingAs($admin)->post($url, $payload)->assertRedirect();
-        $payload['name'] = 'Doctor Two'; $payload['email'] = 'two@example.test'; $this->post($url, $payload)->assertRedirect();
-        $payload['name'] = 'Doctor Three'; $payload['email'] = 'three@example.test'; $this->post($url, $payload)->assertStatus(422);
-        $this->assertSame(2, $organization->users()->wherePivot('clinic_id', $clinic->id)->where('roles.key', 'doctor')->join('roles','roles.id','=','organization_user.role_id')->count());
+        $payload['name'] = 'Doctor Two';
+        $payload['email'] = 'two@example.test';
+        $this->post($url, $payload)->assertRedirect();
+        $payload['name'] = 'Doctor Three';
+        $payload['email'] = 'three@example.test';
+        $this->post($url, $payload)->assertStatus(422);
+        $this->assertSame(2, $organization->users()->wherePivot('clinic_id', $clinic->id)->where('roles.key', 'doctor')->join('roles', 'roles.id', '=', 'organization_user.role_id')->count());
     }
 
     public function test_reset_requests_are_generic_and_expired_tokens_cannot_change_passwords(): void
     {
         [, $user] = $this->makeMember();
-        \Illuminate\Support\Facades\Notification::fake();
+        Notification::fake();
         foreach ([$user->email, 'missing@example.test', $user->email] as $email) {
             $this->post('/forgot-password', compact('email'))->assertSessionHasNoErrors()
                 ->assertSessionHas('status', 'If the account exists, a reset link has been sent.');
         }
-        $token = \Illuminate\Support\Facades\Notification::sent($user, \Illuminate\Auth\Notifications\ResetPassword::class)->first()->token;
+        $token = Notification::sent($user, ResetPassword::class)->first()->token;
         $this->travel(config('auth.passwords.users.expire') + 1)->minutes();
         $this->post('/reset-password', [
             'email' => $user->email, 'token' => $token,
@@ -62,6 +70,7 @@ class AuthenticationAndTenantRoutesTest extends TestCase
             ->assertRedirect(route('superadmin.dashboard'));
         $this->assertAuthenticatedAs($user);
         $this->get(route('organization.dashboard', $organization->slug))->assertOk()->assertSee($organization->name);
+        $this->get(route('home'))->assertOk()->assertDontSee('Patient dashboard')->assertDontSee('Patient portal');
     }
 
     public function test_seeded_front_desk_can_open_the_appointment_request_queue(): void
@@ -118,10 +127,19 @@ class AuthenticationAndTenantRoutesTest extends TestCase
             ->assertOk()
             ->assertSee('Patient portal')
             ->assertSee('Your clinic must set up your patient account first.');
+        $this->get(route('home'))->assertOk()->assertSee(route('patient.login'), false)->assertDontSee('Patient dashboard');
 
         $this->post(route('login.store'), ['email' => $user->email, 'password' => 'correct-password'])
             ->assertRedirect(route('patient.dashboard'));
-        $this->get(route('patient.dashboard'))->assertOk()->assertSee('Your care');
+        $this->get(route('home'))->assertOk()
+            ->assertSee(route('patient.dashboard'), false)
+            ->assertSee('aria-label="Patient dashboard"', false)
+            ->assertSee(route('logout'), false)
+            ->assertSee('aria-label="Log out"', false);
+        $this->get(route('patient.dashboard'))->assertOk()
+            ->assertSee('Your care')
+            ->assertSee(route('home'), false)
+            ->assertSee('Public website');
     }
 
     public function test_invalid_credentials_are_rejected_and_guest_cannot_open_workspace(): void
@@ -193,7 +211,7 @@ class AuthenticationAndTenantRoutesTest extends TestCase
         $this->actingAs($admin)->post(route('organization.access.roles.store', $organization->slug), [
             'name' => 'Front Desk', 'key' => 'front-desk', 'permissions' => [$permission->id],
         ])->assertRedirect();
-        $role = \App\Models\Role::where('organization_id', $organization->id)->where('key', 'front-desk')->firstOrFail();
+        $role = Role::where('organization_id', $organization->id)->where('key', 'front-desk')->firstOrFail();
 
         $this->post(route('organization.access.users.store', $organization->slug), [
             'name' => 'Synthetic Staff', 'email' => 'staff@example.test', 'password' => 'long-test-password',
@@ -219,7 +237,7 @@ class AuthenticationAndTenantRoutesTest extends TestCase
     public function test_super_admin_membership_cannot_be_limited_to_one_clinic(): void
     {
         [$organization, $admin, $role] = $this->makeMember();
-        $clinic = \App\Models\Clinic::create([
+        $clinic = Clinic::create([
             'organization_id' => $organization->id,
             'name' => 'Synthetic Clinic',
             'slug' => 'synthetic-clinic',
@@ -304,7 +322,7 @@ class AuthenticationAndTenantRoutesTest extends TestCase
         $this->getJson(route('organization.dashboard', $org->slug))->assertForbidden();
         $setup = $this->get('/account/mfa')->assertOk();
         $secret = $setup->viewData('secret');
-        $code = (new \PragmaRX\Google2FA\Google2FA())->getCurrentOtp($secret);
+        $code = (new Google2FA)->getCurrentOtp($secret);
         $response = $this->post('/account/mfa', compact('code'))->assertOk();
         $codes = $response->viewData('codes');
         $this->assertCount(8, $codes);

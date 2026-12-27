@@ -258,3 +258,14 @@ Direct HTTP check after the migration: PowerShell `Invoke-WebRequest http://127.
 - Direct local HTTP checks: `/`, `/blog/`, `/blog/how-to-fix-gap-between-teeth/`, `/blog/how-to-choose-the-best-dental-clinic-in-lucknow/`: all **200**.
 - `php artisan view:cache`: passed. Changed-file Pint: passed. `git diff --check`: passed.
 - Full test suite and authenticated CMS browser UAT were not run for this change. REQ-027 editorial lifecycle remains partial; live YouTube/Instagram adapters remain unavailable.
+
+## Patient portal navigation — 2026-12-27
+- `php artisan test --filter=AuthenticationAndTenantRoutesTest`: **20 passed / 157 assertions / 0 failures**. Covers guest login link, patient dashboard link after authentication, return-to-public-site link, and staff exclusion.
+- Public-page regressions and Blade cache validation are recorded after completion.
+- No schema or application database changes.
+- `php artisan test --filter='ContentPageTest|CmsContentTest'`: **20 passed / 184 assertions / 0 failures**.
+- Final patient/staff navigation rerun after guest-only visibility refinement: **2 passed / 25 assertions**.
+- `php artisan view:cache`: passed; Pint passed; `git diff --check`: passed.
+
+Patient navigation follow-up: focused `test_patient_portal_login_opens_the_patient_dashboard|test_valid_login_opens_only_an_active_organization_workspace` passed **2 tests / 27 assertions**. The patient response includes dashboard and logout links; staff response excludes patient-only controls. `php artisan view:cache`, Pint, direct Vite production build and diff check passed.
+Patient header icon refinement: `php artisan test --filter=test_patient_portal_login_opens_the_patient_dashboard` passed **1 test / 17 assertions**. Blade cache, Pint, Vite build and diff check passed.

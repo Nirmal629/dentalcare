@@ -155,3 +155,13 @@ Cause: ten additive Laravel migrations were pending in local MySQL; the last mig
 COMPLETED: home and blog guide cards now point to local article routes, two article detail pages render locally, existing tenant guide records can be normalized with `cms:normalize-guides`, and the CMS homepage guides repeater renders editable title/body/author/date/slug/url fields. CMS dashboard links to Publishing for approved video management.
 VERIFIED: focused suite 24 passed / 246 assertions; direct HTTP returned 200 for homepage, blog and both local article routes; Blade cache passed; changed PHP formatting and diff check passed.
 PARTIALLY IMPLEMENTED: REQ-027 asks for Doctor drafts and Super Admin editorial approval/publication history. Current static tenant guide CMS has no dedicated editorial lifecycle or doctor-author RBAC; do not claim full REQ-027. External YouTube/Instagram publishing remains simulation-only. Authenticated CMS browser UAT is pending.
+
+## Patient portal navigation — 2026-12-27
+VERIFIED: the public site header now presents Patient dashboard to an authenticated user with an active patient membership in the current website organization. Guests retain Patient portal ? login; other roles do not see the patient dashboard shortcut. The patient dashboard already includes Public website in its navigation.
+Validation: `php artisan test --filter=AuthenticationAndTenantRoutesTest` passed 20 tests / 157 assertions, including login redirect, patient header/dashboard links and staff exclusion. Public regressions and template checks are running. No schema or database changes.
+Public page regression: CmsContentTest + ContentPageTest 20 passed / 184 assertions. After refining mobile/nav visibility so only guests and patient members see portal actions, the two focused patient/staff navigation tests passed 2/25; Blade cache, Pint and diff check passed.
+
+Patient follow-up: corrected patient shortcut detection to use the same first active organization membership used by the login redirect; added CSRF-protected public-header Log out form for desktop and mobile patient navigation. Focused tests: 2 passed / 27 assertions. Blade cache, Pint, Vite production build and diff check passed. No database changes.
+Patient header refinement: replaced “Patient dashboard” and “Log out” text with dashboard-grid and sign-out icons. Both remain labeled for screen readers and have title tooltips. Patient-header test passed 1/17; Blade cache, Pint, Vite production build and diff check passed.
+Homepage now uses the shared icon library containing dashboard and logout symbols, fixing empty patient icon controls.
+Corrected responsive visibility of patient dashboard/logout controls so each appears once. Production assets rebuilt successfully.
