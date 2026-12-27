@@ -17,11 +17,15 @@
             $dashboardNavItems[] = ['label' => 'Public website', 'url' => route('home')];
         } else {
             $isOrganizationSuperAdmin = auth()->user()->isOrganizationSuperAdmin($organization->id);
-            $roleOverview = ['doctor' => 'doctor.home', 'front-desk' => 'frontdesk.dashboard', 'lead-executive' => 'lead.dashboard', 'seo-executive' => 'seo.dashboard', 'chartered-accountant' => 'accountant.dashboard'][$workspaceRole] ?? null;
-            $overviewUrl = $isOrganizationSuperAdmin ? route('superadmin.dashboard') : ($roleOverview ? route($roleOverview) : route('organization.dashboard', $organization->slug));
-            $overviewActive = $isOrganizationSuperAdmin
-                ? request()->routeIs('superadmin.dashboard', 'organization.dashboard')
-                : request()->routeIs('organization.dashboard');
+            $roleOverviewRoutes = [
+                'doctor' => ['doctor.home', 'doctor.dashboard'],
+                'front-desk' => ['frontdesk.dashboard', 'frontdesk.home'],
+                'lead-executive' => ['lead.dashboard', 'lead.home'],
+                'seo-executive' => ['seo.dashboard', 'seo.home'],
+                'chartered-accountant' => ['accountant.dashboard', 'accountant.home'],
+            ][$workspaceRole] ?? [];
+            $overviewUrl = $isOrganizationSuperAdmin ? route('superadmin.dashboard') : ($roleOverviewRoutes ? route($roleOverviewRoutes[0]) : route('organization.dashboard', $organization->slug));
+            $overviewActive = request()->routeIs('organization.dashboard', ...($isOrganizationSuperAdmin ? ['superadmin.dashboard', 'superadmin.home'] : $roleOverviewRoutes));
             $dashboardNavItems = [['label' => 'Overview', 'url' => $overviewUrl, 'active' => $overviewActive]];
             if ($workspaceRole === 'doctor') {
                 $dashboardNavItems[] = ['label' => 'Waiting patients', 'url' => route('doctor.waiting'), 'active' => request()->routeIs('doctor.waiting')];

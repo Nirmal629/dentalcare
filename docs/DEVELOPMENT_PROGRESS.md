@@ -1,5 +1,9 @@
 # Development Progress
 
+## Payment closing and sampled role UAT — 2026-12-27
+
+Closed-day guards coordinate cash receipt, product sale and refund writes with the clinic row lock; duplicate/future closes and blocked postings return visible validation errors. Closure is audited; billing fallback is aligned with the counter. Staff dashboard Overview state and accountant day-close control visibility were corrected. Affected isolated SQLite suites: **47 passed / 485 assertions**; full suite **147 passed / 1,258 assertions**. Synthetic browser UAT verified a zero day close, blocked cash/sale with visible messages and unchanged ledger/stock; refund denial was automated, not browser-tested. Seven roles had sampled permitted/forbidden routes checked, not exhaustive action or tenant acceptance. MySQL concurrent closing/posting and historical timezone reconciliation remain open, so financial close is not production-verified.
+
 ## REQ-029/030 approved video publishing workflow — 2026-12-27
 
 Added private tenant/clinic-scoped reel drafts, rights confirmation, an explicit separate-author approval gate, and per-target publication status/attempt/audit history. Approved content fans out to YouTube, Instagram and the website. The central integration manager controls YouTube/Instagram simulation, which records synthetic provider outcomes only; no external APIs or publication are called. The website copies approved media to public storage and exposes only completed website targets through the tenant blog list/detail. Duplicate publication requests are idempotent and target retry is isolated.
@@ -235,3 +239,11 @@ Read-only local investigation confirmed the patient account in demo-endocare has
 
 ## Shared organization logo � 2026-12-27
 Public header/footer/login already resolved published organization CMS branding. Shared dashboard layout now resolves the same database `site.logo` for every role. Follow-up manage/result screens use the shared database logo partial instead of a fixed image; result redirects preserve organization identity in the session. Missing logo falls back to organization identity without a config image. Logo/favicon save paths and branding revision rollback now require organization Super Admin; organization-wide branding cannot be saved under clinic scope. Website CMS ? Logo & colors provides the existing media picker; its save button is disabled for non-Super Admin editors. No schema or application-data modifications.
+
+## User management and patient registration — 2026-12-27
+
+Fixed nullable clinic scope for user creation/editing and exposed the actual organization membership role ID to the patient edit form. Public registration is mapped to the request host and only permits active clinics; it creates a patient-only membership, new linked profile and audit record without automatically merging an existing clinical record. Super Admin user operations preserve history and guard last-admin/self-deactivation and cross-organization identity changes.
+
+Automated acceptance: focused authentication/registration suite **30 passed / 222 assertions**; final serial full suite **144 passed / 1,183 assertions / 0 failures** on isolated in-memory SQLite. Pint, Blade cache and diff check passed. Isolated browser UAT passed synthetic registration/login, staff settings denial (403), linked-account identity edit and deactivate/reactivate. Sessions were signed out and only the named temporary SQLite DB was removed.
+
+The mapped local website still needs an authorized administrator to activate/configure a clinic before public signup is available there. No application DB change or real patient record was used. Account deletion remains unavailable; deactivation retains history. This does not close other source requirements or broad role-by-role UAT.

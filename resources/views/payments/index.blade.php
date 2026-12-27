@@ -6,15 +6,18 @@
 <p><a class="button button-secondary button-small" href="{{ route('product-invoices.index', $organization->slug) }}">Product sales and invoices</a></p>
 @if(session('status'))<p role="status">{{ session('status') }}</p>@endif
 @if($errors->any())<p class="workspace-error" role="alert">{{ $errors->first() }}</p>@endif
-@if($clinics->isNotEmpty())
+@php($canClosePaymentDay = auth()->user()->hasPermissionInOrganization('payments.collect', $organization->id))
+@if($clinics->isNotEmpty() && ($canClosePaymentDay || $closings->isNotEmpty()))
 <section class="dashboard-card admin-section">
-    <div class="dashboard-card-heading"><div><p class="eyebrow">Daily control</p><h2>Close payment day</h2></div><span>Locks the clinic totals for reconciliation.</span></div>
+    <div class="dashboard-card-heading"><div><p class="eyebrow">Daily control</p><h2>{{ $canClosePaymentDay ? 'Close payment day' : 'Payment day closings' }}</h2></div><span>{{ $canClosePaymentDay ? 'Locks the clinic totals for reconciliation.' : 'Clinic totals recorded for reconciliation.' }}</span></div>
+    @if($canClosePaymentDay)
     <form method="post" action="{{ route('payments.day-close', $organization->slug) }}" class="lead-assign-form">
         @csrf
         <label>Clinic <select name="clinic_id" required>@foreach($clinics as $clinic)<option value="{{ $clinic->id }}">{{ $clinic->name }}</option>@endforeach</select></label>
-        <label>Closing date <input type="date" name="closing_date" value="{{ $day->toDateString() }}" max="{{ now()->toDateString() }}" required></label>
+        <label>Closing date <input type="date" name="closing_date" value="{{ $day->toDateString() }}" max="{{ now($zone)->toDateString() }}" required></label>
         <button class="button button-primary button-small" type="submit">Close and record totals</button>
     </form>
+    @endif
     @if($closings->isNotEmpty())
         <div class="audit-table-wrap"><table class="audit-table admin-table"><thead><tr><th>Date</th><th>Clinic</th><th>Cash</th><th>Gateway</th><th>Products</th><th>Refunds</th><th>Combined</th></tr></thead><tbody>
         @foreach($closings as $closing)<tr><td>{{ $closing->closing_date }}</td><td>{{ optional($clinics->firstWhere('id', $closing->clinic_id))->name ?? 'Clinic' }}</td><td>INR {{ number_format($closing->cash_paise / 100, 2) }}</td><td>INR {{ number_format($closing->gateway_paise / 100, 2) }}</td><td>INR {{ number_format($closing->product_paise / 100, 2) }}</td><td>INR {{ number_format($closing->refund_paise / 100, 2) }}</td><td><strong>INR {{ number_format($closing->combined_paise / 100, 2) }}</strong></td></tr>@endforeach

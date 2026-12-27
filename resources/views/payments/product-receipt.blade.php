@@ -2,6 +2,7 @@
 @section('title', 'Product invoice')
 @section('heading', 'Product invoice')
 @section('content')
+@if($errors->any())<p role="alert" class="workspace-error">{{ $errors->first() }}</p>@endif
 <section class="dashboard-card admin-section">
     <p class="eyebrow">Invoice {{ $invoice->reference }}</p>
     <h2>{{ $invoice->product_name }}</h2>

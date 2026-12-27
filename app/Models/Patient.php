@@ -8,9 +8,20 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Patient extends Model
 {
-    protected $fillable = ['organization_id', 'clinic_id', 'patient_number', 'full_name', 'phone', 'email', 'status'];
+    protected $fillable = ['organization_id', 'clinic_id', 'patient_number', 'portal_user_id', 'full_name', 'phone', 'email', 'status'];
 
-    public function organization(): BelongsTo { return $this->belongsTo(Organization::class); }
-    public function clinic(): BelongsTo { return $this->belongsTo(Clinic::class); }
-    public function appointmentRequests(): HasMany { return $this->hasMany(AppointmentRequest::class); }
+    public function organization(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class);
+    }
+
+    public function clinic(): BelongsTo
+    {
+        return $this->belongsTo(Clinic::class);
+    }
+
+    public function appointmentRequests(): HasMany
+    {
+        return $this->hasMany(AppointmentRequest::class);
+    }
 }

@@ -26,6 +26,10 @@
                 <label>{{ $isPatientPortal ? data_get($siteCopy, 'shared.patient_portal_login.password_label') : 'Password' }}<input type="password" name="password" autocomplete="current-password" required></label>
                 <a href="{{ route('password.request') }}">{{ $isPatientPortal ? data_get($siteCopy, 'shared.patient_portal_login.forgot_password') : 'Forgot password?' }}</a>
                 <button class="button button-primary" type="submit">{{ $isPatientPortal ? data_get($siteCopy, 'shared.patient_portal_login.submit') : 'Sign in' }}</button>
+                @if ($isPatientPortal)
+                    @if (session('status')) <p role="status">{{ session('status') }}</p> @endif
+                    <p>New to the patient portal? <a href="{{ route('patient.register') }}">Create an account</a></p>
+                @endif
             </form>
         </section>
         <p class="workspace-footnote">{{ $isPatientPortal ? data_get($siteCopy, 'shared.patient_portal_login.account_note') : 'If you need access, contact your organization administrator.' }}</p>

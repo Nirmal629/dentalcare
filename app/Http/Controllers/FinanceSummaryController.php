@@ -11,7 +11,7 @@ class FinanceSummaryController extends Controller
     public function index(Request $request, Organization $organization)
     {
         $request->validate(['date'=>'nullable|date_format:Y-m-d']);
-        $zone = data_get($organization->settings,'billing_timezone',config('app.timezone'));
+        $zone = data_get($organization->settings,'billing_timezone','Asia/Kolkata');
         $day = CarbonImmutable::parse($request->input('date') ?: 'today',$zone)->startOfDay();
         $clinic = $organization->users()->whereKey($request->user()->id)->firstOrFail()->pivot->clinic_id;
         $scope = fn ($table) => DB::table($table)->where('organization_id',$organization->id)

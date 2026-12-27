@@ -1,5 +1,12 @@
 ﻿# Current Workflow Test Cases
 
+## Payment close and RBAC regression — 2026-12-27
+
+- A closed billing day rejects new cash receipts, cash product invoices and cash refunds without changing ledger, invoice status or stock; matching prior receipt/sale replays remain idempotent.
+- Future and duplicate closes show validation errors; the close is audited; the next open local day permits posting. Browser forms show the error and JSON returns validation details.
+- Overview is current on each staff dashboard and alias; users lacking `payments.collect` cannot close a day or see its form.
+- Sequential SQLite cases passed. Concurrent MySQL close/post, historical timezone reconciliation and exhaustive browser RBAC are not verified.
+
 ## Public CMS content tests — 2026-12-27
 
 - Organization CMS presents labeled fields, collapsible groups and add/remove repeaters rather than raw website JSON.
@@ -71,5 +78,15 @@ REQ-021 ProductCatalogueTest checks tenant totals, unavailable SKU search, secon
 ## Visitor review acceptance cases — 2026-12-27
 
 VisitorReviewTest exercises private-by-default submissions, host-based tenant binding despite forged fields, validation/length/rating bounds, consent acceptance/refusal, honeypot, identical retries, HTTP 429 throttling, inactive/unmapped hosts, admin listing, approve/publish/hide/reject transitions, actual rating/name display, audit persistence, anonymous/non-member/no-permission denial, organization and clinic isolation, invalid publication states, escaped script markup, and other-tenant public review exclusion. Isolated in-memory SQLite only. Real concurrent MySQL execution and browser/viewport checks remain pending.
+
+## User management and patient registration — 2026-12-27
+
+- Public registration resolves the organization from the request host and only presents active clinics from that organization.
+- Registration rejects duplicate email, invalid clinic IDs, a clinic belonging to another tenant, and unavailable registration configuration; valid registration creates a patient-only membership, linked patient profile and audit record.
+- Patient login opens the patient portal; direct staff settings access returns 403 even if patient role permissions are accidentally over-granted.
+- Super Admin membership edits preserve the patient's role/clinic, synchronize linked patient identity fields, clear verification when email changes, and reject shared-account identity edits.
+- Staff account creation/editing handles omitted clinic scope as organization-wide; clinic-scoped doctor capacity, organization scope and role ownership are enforced.
+- Self-deactivation and removal/deactivation of the final active Super Admin are rejected. Deactivate/reactivate retains account/history and writes audit events.
+- `php artisan test --filter="AuthenticationAndTenantRoutesTest|PatientRegistrationTest"`: 30 passed / 222 assertions. Final serial full suite: 144 passed / 1,183 assertions / 0 failures. Browser UAT exercised synthetic registration/login, staff-route denial, identity edit and deactivate/reactivate on isolated SQLite; no live provider call or real patient record.
 
 RBAC repair validation — 2026-12-27: `php artisan test --filter='AuthenticationAndTenantRoutesTest|PatientDirectoryTest|ProductOrderTest'` ran 34 tests / 313 assertions, all passed, 0 failures. Matched suites were AuthenticationAndTenantRoutesTest and PatientDirectoryTest; no ProductOrderTest suite was present/matched. Tests use forced SQLite :memory: from phpunit.xml. Adversarial patient with every staff grant is denied staff products/sales/payments/access/CMS routes; Front Desk product-sales navigation excludes clinic/user administration. Existing role dashboards, tenant boundaries, linked patient billing, simulated checkout and accountant export cases passed. Blade cache, changed PHP Pint and git diff check passed. Local MySQL read-back: Super Admin 23, Front Desk 11, Doctor 3, Lead Executive 2, SEO Executive 2, Accountant 2, Patient 0 grants; six repair audit entries. No full-suite or browser UAT claimed. Exact next acceptance step: refresh patient dashboard, try direct staff-sales URL (403), and navigate staff modules to inspect consistent sidebars in browser.

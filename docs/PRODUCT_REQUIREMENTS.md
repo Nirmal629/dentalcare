@@ -377,3 +377,11 @@ Acceptance: validate inputs and consent; derive organization from website host; 
 
 
 REQ-027 current implementation note (2026-12-27): Homepage and blog guide links resolve to local tenant-backed article pages, and configured guides are editable in Website CMS ? Homepage and articles. The required Doctor draft and Super Admin approval/publication history workflow remains open; status stays PARTIALLY IMPLEMENTED.
+
+## Patient registration and account management — owner-requested cross-cutting scope
+
+This supplementary request does not add or renumber any source requirement. A guest should be able to create a patient portal account on the website for a host-mapped organization with an active clinic, then sign in and access only their own linked patient portal. Registration must validate tenant and clinic scope, create a patient-only membership and a new linked profile, and never silently merge with an existing clinical record.
+
+Organization Super Admins need organization-scoped user/role administration. Identity and membership edits must preserve linked profile consistency, protect the last active Super Admin, prevent self-deactivation, audit changes, and retain clinical, financial and audit history when access is revoked. Patient role/clinic access remains managed through patient-profile linking. Hard deletion is not provided for linked/historical accounts.
+
+Verified with synthetic isolated SQLite feature and browser UAT. Registration, patient sign-in, patient-to-staff 403, Super Admin identity edit and deactivation/reactivation passed. The mapped local website still requires an authorized administrator to configure an active clinic before public signup is available there; clinic-owner acceptance and broader role-by-role browser UAT remain pending.

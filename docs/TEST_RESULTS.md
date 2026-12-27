@@ -4,6 +4,14 @@ Date: 2026-12-25 (Asia/Calcutta)
 
 Current results are recorded first. Older sections are checkpoint history; the former direct Razorpay sandbox checkout/reconciliation behavior was removed on 2026-12-27 and is not current.
 
+## Payment closing and sampled role UAT — 2026-12-27
+
+- `php artisan test --filter='ProductCatalogueTest|AuthenticationAndTenantRoutesTest|PatientDirectoryTest'` — **47 passed / 485 assertions / 0 failures** with in-memory SQLite. Covers new posting rejection, no financial/stock mutation, existing-payment/sale replay, duplicate/future closes, timezone boundary and next-day recovery; browser-form and JSON validation; navigation state and day-close permission.
+- Full `php artisan test` after the feedback changes: **147 passed / 1,258 assertions / 0 failures**. `php artisan view:cache`, selected changed-file Pint, PHP syntax checks and `git diff --check` passed.
+- Isolated synthetic browser UAT sampled allowed and forbidden routes for all seven roles; it does not cover every role action or tenant boundary. Doctor Overview/alias and Waiting active states, and accountant/Front Desk day-close visibility, were checked.
+- Front Desk closed a synthetic zero-total day, then attempted a cash receipt and product sale. Both returned to their screens showing the error; read-only SQLite checks found 0 receipts, 0 invoices, 0 stock movements, stock 10, and one zero-total closing. Refund denial and its rendered error were tested automatically, not in the browser. The browser was signed out, port 8205 stopped, and only the named synthetic SQLite database was removed.
+- MySQL simultaneous close/post races, historical timezone reconciliation, exhaustive RBAC UAT and clinic-owner acceptance remain unverified. No configured database or live provider was used.
+
 ## CMS save 404 repair — 2026-12-27
 
 - Read-only inspection of the configured local database found the `demo-endocare` Super Admin still had `clinic_id = 1`, despite the existing seeder repair that makes this role organization-wide. Ran `php artisan db:seed --class=DatabaseSeeder` in `APP_ENV=local`; a follow-up read confirmed `clinic_id = null`.
@@ -249,7 +257,7 @@ Browser acceptance, MySQL contention, production scheduler execution, live deliv
 - `npm run build`: failed at launcher with `EPERM` while resolving the sandbox-inaccessible user profile directory. `node node_modules/vite/bin/vite.js build`: passed, 62 modules transformed (also rerun after CSS wrapping changes).
 - `git -c safe.directory=C:/xampp/htdocs/dental diff --check`: passed. Git was invoked with a per-command safe-directory override because the sandbox account differs from repository ownership; no global Git configuration was changed.
 - Database tests forced isolated SQLite `:memory:` in phpunit.xml. No migration, seed or direct mutation was run against the application database. No external provider requests or production deployment.
-- Browser/mobile UAT: not executed; no browser tool available. Real MySQL concurrent-load validation and product-owner acceptance remain pending. No critical defect remains known in the automated visitor workflow.
+- Visitor-review browser/mobile UAT was completed in a later isolated session and is documented below. Real MySQL concurrent-load validation and product-owner acceptance remain pending. No critical defect remains known in the automated visitor workflow.
 
 Direct HTTP check after the migration: PowerShell `Invoke-WebRequest http://127.0.0.1:8000/blog` returned HTTP 200 and rendered the blog latest-content section. Regression command `php artisan test --filter=ContentPageTest`: 5 passed / 94 assertions / 0 failed. `php artisan view:cache` passed. Migration status showed no pending migrations. The local reported endpoint is restored.
 
@@ -273,3 +281,30 @@ Patient header icon refinement: `php artisan test --filter=test_patient_portal_l
 RBAC repair validation — 2026-12-27: `php artisan test --filter='AuthenticationAndTenantRoutesTest|PatientDirectoryTest|ProductOrderTest'` ran 34 tests / 313 assertions, all passed, 0 failures. Matched suites were AuthenticationAndTenantRoutesTest and PatientDirectoryTest; no ProductOrderTest suite was present/matched. Tests use forced SQLite :memory: from phpunit.xml. Adversarial patient with every staff grant is denied staff products/sales/payments/access/CMS routes; Front Desk product-sales navigation excludes clinic/user administration. Existing role dashboards, tenant boundaries, linked patient billing, simulated checkout and accountant export cases passed. Blade cache, changed PHP Pint and git diff check passed. Local MySQL read-back: Super Admin 23, Front Desk 11, Doctor 3, Lead Executive 2, SEO Executive 2, Accountant 2, Patient 0 grants; six repair audit entries. No full-suite or browser UAT claimed. Exact next acceptance step: refresh patient dashboard, try direct staff-sales URL (403), and navigate staff modules to inspect consistent sidebars in browser.
 Patient cart missing-profile repair: php artisan test --filter=PatientCartTest passed 6 tests / 72 assertions / 0 failures. Includes unlinked GET guidance, forbidden cart/order mutations, linked review/reservation/simulation/reversal, expiry and retry. Isolated SQLite :memory:. Blade cache and Pint passed; browser UAT not run. Reported local account still requires correct patient profile linking by staff.
 Shared logo verification: CmsContentTest + AuthenticationAndTenantRoutesTest passed 37 tests / 254 assertions. Final focused branding rerun passed 1 test / 11 assertions including dashboard rendering of saved CMS logo. Super Admin save, non-admin denial and foreign-media rejection covered. Blade cache, Pint and diff check passed. No database changes. Browser visual UAT remains pending; no claim of visual verification.
+
+## User management and patient registration — 2026-12-27
+
+- `php artisan test --filter="AuthenticationAndTenantRoutesTest|PatientRegistrationTest"`: **30 passed / 222 assertions / 0 failures**.
+- Final serial `php artisan test`: **144 passed / 1,183 assertions / 0 failures**. PHPUnit is configured for isolated SQLite `:memory:`.
+- `vendor/bin/pint --test app/Http/Controllers/OrganizationAccessController.php tests/Feature/AuthenticationAndTenantRoutesTest.php`: passed. `php artisan view:cache`: passed. `git diff --check`: passed.
+- Isolated browser UAT used the named temporary SQLite database and synthetic accounts only: guest registration at an active clinic, patient login/dashboard, patient-to-staff settings request returned **403**, Super Admin identity edit, and membership deactivate/reactivate. The reloaded access directory displayed the changed synthetic identity and status. Browser sessions were signed out; server stopped and only that isolated DB file was removed.
+- Regression testing fixed omitted `clinic_id` defaulting and patient edit form membership role ID. The linked patient profile synchronization and role/scope preservation are asserted. No migration, configured database mutation, real patient data, live message, payment, or external provider call occurred.
+- A prior full-suite run executed simultaneously with `php artisan view:cache` and one public page test hit a Windows compiled-view rename access-denied error. The serial full-suite rerun passed; no app defect was reproduced.
+- Blocked follow-up: the mapped local website had zero active clinics on the last read-only configuration check. An authorized clinic administrator must activate/configure a clinic before public signup is available on that site. This synthetic application validation is not clinic-owner acceptance or completion of remaining requirements.
+
+## Cash counter and product invoice browser UAT — 2026-12-27
+
+- Isolated SQLite browser workflow: Super Admin issued a synthetic INR 250.00 visit charge without collecting cash; Front Desk recorded the amount and the receipt displayed the clinic, synthetic patient and INR 250.00.
+- Daily counter showed 1 visit receipt / INR 250.00 and combined cash INR 375.00 including the INR 125.00 product sale. Front Desk navigation did not expose Users & roles.
+- Front Desk created a one-item Demo Care Brush invoice for INR 125.00. Product catalogue stock changed from 10 to 9; after refund, the invoice remained listed, the billing summary showed an INR 125.00 credit note, and stock returned to 10.
+- Test run: no automated suite was run for this browser-only slice. Existing automated payment/product tests cover authorization, idempotency, ledger/audit, stock movement/refund and tenant scope; the last full-suite result remains 144 passed / 1,183 assertions / 0 failures as recorded above.
+- Used synthetic records only; did not close the payment day or call a provider. Signed out, stopped the isolated server, and removed the named SQLite database. This does not verify live settlement, external reconciliation, tax filing or accountant acceptance.
+
+## Visitor review browser acceptance — 2026-12-27
+
+- Guest submitted a synthetic review using the public homepage form. Submission feedback appeared; the review text was not public while its state was pending/draft.
+- Super Admin published it and the public page displayed its author and review with the accessible `4 out of 5 stars` label. Hide removed it from public rendering; Reject set `Rejected / Archived`. The Security activity screen showed four `cms.review_moderated` before/after audit entries.
+- Guest moderation access redirected to login. Front Desk direct moderation URL returned **403**, and its menu had no Reviews link.
+- Public form and Super Admin moderation action were checked at 390px; layout width was 375px with matching document/body scroll widths, so no horizontal overflow was observed.
+- Environment: separate temporary SQLite database, synthetic visitor and temporary seeded staff credentials on port 8203. Signed out, stopped the server and removed the named database; no configured database or external provider was touched.
+- No automated suite was rerun for this browser-only validation. Existing `VisitorReviewTest` focused run is 10 passed / 69 assertions, as reported above. MySQL concurrency and product-owner acceptance remain pending.

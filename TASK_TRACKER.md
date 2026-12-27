@@ -2,6 +2,8 @@
 
 | Task | Status | Evidence |
 |---|---|---|
+| Payment day closure integrity and feedback | IN PROGRESS | Sequential isolated SQLite tests and synthetic browser checks passed for closed-day posting guards and feedback. MySQL concurrent close/post tests and historical timezone reconciliation remain outstanding; do not rely on closure for production reconciliation yet. |
+| Sampled seven-role navigation and authorization UAT | IN PROGRESS | Isolated synthetic browser checks sampled allowed and forbidden routes for all seven roles; not every action or tenant boundary was exercised. Doctor/Front Desk seed versus repair-grant policy remains unresolved. |
 | Centralized integration configuration and simulation foundation | VERIFIED | Super Admin settings screen, encrypted organization/clinic configuration, audited activity, disabled/simulation/live controls, local simulation outcomes and one-time safe retry; 10 feature tests / 63 assertions and browser UAT passed |
 | Connect central integration controls to payment, messaging, commerce and publishing workflows | IN PROGRESS | Patient visit checkout and campaign/transactional messaging use central Disabled/Simulation controls. Patient product orders now log simulated e-commerce sync and use central Razorpay simulation for payment/refund; simulated states never settle a ledger. Publishing and live reconciliation remain unfinished |
 | Connect campaign and transactional messaging to central integration controls | VERIFIED | Clinic-scoped opted-in campaigns and consultation/follow-up email jobs record synthetic executions only in local/testing; Disabled/production paths do not send. 12 focused tests / 60 assertions and isolated authenticated browser UAT passed |
@@ -29,15 +31,15 @@
 | Synthetic browser UAT for lead enquiry and caller workflow | VERIFIED | Consent form, in-app alert, Lead Executive assignment, callback outcome and clinic choice completed with synthetic data |
 | Synthetic browser UAT for SEO pipeline | VERIFIED | Keyword and competitor signal saved; signal marked reviewed; no ranking provider contacted |
 | Organization-wide Super Admin seed/access scope | VERIFIED | Seeded Super Admin is organization-scoped; repeat seeding repairs a clinic-limited demo membership, and user creation rejects clinic-limited Super Admin assignment |
-| Full regression suite after UAT fixes | VERIFIED | Latest `php artisan test` with in-memory SQLite: 117 passed, 953 assertions, 0 failed |
-| Counter cash and product invoice browser transaction | NOT STARTED | No cash transaction was recorded; charge/configuration and actual cash receipt were not asserted for UAT |
+| Full regression suite after UAT fixes | VERIFIED | Latest `php artisan test` with in-memory SQLite: 147 passed, 1,258 assertions, 0 failed |
+| Counter cash and product invoice browser transaction | VERIFIED | Isolated SQLite browser UAT: Super Admin issued synthetic INR 250 visit charge; Front Desk recorded receipt and daily totals; sold Demo Care Brush for INR 125, verified stock 10→9, refunded it, verified stock restored to 10 and INR 125 credit note. No real payment/configured DB used; isolated server and DB removed |
 | Patient online product ordering and safe simulation | VERIFIED | Patient browser UAT exercised cart, tenant order reservation, simulated payment/refund and order history; disabled payment is denied, simulated timestamps remain null and no visit-payment ledger entry is created. Live settlement/reconciliation remains blocked |
 | REQ-029/030 approved video publishing workflow | VERIFIED | `SocialPublishingTest`: 4 passed / 62 assertions; full suite: 121 passed / 1,015 assertions. Authenticated isolated-SQLite browser UAT verified private draft, separate reviewer approval, simulated YouTube/Instagram, actual website publication and public video HTTP 200. Automated tests cover idempotency. Playable encoded media and live social APIs remain unverified/blocked |
 | Live third-party integrations | BLOCKED | Credentials/configuration required |
 
 | Visitor reviews with admin approval implementation (explicit owner request) | COMPLETED | Guest form, pending storage, admin publish/hide/reject, scoped audit; no migration |
 | Visitor review automated acceptance | VERIFIED | 10 focused tests / 69 assertions; full suite 131 passed / 1,082 assertions; Blade cache, Pint, Vite build and diff check passed |
-| Visitor review browser acceptance | BLOCKED | No browser tool in this session; guest/admin/mobile UAT remains pending; MySQL concurrent-load validation also unverified |
+| Visitor review browser acceptance | VERIFIED | Isolated SQLite browser UAT covered guest submission/private pending state, Super Admin publish/hide/reject and audit log, Front Desk 403/no menu, and 390px public/admin views without horizontal overflow. MySQL concurrency and product-owner acceptance remain unverified |
 
 | Local /blog database migration repair | VERIFIED | Applied ten pending additive migrations; social workflow migration Ran, no pending migrations; direct HTTP returned 200; ContentPageTest 5 passed / 94 assertions |
 | Local blog routes and tenant guide editing | COMPLETED | Added local article routes, guide repeater editor, canonical local links and targeted legacy tenant-data normalization command |
@@ -50,9 +52,12 @@
 | Replace patient header text controls with icons | VERIFIED | Added accessible dashboard and logout SVG icons with aria-label/title; desktop navigation and mobile header retain actions |
 | Homepage missing patient icons | COMPLETED | Replaced obsolete inline icon library with shared partial; Blade cache compiled |
 | Duplicate patient header controls | COMPLETED | Scoped responsive visibility overrides; Vite build passed |
-| RBAC over-grants and cross-page sidebar repair | IN PROGRESS | Local built-in role grants repaired with audit; server patient/staff boundary and consistent role navigation implemented; tests running |
-| RBAC repaired grant and authorization acceptance | VERIFIED | 34 tests / 313 assertions; local role grant read-back and six audit entries confirmed; browser UAT pending |
+| RBAC over-grants and cross-page sidebar repair | IN PROGRESS | Local built-in role grants repaired with audit; patient-to-staff 403 and Super Admin access page verified in browser; broader role-by-role navigation UAT remains |
+| RBAC repaired grant and authorization acceptance | IN PROGRESS | 34 tests / 313 assertions; local role grant read-back, six audit entries, patient-to-staff 403 and Super Admin access page verified. Continuing isolated synthetic role-by-role navigation and direct-route checks; broader functionality/tenant acceptance remains |
 | Patient cart unexplained 404 | COMPLETED | Missing patient-profile state now gives explicit guidance; mutations denied; no automatic patient linking |
 | Reported account checkout eligibility | BLOCKED | Account has no linked patient profile; staff must identify and link correct active patient profile |
 | Shared Super Admin managed organization logo | COMPLETED | Dashboards and follow-up pages use published CMS logo; save and revision restore enforce Super Admin; tests running |
 | Shared organization logo automated acceptance | VERIFIED | 37 tests / 254 assertions; final focused branding test 1 / 11; Blade cache, Pint and diff check passed; browser visual UAT pending |
+| Super Admin user identity, membership and status management | VERIFIED | Isolated browser UAT edited a synthetic linked patient's identity, verified the updated account row, then deactivated/reactivated access; feature tests cover tenant scope, profile synchronization, role/capacity constraints and audit |
+| Public patient self-registration and portal sign-in | VERIFIED | Synthetic isolated browser flow registered at an active clinic, signed in to the patient dashboard and received 403 on staff settings; focused tests cover registration, tenant clinic isolation, unavailable clinics and account/profile persistence |
+| Patient self-registration on the currently mapped local website | BLOCKED | The mapped website previously had zero active clinics; no real clinic was activated or business schedule invented. Public registration needs an authorized clinic administrator to configure an active clinic |

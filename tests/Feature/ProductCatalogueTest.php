@@ -14,6 +14,67 @@ class ProductCatalogueTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_closed_payment_day_rejects_new_cash_postings_but_allows_idempotent_replays(): void
+    {
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2026-01-02 19:00:00', 'UTC'));
+        $this->seed();
+        $org = Organization::where('slug', 'demo-endocare')->firstOrFail();
+        $org->update(['settings' => []]);
+        $desk = User::where('email', 'frontdesk@demo.test')->firstOrFail();
+        $visit = \App\Models\AppointmentRequest::where('reference', 'DEMO-APPT-0001')->firstOrFail();
+        $visit->update(['status' => 'completed']);
+        $otherVisit = $visit->replicate();
+        $otherVisit->reference = 'DEMO-APPT-0002';
+        $otherVisit->save();
+        $product = Product::where('sku', 'DEMO-BRUSH')->firstOrFail();
+        $product->update(['stock_quantity' => 10]);
+        $paymentUrl = route('payments.store', [$org->slug, $visit->id]);
+        $payment = ['amount' => '250.00', 'received' => '1'];
+        $saleUrl = route('product-invoices.store', $org->slug);
+        $sale = ['visit_id' => $visit->id, 'product_id' => $product->id, 'quantity' => 1,
+            'received' => 1, 'request_key' => (string) \Illuminate\Support\Str::uuid()];
+
+        $this->actingAs($desk)->post($paymentUrl, $payment)->assertRedirect();
+        $this->post($saleUrl, $sale)->assertRedirect();
+        $invoice = \Illuminate\Support\Facades\DB::table('product_invoices')->first();
+        $receipt = \Illuminate\Support\Facades\DB::table('visit_payments')->first();
+        $this->post(route('payments.day-close', $org->slug), [
+            'clinic_id' => $visit->clinic_id, 'closing_date' => '2026-01-04',
+        ])->assertSessionHasErrors('closing_date');
+        $this->assertDatabaseCount('payment_day_closings', 0);
+        $this->post(route('payments.day-close', $org->slug), [
+            'clinic_id' => $visit->clinic_id, 'closing_date' => '2026-01-03',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('security_audit_logs', ['action' => 'payment.day_closed', 'actor_user_id' => $desk->id]);
+        $this->post(route('payments.day-close', $org->slug), [
+            'clinic_id' => $visit->clinic_id, 'closing_date' => '2026-01-03',
+        ])->assertSessionHasErrors('closing_date');
+
+        $this->post($paymentUrl, $payment)->assertRedirect(route('payments.receipt', [$org->slug, $receipt->receipt]));
+        $this->post($saleUrl, $sale)->assertRedirect(route('product-invoices.show', [$org->slug, $invoice->reference]));
+        $this->post(route('payments.store', [$org->slug, $otherVisit->id]), $payment)->assertSessionHasErrors('payment_day');
+        $this->post($saleUrl, array_replace($sale, ['request_key' => (string) \Illuminate\Support\Str::uuid()]))->assertSessionHasErrors('payment_day');
+        $invoiceUrl = route('product-invoices.show', [$org->slug, $invoice->reference]);
+        $this->from($invoiceUrl)->post(route('product-invoices.refund', [$org->slug, $invoice->reference]), ['reason' => 'Synthetic return'])
+            ->assertRedirect($invoiceUrl)->assertSessionHasErrors('payment_day');
+        $this->get($invoiceUrl)->assertOk()->assertSeeText('This payment day is closed. Record the transaction on an open day.');
+        $this->postJson(route('payments.store', [$org->slug, $otherVisit->id]), $payment)
+            ->assertUnprocessable()->assertJsonValidationErrors('payment_day');
+        $this->assertDatabaseCount('visit_payments', 1);
+        $this->assertDatabaseCount('product_invoices', 1);
+        $this->assertDatabaseHas('product_invoices', ['id' => $invoice->id, 'status' => 'paid', 'refunded_at' => null]);
+        $this->assertDatabaseCount('product_stock_movements', 1);
+        $this->assertSame(9, $product->fresh()->stock_quantity);
+        $this->assertDatabaseHas('payment_day_closings', ['clinic_id' => $visit->clinic_id, 'combined_paise' => 37500]);
+
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2026-01-03 19:00:00', 'UTC'));
+        $this->post(route('product-invoices.refund', [$org->slug, $invoice->reference]), ['reason' => 'Synthetic return'])->assertRedirect();
+        $this->post(route('payments.store', [$org->slug, $otherVisit->id]), $payment)->assertRedirect();
+        $this->assertSame(10, $product->fresh()->stock_quantity);
+        $this->post($saleUrl, array_replace($sale, ['request_key' => (string) \Illuminate\Support\Str::uuid()]))->assertRedirect();
+        $this->assertSame(9, $product->fresh()->stock_quantity);
+    }
+
     public function test_stock_adjustment_is_authorized_scoped_and_audited(): void
     {
         $org = Organization::create(['name' => 'Stock org', 'slug' => 'stock-org']);

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AppointmentRequest;
 use App\Models\Organization;
 use App\Models\SecurityAuditLog;
+use App\Services\PaymentDayGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -71,8 +72,12 @@ class VisitPaymentController extends Controller
         [$whole, $fraction] = array_pad(explode('.', $data['amount']), 2, '');
         $paise = (int) $whole * 100 + (int) str_pad($fraction, 2, '0');
         if (! $paise) return back()->withErrors(['amount' => 'Enter an amount greater than zero.']);
-        $receipt = DB::transaction(function () use ($request, $organization, $visit, $paise, $charge) {
-            $record = $this->visits($organization, $request)->whereKey($visit)->lockForUpdate()->firstOrFail();
+        $clinicId = $this->visits($organization, $request)->whereKey($visit)->value('clinic_id');
+        abort_if($clinicId === null, 404);
+        $receipt = DB::transaction(function () use ($request, $organization, $visit, $paise, $charge, $clinicId) {
+            $guard = app(PaymentDayGuard::class);
+            $postedAt = $charge ? null : $guard->lockClinic($organization, $clinicId);
+            $record = $this->visits($organization, $request)->where('clinic_id', $clinicId)->whereKey($visit)->lockForUpdate()->firstOrFail();
             $existing = DB::table('visit_payments')->where('appointment_request_id', $record->id)->first();
             if ($record->charge_paise !== null && (int) $record->charge_paise !== $paise) {
                 throw \Illuminate\Validation\ValidationException::withMessages(['amount' => 'Amount does not match the issued charge.']);
@@ -96,6 +101,7 @@ class VisitPaymentController extends Controller
                 abort_unless((int) $existing->amount_paise === $paise && $existing->channel === 'cash', 409, 'Payment already recorded.');
                 return $existing->receipt;
             }
+            $guard->assertOpen($organization, $clinicId, $postedAt);
             $receipt = (string) Str::uuid();
             $id = DB::table('visit_payments')->insertGetId([
                 ...\App\Services\VisitRevenueSplit::snapshot($record, $paise),
@@ -104,7 +110,7 @@ class VisitPaymentController extends Controller
                 'patient_name' => $record->patient_name, 'clinic_name' => $record->clinic->name,
                 'slot' => $record->preferred_date->toDateString().' '.substr($record->preferred_time, 0, 5),
                 'channel' => 'cash', 'account' => 'clinic:'.$record->clinic_id.':cash',
-                'amount_paise' => $paise, 'paid_at' => now(), 'receipt' => $receipt,
+                'amount_paise' => $paise, 'paid_at' => $postedAt, 'receipt' => $receipt,
             ]);
             $rate = (int) data_get($organization->settings, 'loyalty.points_per_100_paise', 1);
             $points = intdiv($paise, 100) * $rate;

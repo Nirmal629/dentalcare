@@ -28,6 +28,8 @@ Route::middleware('guest')->group(function (): void {
     Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
     Route::get('/patient/login', [AuthenticatedSessionController::class, 'create'])->name('patient.login');
     Route::post('/login', [AuthenticatedSessionController::class, 'store'])->middleware('throttle:6,1')->name('login.store');
+    Route::get('/patient/register', [\App\Http\Controllers\Auth\PatientRegistrationController::class, 'create'])->name('patient.register');
+    Route::post('/patient/register', [\App\Http\Controllers\Auth\PatientRegistrationController::class, 'store'])->middleware('throttle:3,1')->name('patient.register.store');
     Route::get('/forgot-password', [PasswordResetLinkController::class, 'create'])->name('password.request');
     Route::post('/forgot-password', [PasswordResetLinkController::class, 'store'])->middleware('throttle:3,1')->name('password.email');
     Route::get('/reset-password/{token}', [NewPasswordController::class, 'create'])->name('password.reset');
@@ -111,6 +113,7 @@ Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordC
     Route::post('/access/roles', [OrganizationAccessController::class, 'storeRole'])->middleware('organization.permission:roles.manage')->name('roles.store');
     Route::put('/access/roles/{role}', [OrganizationAccessController::class, 'updateRole'])->middleware('organization.permission:roles.manage')->name('roles.update');
     Route::post('/access/users', [OrganizationAccessController::class, 'storeUser'])->middleware('organization.permission:users.manage')->name('users.store');
+    Route::put('/access/users/{user}', [OrganizationAccessController::class, 'updateUser'])->middleware('organization.permission:users.manage')->name('users.update');
     Route::put('/access/users/{user}/status', [OrganizationAccessController::class, 'setUserStatus'])->middleware('organization.permission:users.manage')->name('users.status');
     Route::get('/audit', OrganizationAuditController::class)->middleware('organization.permission:audit.view')->name('audit');
 });

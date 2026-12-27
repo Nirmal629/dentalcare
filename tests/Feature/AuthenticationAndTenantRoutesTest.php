@@ -4,12 +4,14 @@ namespace Tests\Feature;
 
 use App\Models\Clinic;
 use App\Models\Organization;
+use App\Models\Patient;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
@@ -44,6 +46,64 @@ class AuthenticationAndTenantRoutesTest extends TestCase
             ->assertDontSee(route('organization.clinics.index', $organization->slug), false);
         $this->get(route('organization.access.index', $organization->slug))->assertForbidden();
         $this->assertSame(0, Role::where('key', 'patient')->firstOrFail()->permissions()->count());
+    }
+
+    public function test_dashboard_navigation_marks_overview_current_for_each_role_and_alias(): void
+    {
+        Artisan::call('db:seed');
+        $roles = [
+            ['superadmin@demo.test', 'superadmin.dashboard', 'superadmin.home', 'superadmin.dashboard'],
+            ['doctor@demo.test', 'doctor.dashboard', 'doctor.home', 'doctor.home'],
+            ['frontdesk@demo.test', 'frontdesk.dashboard', 'frontdesk.home', 'frontdesk.dashboard'],
+            ['leads@demo.test', 'lead.dashboard', 'lead.home', 'lead.dashboard'],
+            ['seo@demo.test', 'seo.dashboard', 'seo.home', 'seo.dashboard'],
+            ['accountant@demo.test', 'accountant.dashboard', 'accountant.home', 'accountant.dashboard'],
+            ['patient@demo.test', 'patient.dashboard', 'patient.home', 'patient.home'],
+        ];
+
+        foreach ($roles as [$email, $dashboard, $alias, $overview]) {
+            $this->flushSession();
+            $user = User::where('email', $email)->firstOrFail();
+            $currentOverview = '/<a href="'.preg_quote(route($overview), '/').'"\s+aria-current="page"\s*>Overview<\/a>/';
+            foreach ([$dashboard, $alias] as $routeName) {
+                $response = $this->actingAs($user)->get(route($routeName))->assertOk();
+                $this->assertMatchesRegularExpression($currentOverview, $response->getContent());
+            }
+        }
+
+        $this->flushSession();
+        $doctor = User::where('email', 'doctor@demo.test')->firstOrFail();
+        $response = $this->actingAs($doctor)->get(route('doctor.waiting'))->assertOk();
+        $this->assertDoesNotMatchRegularExpression(
+            '/<a href="'.preg_quote(route('doctor.home'), '/').'"\s+aria-current="page"\s*>Overview<\/a>/',
+            $response->getContent(),
+        );
+    }
+
+    public function test_payment_day_close_form_requires_collection_permission(): void
+    {
+        Artisan::call('db:seed');
+        $organization = Organization::where('slug', 'demo-endocare')->firstOrFail();
+        $accountant = User::where('email', 'accountant@demo.test')->firstOrFail();
+        $desk = User::where('email', 'frontdesk@demo.test')->firstOrFail();
+        $clinicId = $organization->clinics()->value('id');
+        $url = route('payments.day-close', $organization->slug);
+        DB::table('payment_day_closings')->insert([
+            'organization_id' => $organization->id, 'clinic_id' => $clinicId,
+            'closing_date' => now()->toDateString(), 'cash_paise' => 4200,
+            'combined_paise' => 4200, 'closed_by' => $desk->id, 'closed_at' => now(),
+        ]);
+
+        $this->actingAs($accountant)->get(route('payments.index', $organization->slug))
+            ->assertOk()->assertSee('Payment day closings')->assertSee('42.00')->assertDontSee($url, false);
+        $this->post($url, [
+            'clinic_id' => $clinicId,
+            'closing_date' => now()->toDateString(),
+        ])->assertForbidden();
+
+        $this->flushSession();
+        $this->actingAs($desk)->get(route('payments.index', $organization->slug))
+            ->assertOk()->assertSee($url, false);
     }
 
     public function test_password_rotation_invalidates_existing_login_before_dashboard_access(): void
@@ -260,6 +320,165 @@ class AuthenticationAndTenantRoutesTest extends TestCase
             'name' => 'Synthetic Staff', 'email' => 'staff@example.test', 'password' => 'long-test-password',
             'password_confirmation' => 'long-test-password', 'role_id' => $otherRole->id,
         ])->assertNotFound();
+    }
+
+    public function test_zero_clinic_id_is_rejected_instead_of_widening_membership_scope(): void
+    {
+        [$organization, $admin] = $this->makeMember();
+        $staffRole = Role::create(['organization_id' => $organization->id, 'name' => 'Front Desk', 'key' => 'front-desk']);
+        $target = User::factory()->create();
+        $organization->users()->attach($target, [
+            'role_id' => $staffRole->id,
+            'clinic_id' => null,
+            'is_active' => true,
+        ]);
+        $payload = [
+            'name' => 'Synthetic Staff',
+            'email' => 'zero-clinic@example.test',
+            'password' => 'Long-Password-123',
+            'password_confirmation' => 'Long-Password-123',
+            'role_id' => $staffRole->id,
+            'clinic_id' => 0,
+        ];
+
+        $this->actingAs($admin)->post(route('organization.access.users.store', $organization->slug), $payload)
+            ->assertNotFound();
+        $this->assertDatabaseMissing('users', ['email' => 'zero-clinic@example.test']);
+
+        $this->put(route('organization.access.users.update', [$organization->slug, $target->id]), [
+            'name' => $target->name,
+            'email' => $target->email,
+            'role_id' => $staffRole->id,
+            'clinic_id' => 0,
+        ])->assertNotFound();
+        $this->assertDatabaseHas('organization_user', [
+            'organization_id' => $organization->id,
+            'user_id' => $target->id,
+            'clinic_id' => null,
+        ]);
+    }
+
+    public function test_super_admin_can_edit_membership_scope_and_cannot_remove_the_last_admin(): void
+    {
+        [$organization, $admin] = $this->makeMember();
+        $clinic = $organization->clinics()->create(['name' => 'Central', 'slug' => 'central']);
+        $staffRole = Role::create(['organization_id' => $organization->id, 'name' => 'Front Desk', 'key' => 'front-desk']);
+        $staff = User::factory()->create();
+        $organization->users()->attach($staff, ['role_id' => $staffRole->id, 'clinic_id' => null, 'is_active' => true]);
+
+        $this->actingAs($admin)->put(route('organization.access.users.update', [$organization->slug, $staff->id]), [
+            'name' => 'Updated Synthetic Staff',
+            'email' => 'updated-staff@example.test',
+            'role_id' => $staffRole->id,
+            'clinic_id' => $clinic->id,
+        ])->assertRedirect()->assertSessionHas('status', 'User access updated. Existing clinical and financial history was retained.');
+
+        $this->assertDatabaseHas('users', [
+            'id' => $staff->id,
+            'name' => 'Updated Synthetic Staff',
+            'email' => 'updated-staff@example.test',
+        ]);
+        $this->assertDatabaseHas('organization_user', [
+            'organization_id' => $organization->id,
+            'user_id' => $staff->id,
+            'role_id' => $staffRole->id,
+            'clinic_id' => $clinic->id,
+        ]);
+        $this->assertDatabaseHas('security_audit_logs', [
+            'organization_id' => $organization->id,
+            'action' => 'user.membership_updated',
+            'subject_id' => (string) $staff->id,
+        ]);
+
+        $this->put(route('organization.access.users.status', [$organization->slug, $admin->id]), [
+            'is_active' => false,
+        ])->assertStatus(422);
+        $this->assertDatabaseHas('organization_user', [
+            'organization_id' => $organization->id,
+            'user_id' => $admin->id,
+            'is_active' => true,
+        ]);
+    }
+
+    public function test_patient_role_cannot_be_assigned_without_a_linked_patient_profile(): void
+    {
+        [$organization, $admin] = $this->makeMember();
+        $patientRole = Role::create(['organization_id' => $organization->id, 'name' => 'Patient', 'key' => 'patient']);
+        $this->actingAs($admin)->post(route('organization.access.users.store', $organization->slug), [
+            'name' => 'Unlinked Patient',
+            'email' => 'unlinked-patient@example.test',
+            'password' => 'Long-Password-123',
+            'password_confirmation' => 'Long-Password-123',
+            'role_id' => $patientRole->id,
+        ])->assertSessionHasErrors('role_id');
+
+        $this->assertDatabaseMissing('users', ['email' => 'unlinked-patient@example.test']);
+    }
+
+    public function test_super_admin_can_edit_linked_patient_identity_without_changing_membership(): void
+    {
+        [$organization, $admin] = $this->makeMember();
+        $clinic = $organization->clinics()->create(['name' => 'Central', 'slug' => 'central']);
+        $patientRole = Role::create(['organization_id' => $organization->id, 'name' => 'Patient', 'key' => 'patient']);
+        $patientUser = User::factory()->create(['name' => 'Original Patient', 'email' => 'original@example.test']);
+        $organization->users()->attach($patientUser, [
+            'role_id' => $patientRole->id,
+            'clinic_id' => $clinic->id,
+            'is_active' => true,
+        ]);
+        Patient::create([
+            'organization_id' => $organization->id,
+            'clinic_id' => $clinic->id,
+            'patient_number' => 'PT-IDENTITY-001',
+            'portal_user_id' => $patientUser->id,
+            'full_name' => 'Original Patient',
+            'phone' => '5550101234',
+            'email' => 'original@example.test',
+        ]);
+
+        $this->actingAs($admin)->get(route('organization.access.index', $organization->slug))
+            ->assertOk()
+            ->assertSee('name="role_id" value="'.$patientRole->id.'"', false);
+
+        $this->put(route('organization.access.users.update', [$organization->slug, $patientUser->id]), [
+            'name' => 'Updated Patient',
+            'email' => 'updated@example.test',
+            'role_id' => $patientRole->id,
+            'clinic_id' => $clinic->id,
+        ])->assertRedirect()->assertSessionHas('status');
+
+        $this->assertDatabaseHas('patients', [
+            'portal_user_id' => $patientUser->id,
+            'full_name' => 'Updated Patient',
+            'email' => 'updated@example.test',
+        ]);
+        $this->assertDatabaseHas('organization_user', [
+            'organization_id' => $organization->id,
+            'user_id' => $patientUser->id,
+            'role_id' => $patientRole->id,
+            'clinic_id' => $clinic->id,
+        ]);
+    }
+
+    public function test_non_super_admin_cannot_manage_user_accounts_even_with_users_manage_permission(): void
+    {
+        $organization = Organization::create(['name' => 'Synthetic Clinic Group', 'slug' => 'synthetic-group']);
+        $permission = Permission::firstOrCreate(['key' => 'users.manage'], ['description' => 'Manage users']);
+        $role = Role::create(['organization_id' => $organization->id, 'name' => 'User Coordinator', 'key' => 'user-coordinator']);
+        $role->permissions()->attach($permission);
+        $user = User::factory()->create();
+        $organization->users()->attach($user, ['role_id' => $role->id, 'is_active' => true]);
+        $target = User::factory()->create();
+        $organization->users()->attach($target, ['role_id' => $role->id, 'is_active' => true]);
+
+        $this->actingAs($user)->put(route('organization.access.users.status', [$organization->slug, $target->id]), [
+            'is_active' => false,
+        ])->assertForbidden();
+        $this->assertDatabaseHas('organization_user', [
+            'organization_id' => $organization->id,
+            'user_id' => $target->id,
+            'is_active' => true,
+        ]);
     }
 
     public function test_super_admin_membership_cannot_be_limited_to_one_clinic(): void

@@ -6,6 +6,7 @@ use App\Models\AppointmentRequest;
 use App\Models\Organization;
 use App\Models\Product;
 use App\Models\SecurityAuditLog;
+use App\Services\PaymentDayGuard;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -35,9 +36,16 @@ class ProductInvoiceController extends Controller
             'request_key' => ['required', 'uuid'],
         ]);
         $clinic = $organization->users()->whereKey($request->user()->id)->firstOrFail()->pivot->clinic_id;
-        $reference = DB::transaction(function () use ($request, $organization, $clinic, $data): string {
+        $clinicId = AppointmentRequest::where('organization_id', $organization->id)
+            ->when($clinic, fn ($q) => $q->where('clinic_id', $clinic))
+            ->where('status', 'completed')->whereNotNull('patient_id')->whereKey($data['visit_id'])->value('clinic_id');
+        abort_if($clinicId === null, 404);
+        $reference = DB::transaction(function () use ($request, $organization, $clinic, $clinicId, $data): string {
+            $guard = app(PaymentDayGuard::class);
+            $postedAt = $guard->lockClinic($organization, $clinicId);
             $visit = AppointmentRequest::where('organization_id', $organization->id)
                 ->when($clinic, fn ($q) => $q->where('clinic_id', $clinic))
+                ->where('clinic_id', $clinicId)
                 ->where('status', 'completed')->whereNotNull('patient_id')
                 ->whereKey($data['visit_id'])->lockForUpdate()->firstOrFail();
             $existing = DB::table('product_invoices')->where('organization_id', $organization->id)
@@ -49,6 +57,7 @@ class ProductInvoiceController extends Controller
                     && $existing->recorded_by === $request->user()->id, 409, 'This submission key was already used.');
                 return $existing->reference;
             }
+            $guard->assertOpen($organization, $clinicId, $postedAt);
             $product = Product::where('organization_id', $organization->id)->where('is_available', true)
                 ->whereKey($data['product_id'])->lockForUpdate()->firstOrFail();
             abort_unless($product->stock_quantity >= $data['quantity'], 422, 'Insufficient product stock.');
@@ -67,7 +76,7 @@ class ProductInvoiceController extends Controller
                 'quantity' => $data['quantity'], 'unit_paise' => $product->price_paise,
                 'subtotal_paise' => $subtotal, 'tax_paise' => $tax, 'tax_rate_bps' => $rate,
                 'total_paise' => $total, 'channel' => 'cash',
-                'account' => 'clinic:'.$visit->clinic_id.':cash', 'paid_at' => now(),
+                'account' => 'clinic:'.$visit->clinic_id.':cash', 'paid_at' => $postedAt,
             ]);
             DB::table('product_invoice_items')->insert(['organization_id'=>$organization->id,'product_invoice_id'=>$id,'product_id'=>$product->id,'product_name'=>$product->name,'product_sku'=>$product->sku,'quantity'=>$data['quantity'],'unit_paise'=>$product->price_paise,'total_paise'=>$total,'created_at'=>now(),'updated_at'=>now()]);
             $product->decrement('stock_quantity', $data['quantity']);
@@ -88,11 +97,19 @@ class ProductInvoiceController extends Controller
     public function refund(Request $request, Organization $organization, string $reference)
     {
         $data=$request->validate(['reason'=>'required|string|max:200']); $clinic=$organization->users()->whereKey($request->user()->id)->firstOrFail()->pivot->clinic_id;
-        DB::transaction(function () use ($request, $organization, $reference, $clinic, $data) {
+        $clinicId = DB::table('product_invoices')->where('organization_id', $organization->id)
+            ->when($clinic, fn ($q) => $q->where('clinic_id', $clinic))
+            ->where('reference', $reference)->value('clinic_id');
+        abort_if($clinicId === null, 404);
+        DB::transaction(function () use ($request, $organization, $reference, $clinic, $clinicId, $data) {
+            $guard = app(PaymentDayGuard::class);
+            $postedAt = $guard->lockClinic($organization, $clinicId);
             $invoice = DB::table('product_invoices')->where('organization_id', $organization->id)
                 ->when($clinic, fn ($q) => $q->where('clinic_id', $clinic))
+                ->where('clinic_id', $clinicId)
                 ->where('reference', $reference)->lockForUpdate()->firstOrFail();
             abort_unless($invoice->status === 'paid' && $invoice->channel === 'cash', 409);
+            $guard->assertOpen($organization, $clinicId, $postedAt);
             $items = DB::table('product_invoice_items')->where('product_invoice_id', $invoice->id)
                 ->where('organization_id', $organization->id)->orderBy('product_id')->lockForUpdate()->get();
             if ($items->isEmpty()) {
@@ -110,7 +127,7 @@ class ProductInvoiceController extends Controller
                 ]);
             }
             DB::table('product_invoices')->where('id', $invoice->id)->update([
-                'status' => 'refunded', 'refunded_at' => now(), 'refund_reason' => $data['reason'], 'updated_at' => now(),
+                'status' => 'refunded', 'refunded_at' => $postedAt, 'refund_reason' => $data['reason'], 'updated_at' => now(),
             ]);
             SecurityAuditLog::create([
                 'organization_id' => $organization->id, 'actor_user_id' => $request->user()->id,

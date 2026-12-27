@@ -1,5 +1,14 @@
 # Progress
 
+## 2026-12-27 — Payment closing integrity and sampled RBAC UAT
+
+- Seven seeded roles were exercised in isolated synthetic browser UAT on sampled permitted and forbidden routes. Fixed dashboard Overview active state for staff dashboards and aliases, and hid the day-close form from accountants lacking `payments.collect`. This is not exhaustive action or tenant-isolation UAT.
+- Closing previously only saved totals and allowed later cash sales, refunds and visit receipts. These paths now coordinate on the clinic row and reject new postings to a closed local billing day; existing receipt/sale replays remain idempotent. Closing records an audit event. Future and duplicate closes produce visible validation errors. The billing-timezone fallback is aligned to Asia/Kolkata across closing, cash counter and finance summary. No schema change.
+- Closed-day browser submissions return to the relevant screen with a clear error; JSON receives 422 with validation details. The product invoice screen now displays refund validation errors.
+- `php artisan test --filter='ProductCatalogueTest|AuthenticationAndTenantRoutesTest|PatientDirectoryTest'` — **47 passed / 485 assertions / 0 failures** with in-memory SQLite. Full `php artisan test` after the feedback changes: **147 passed / 1,258 assertions / 0 failures**. Blade cache, selected Pint, changed PHP syntax and diff check passed.
+- In isolated SQLite browser UAT, Front Desk closed a synthetic day and then attempted a cash receipt and a product sale; both displayed the closed-day error. Read-only inspection found zero receipts, invoices and stock movements, stock still 10 and a zero closing. Refund denial and no stock restoration were tested automatically, not in that browser session. Signed out, stopped the isolated server on port 8205 and removed the named synthetic DB; no configured DB or provider was used.
+- **Still open:** MySQL concurrent close/post verification, historical closing reconciliation under the previous timezone fallback, fresh-seed versus repaired role policy, exhaustive role/action/tenant UAT, and remaining requirements. Do not treat day-close as production-ready.
+
 ## 2026-12-27 — Repair reported CMS save 404
 
 - Reproduced the reported root cause in the configured local database: the `demo-endocare` Super Admin still had a legacy clinic assignment (`clinic_id = 1`), so organization-level CMS forms without a clinic ID were rejected with 404.
@@ -143,9 +152,9 @@ Implementing the owner's visitor submission and admin publication request. Exist
 COMPLETED: visitor form, server validation, consent, pending persistence, duplicate suppression, throttling/honeypot, host-derived tenant, admin review list/actions, organization/clinic isolation, atomic moderation audit, accurate public names/ratings/sources, Reviews sidebar/CMS entry.
 VERIFIED (automated only): VisitorReviewTest � 10 passed / 69 assertions; CmsContentTest + ContentPageTest � 19 passed / 172 assertions. phpunit.xml forces SQLite :memory:. No application database migration or modification was run.
 COMPLETED: changed-file Pint, Blade cache, production Vite build. npm launcher failed with profile-directory EPERM; direct node node_modules/vite/bin/vite.js build succeeded.
-BLOCKED: browser UAT unavailable because this session has no browser automation tool; real MySQL concurrency unverified. Overall supplementary feature remains IMPLEMENTED BUT NOT VERIFIED pending browser acceptance. No further tranche started. Exact next step: browser-submit a synthetic visitor review, approve it in Reviews, verify public appearance, then hide/reject and check mobile/desktop layouts.
+VERIFIED: isolated synthetic browser UAT later completed guest submission, private pending state, Super Admin publish/hide/reject, public rendering and removal, audit history, Front Desk authorization denial, and 390px public/admin layout checks. MySQL concurrent-load validation and product-owner acceptance remain unverified.
 
-Final regression checkpoint: php artisan test passed 131 tests / 1,082 assertions / 0 failures / 0 skips. Final focused rerun after the validation anchor and text wrapping refinements passed 10 tests / 69 assertions. Build, Blade compilation, formatting and diff checks passed. Browser UAT remains the exact next step; no further tranche began.
+Final regression checkpoint: php artisan test passed 131 tests / 1,082 assertions / 0 failures / 0 skips. Final focused rerun after the validation anchor and text wrapping refinements passed 10 tests / 69 assertions. Build, Blade compilation, formatting and diff checks passed. Browser acceptance is now recorded below; MySQL concurrency and owner acceptance remain open.
 
 ## 2026-12-27 � restored local blog route
 
@@ -178,3 +187,41 @@ Read-only local investigation confirmed the patient account in demo-endocare has
 ## Shared organization logo � 2026-12-27
 Public header/footer/login already resolved published organization CMS branding. Shared dashboard layout now resolves the same database `site.logo` for every role. Follow-up manage/result screens use the shared database logo partial instead of a fixed image; result redirects preserve organization identity in the session. Missing logo falls back to organization identity without a config image. Logo/favicon save paths and branding revision rollback now require organization Super Admin; organization-wide branding cannot be saved under clinic scope. Website CMS ? Logo & colors provides the existing media picker; its save button is disabled for non-Super Admin editors. No schema or application-data modifications.
 Shared logo validation completed: 37 tests / 254 assertions, followed by final focused branding rerun 1 / 11 including dashboard logo. Blade cache, Pint and diff check passed. No database changes; browser visual UAT pending.
+
+## User management and patient registration — 2026-12-27
+
+- Fixed optional clinic-scope handling for account creation and editing; omitted `clinic_id` now means organization-wide scope.
+- Fixed the access directory to submit the actual organization membership role ID for linked patients. Added regression coverage proving a Super Admin can safely update a linked patient's name/email without changing patient role or clinic membership, and that the linked patient profile is synchronized.
+- Super Admin user controls enforce organization scope, protect the last active administrator, prevent self-deactivation, preserve history on deactivation, and audit account/membership changes. Shared-account identity changes remain blocked; patient role and clinic access changes remain managed through patient profile linking.
+- Added public, host-mapped patient self-registration for active clinics. Registration creates a patient-only membership, a new linked patient profile and an audit record; it does not automatically merge with an existing clinical record.
+- Targeted command `php artisan test --filter="AuthenticationAndTenantRoutesTest|PatientRegistrationTest"`: **30 passed / 222 assertions / 0 failures**. Final serial `php artisan test`: **144 passed / 1,183 assertions / 0 failures** using in-memory SQLite.
+- `vendor/bin/pint --test` for changed PHP files, `php artisan view:cache` and `git diff --check` passed.
+- Isolated browser UAT: synthetic patient registered at the synthetic active clinic, signed in to the patient portal, and received HTTP 403 at staff access settings. Super Admin edited the synthetic account's identity, then deactivated and reactivated the membership; the page reflected the changes. Both browser sessions were signed out, the server stopped, and only the named isolated SQLite file was removed.
+- No migration, configured application database change, real patient data, live message or external payment occurred. The mapped local website still needs an authorized administrator to activate/configure a clinic before public signup is available there. Hard deletion remains intentionally unavailable; deactivation retains clinical, financial and audit history.
+- One full-suite run started alongside Blade compilation and hit a Windows file-rename collision in Laravel's compiled view cache. The isolated full suite was rerun without parallel cache work and passed; this was a validation concurrency issue, not an application test failure.
+- Remaining: broader role-by-role browser UAT and the unfinished REQ-001–REQ-043 work remain open; this phase does not represent overall product completion.
+
+## Cash counter and product invoice browser UAT — 2026-12-27
+
+- Used only a temporary isolated SQLite database on the browser server at `127.0.0.1:8202`, synthetic demo users and records; no configured application database, live payment provider, or real patient data.
+- Super Admin issued a synthetic INR 250.00 visit charge without collecting cash. Front Desk signed in separately, recorded the full cash receipt, and opened the receipt showing the synthetic patient, clinic and INR 250.00.
+- The daily cash counter showed one visit receipt for INR 250.00 and combined cash of INR 375.00 after one INR 125.00 product invoice. The Front Desk sidebar did not expose Users & roles.
+- Front Desk created an invoice for one Demo Care Brush (INR 125.00); stock visibly decreased from 10 to 9. A synthetic refund recorded INR 125.00 as a credit note and restored stock to 10.
+- Confirmed the product invoice list showed one invoice and INR 125.00 credit notes. Did not close the payment day; this UAT is not accountant reconciliation acceptance. Existing automated tests cover authorization, idempotency, ledger/audit, stock movement/refund and tenant isolation; no new tests were run in this browser-only slice.
+- Signed out by stopping only the isolated server process (PID 1740) and removed only the named SQLite DB after verifying the process/port were stopped. No real money or third-party calls occurred.
+- Remaining: broad role-by-role and full requirement acceptance, payment reconciliation/tax/accountant workflows, production providers and owner UAT. This slice does not mean the overall product is complete.
+
+## Visitor review browser acceptance — 2026-12-27
+
+- Used a fresh isolated SQLite database/server on port 8203 with a synthetic visitor and temporary seeded staff credentials. Public submission confirmed success; the review remained absent from public cards until approval.
+- Super Admin approved/published the review and the public homepage rendered the reviewer, review text and accessible `4 out of 5 stars` label. Hide removed it from the public page; Reject produced `Rejected / Archived`. The Security activity screen showed four `cms.review_moderated` entries with before/after states.
+- Guest access to moderation redirected to staff sign-in. Front Desk direct access returned HTTP 403 and Reviews was absent from its navigation.
+- At 390px, the public review form and the Super Admin moderation action remained visible; document/body scroll widths matched the 375px layout width with no horizontal overflow.
+- Signed out, stopped the isolated server and removed only the named SQLite database. No live reviewer data, configured database or external provider was used.
+- MySQL concurrent-load verification and product-owner acceptance remain pending; this browser UAT does not resolve them.
+
+## RBAC role-by-role browser UAT — in progress
+
+- Resumed the remaining role-by-role navigation and authorization checks. Use only a newly created isolated SQLite database with seeded synthetic accounts; apply the existing built-in grant repair to that isolated database to mirror the previously repaired local roles. Do not modify the configured database or contact providers.
+- Check each built-in role's dashboard, permitted workspace menu/route, and forbidden administration or unrelated modules. Record actual outcomes and limitations; role-level navigation alone does not establish full workflow or tenant-isolation acceptance.
+- Investigation identified a critical pre-existing financial integrity defect: closing a payment day stores a snapshot but does not prevent subsequent visit cash, product sale or refund postings. The posting paths do not acquire the clinic lock used by closing; closing and posting can race. Day-close and its advertised locking must not be accepted until guarded, concurrency-safe and tested against the target database. Closing versus reporting also uses inconsistent fallback timezones. See `ISSUES_LOG.md`.
