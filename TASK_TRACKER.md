@@ -18,6 +18,7 @@
 | Import legacy website images into tenant-managed CMS media | VERIFIED | Backfill imported 43 organization-scoped media assets for each local website; public homepage images load through `public/storage` |
 | Remove hardcoded public logo/favicon fallbacks | VERIFIED | Public layouts omit unconfigured brand image tags; regression tests cover missing CMS logo/icon |
 | Prevent CMS save redirects from landing on stale or invalid referrers | VERIFIED | Save/media mutations redirect to the CMS index with an allowlisted section; stale-referrer regression test passes and success feedback remains visible |
+| Repair reported CMS 404 from stale demo Super Admin scope | VERIFIED | Local database `demo-endocare` membership repaired by the existing local-only seeder and verified organization-wide; isolated authenticated browser UAT saved all standard CMS content/settings tabs plus Other content with section redirects; 34 targeted tests / 225 assertions passed |
 | Provide a patient-facing login entry and role-based portal access | VERIFIED | `/patient/login`, mobile shortcut, catalogue sign-in link and patient-role redirect to `/patient`; focused feature test passes |
 | Expose online appointment requests only for active clinics | VERIFIED | Active-clinic homepage CTA opens the request form; with no active clinic, contact/call guidance is shown instead |
 | Enable public online booking for the local website | BLOCKED | Read-only check found zero active clinics for the mapped local website; no clinic was activated or business schedule invented |

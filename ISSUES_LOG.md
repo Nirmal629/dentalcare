@@ -25,6 +25,7 @@
 
 ## Resolved
 
+- Reported CMS save 404 was caused by the configured local `demo-endocare` Super Admin retaining a legacy clinic assignment (`clinic_id = 1`), while CMS forms save organization-level content without a clinic ID. Applied the existing local-only seeder repair and verified the membership is now organization-wide. Reproduced the stale membership in isolated SQLite browser UAT; after repair, all seven standard content/settings tabs plus Other content saved successfully and redirected to the selected section. Fixed the custom-content HTML pattern for modern browsers. Targeted tests: 34 passed / 225 assertions. No live patient content, migrations or external providers were touched.
 - Patient product order checkout now uses central Disabled/Simulation controls. Simulated payment/refund does not populate actual settlement timestamps or the visit-payment ledger; retry and stock-restoration cases pass. Browser UAT verified the patient flow and denied patient access to integration settings.
 - Demo Super Admin memberships are organization-wide, and user management rejects clinic-limited Super Admin assignments. Regression test confirms organization-level CMS saves work.
 - SEO competitor signal listing now selects all expected columns, and review actions look up/update by the signal ID within the organization. Browser UAT and a focused regression test cover record, list and review.

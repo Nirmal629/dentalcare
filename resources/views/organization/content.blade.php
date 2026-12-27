@@ -232,7 +232,7 @@
                 @csrf
                 <input type="hidden" name="cms_section" value="custom">
                 <div class="cms-form-grid">
-                    <div class="cms-field"><label for="custom-content-key">Content key</label><input id="custom-content-key" name="content_key" required pattern="[a-z0-9._-]+" placeholder="custom.section.title"></div>
+                    <div class="cms-field"><label for="custom-content-key">Content key</label><input id="custom-content-key" name="content_key" required pattern="[a-z0-9._\-]+" placeholder="custom.section.title"></div>
                     <div class="cms-field"><label for="custom-content-title">Title</label><input id="custom-content-title" name="title" maxlength="240"></div>
                     <div class="cms-field cms-field-wide"><label for="custom-content-body">Text</label><textarea id="custom-content-body" name="body" rows="4" maxlength="12000"></textarea></div>
                     <div class="cms-field"><label for="custom-content-status">Visibility</label><select id="custom-content-status" name="status"><option value="draft">Save as draft</option><option value="published">Publish now</option></select></div>

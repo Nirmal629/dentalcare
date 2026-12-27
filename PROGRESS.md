@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-12-27 — Repair reported CMS save 404
+
+- Reproduced the reported root cause in the configured local database: the `demo-endocare` Super Admin still had a legacy clinic assignment (`clinic_id = 1`), so organization-level CMS forms without a clinic ID were rejected with 404.
+- Ran the existing local-only `DatabaseSeeder` repair (`php artisan db:seed --class=DatabaseSeeder`); a read-only follow-up confirmed the Super Admin membership is now organization-wide. No migrations or clinic/patient data were changed.
+- Recreated the stale membership in an isolated SQLite browser UAT, ran the same repair, then verified authenticated saves from Homepage, Pages & services, Website text, Menus & footer, Clinic details, Logo & colors, Sections shown and Other content. Each save returned HTTP 302 to its selected CMS section and displayed the success message; synthetic records persisted with `clinic_id = null`. Images tab navigation was checked; no upload was performed in this run.
+- Browser validation also exposed an invalid HTML `pattern` regex on the custom-content key under modern regex semantics. Escaped the literal hyphen; the browser now reports a valid custom key and no pattern mismatch.
+- `php artisan test --filter="AuthenticationAndTenantRoutesTest|CmsContentTest"` — **34 passed / 225 assertions / 0 failures**. No provider calls or real website content edits were made.
+
 ## 2026-12-27 — REQ-029/030 approved video publishing workflow
 
 - Added tenant/clinic-scoped reel drafts, private MP4/WebM storage, rights confirmation, a non-self approval step and audited publishing outcomes. The Publishing screen is permission-gated and linked from organization navigation.

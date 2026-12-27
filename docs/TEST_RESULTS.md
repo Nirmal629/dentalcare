@@ -4,6 +4,13 @@ Date: 2026-12-25 (Asia/Calcutta)
 
 Current results are recorded first. Older sections are checkpoint history; the former direct Razorpay sandbox checkout/reconciliation behavior was removed on 2026-12-27 and is not current.
 
+## CMS save 404 repair — 2026-12-27
+
+- Read-only inspection of the configured local database found the `demo-endocare` Super Admin still had `clinic_id = 1`, despite the existing seeder repair that makes this role organization-wide. Ran `php artisan db:seed --class=DatabaseSeeder` in `APP_ENV=local`; a follow-up read confirmed `clinic_id = null`.
+- Recreated the stale assignment in isolated SQLite, ran the repair, and authenticated through the browser. Homepage, Pages & services, Website text, Menus & footer, Clinic details, Logo & colors, Sections shown and Other content all returned HTTP 302 to the expected `?section=` URL, displayed success feedback and persisted CMS rows at organization scope. The Images tab was opened but no file upload was performed in this run.
+- Browser validation found the custom-content `pattern` attribute was invalid under modern HTML regex semantics. Escaped the literal hyphen; a valid synthetic key now passes browser constraint validation.
+- `php artisan test --filter="AuthenticationAndTenantRoutesTest|CmsContentTest"` — **34 passed / 225 assertions / 0 failures**. No migration, live clinic/patient content, or third-party service was touched.
+
 ## REQ-029/030 approved video publishing — 2026-12-27
 
 - `php artisan test --filter=SocialPublishingTest` — **4 passed / 62 assertions / 0 failures**.
