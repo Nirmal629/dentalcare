@@ -63,6 +63,23 @@ class AuthenticationAndTenantRoutesTest extends TestCase
         $this->get(route('organization.dashboard', $organization->slug))->assertOk()->assertSee($organization->name);
     }
 
+    public function test_patient_portal_login_opens_the_patient_dashboard(): void
+    {
+        $organization = Organization::create(['name' => 'Patient Clinic', 'slug' => 'patient-clinic']);
+        $role = Role::create(['organization_id' => $organization->id, 'name' => 'Patient', 'key' => 'patient']);
+        $user = User::factory()->create(['password' => 'correct-password']);
+        $organization->users()->attach($user, ['role_id' => $role->id, 'is_active' => true]);
+
+        $this->get(route('patient.login'))
+            ->assertOk()
+            ->assertSee('Patient portal')
+            ->assertSee('Your clinic must set up your patient account first.');
+
+        $this->post(route('login.store'), ['email' => $user->email, 'password' => 'correct-password'])
+            ->assertRedirect(route('patient.dashboard'));
+        $this->get(route('patient.dashboard'))->assertOk()->assertSee('Your care');
+    }
+
     public function test_invalid_credentials_are_rejected_and_guest_cannot_open_workspace(): void
     {
         [$organization] = $this->makeMember();

@@ -33,6 +33,11 @@
             <svg class="icon menu-open"><use href="#icon-menu"/></svg>
             <svg class="icon menu-close"><use href="#icon-close"/></svg>
         </button>
+        @guest
+            <a class="button button-small button-outline patient-portal-mobile" href="{{ route('patient.login') }}" aria-label="{{ data_get($siteCopy, 'shared.header.patient_portal_aria') }}">
+                {{ data_get($siteCopy, 'shared.header.patient_portal_short') }}
+            </a>
+        @endguest
 
         <nav class="primary-navigation" id="primary-navigation" aria-label="{{ data_get($siteCopy, 'shared.header.navigation_aria') }}">
             @foreach (collect($navigation['primary'] ?? [])->sortBy('sort_order') as $item)
@@ -70,10 +75,15 @@
                     @endif
                 @endif
             @endforeach
+            @guest
+                <a href="{{ route('patient.login') }}" aria-label="{{ data_get($siteCopy, 'shared.header.patient_portal_aria') }}">
+                    {{ data_get($siteCopy, 'shared.header.patient_portal') }}
+                </a>
+            @endguest
         </nav>
 
-        <a class="button button-small button-primary nav-cta" href="{{ route('contact') }}#appointment">
-            {{ $navigation['appointment_cta'] ?? data_get($siteCopy, 'shared.header.appointment_cta') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg>
+        <a class="button button-small button-primary nav-cta" href="{{ $appointmentUrl ?? route('contact').'#appointment' }}">
+            {{ ($appointmentAvailable ?? false) ? ($navigation['appointment_cta'] ?? data_get($siteCopy, 'shared.header.appointment_cta')) : data_get($siteCopy, 'shared.header.appointment_cta_unavailable') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg>
         </a>
     </div>
 </header>

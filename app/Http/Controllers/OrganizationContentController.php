@@ -6,6 +6,7 @@ use App\Models\ClinicContent;
 use App\Models\Organization;
 use App\Models\SecurityAuditLog;
 use App\Services\CmsResolver;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -204,7 +205,19 @@ class OrganizationContentController extends Controller
             }
         });
 
-        return back()->with('status', 'Website changes saved and published.');
+        return $this->redirectToCmsSection($request, $organization, 'custom')
+            ->with('status', 'Website changes saved and published.');
+    }
+
+    private function redirectToCmsSection(Request $request, Organization $organization, string $fallback): RedirectResponse
+    {
+        $allowedSections = ['home', 'pages', 'copy', 'navigation', 'clinic', 'branding', 'visibility', 'media', 'custom'];
+        $section = $request->input('cms_section', $fallback);
+        if (! in_array($section, $allowedSections, true)) {
+            $section = $fallback;
+        }
+
+        return redirect()->to(route('organization.content.index', $organization->slug).'?section='.rawurlencode($section));
     }
 
     private function saveContentRecord(
@@ -433,7 +446,7 @@ class OrganizationContentController extends Controller
             throw $exception;
         }
 
-        return back()->with('status', 'Media uploaded.');
+        return $this->redirectToCmsSection($request, $organization, 'media')->with('status', 'Image uploaded to the media library.');
     }
 
     public function deleteMedia(Request $request, Organization $organization, int $media)
@@ -458,7 +471,7 @@ class OrganizationContentController extends Controller
             'ip_address' => $request->ip(),
         ]);
 
-        return back()->with('status', 'Media deleted.');
+        return $this->redirectToCmsSection($request, $organization, 'media')->with('status', 'Image deleted.');
     }
 
     public function updateMedia(Request $request, Organization $organization, int $media)
@@ -487,6 +500,6 @@ class OrganizationContentController extends Controller
             'ip_address' => $request->ip(),
         ]);
 
-        return back()->with('status', 'Media metadata updated.');
+        return $this->redirectToCmsSection($request, $organization, 'media')->with('status', 'Image details saved.');
     }
 }

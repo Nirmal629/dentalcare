@@ -11,6 +11,10 @@ class HomeController extends Controller
     {
         $siteOrganization = Organization::forWebsite(request()->getHost());
         $resolved = app(CmsResolver::class)->resolve($siteOrganization);
+        $appointmentClinics = $siteOrganization?->clinics()->where('status', 'active')->orderBy('name')->get() ?? collect();
+        $appointmentUrl = $appointmentClinics->count() === 1
+            ? route('appointments.create', [$siteOrganization->slug, $appointmentClinics->first()->slug])
+            : route('contact').'#appointment';
         $homepage = CmsResolver::merge(config('homepage', []), $resolved['site_data']['homepage'] ?? []);
         $pages = CmsResolver::merge(config('pages', []), $resolved['site_data']['pages'] ?? []);
         $clinic = CmsResolver::merge(config('clinic', []), $resolved['site_data']['clinic'] ?? []);
@@ -52,6 +56,8 @@ class HomeController extends Controller
             'navigation' => $navigation,
             'siteCopy' => $siteCopy,
             'branding' => $resolved['branding'],
+            'appointmentUrl' => $appointmentUrl,
+            'appointmentAvailable' => $appointmentClinics->isNotEmpty(),
             'theme' => $resolved['theme'],
             'cmsVisibility' => $resolved['visibility'] ?? [],
             'reviews' => $reviews,

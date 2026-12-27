@@ -106,7 +106,7 @@ class ProductCatalogueTest extends TestCase
         Product::create(['organization_id' => $first->id, 'sku' => 'HIDDEN', 'name' => 'Hidden Brush', 'price_paise' => 2000, 'is_available' => false]);
         Product::create(['organization_id' => $second->id, 'sku' => 'OTHER', 'name' => 'Other Brush', 'price_paise' => 3000, 'is_available' => true]);
         $this->get('http://first.test/our-products/')->assertOk()->assertSee('Visible Brush')->assertSee('10.05')
-            ->assertDontSee('Hidden Brush')->assertDontSee('Other Brush');
+            ->assertSee(route('patient.login'), false)->assertDontSee('Hidden Brush')->assertDontSee('Other Brush');
         $this->get('http://unmapped.test/our-products/')->assertOk()->assertDontSee('Visible Brush')->assertDontSee('Other Brush');
     }
 

@@ -11,7 +11,7 @@
                 <p>{{ data_get($siteCopy, 'shared.footer.cta_description') }}</p>
             </div>
             <div class="footer-cta-actions">
-                <a class="button button-light" href="{{ route('contact') }}#appointment">{{ data_get($siteCopy, 'shared.footer.book') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
+                <a class="button button-light" href="{{ $appointmentUrl ?? route('contact').'#appointment' }}">{{ ($appointmentAvailable ?? false) ? data_get($siteCopy, 'shared.footer.book') : data_get($siteCopy, 'shared.footer.book_unavailable') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
                 @if ($footerPhoneLink)
                     <a class="button button-ghost" href="tel:{{ $footerPhoneLink }}"><svg class="icon"><use href="#icon-phone"/></svg>{{ data_get($siteCopy, 'shared.footer.call') }}</a>
                 @endif

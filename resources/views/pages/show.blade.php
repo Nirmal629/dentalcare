@@ -47,7 +47,7 @@
                     </div>
                     <div class="page-hero-actions">
                         @if ($pageType !== 'contact')
-                            <a class="button button-primary" href="{{ route('contact') }}#appointment">{{ data_get($pageCopy, 'book_appointment') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
+                            <a class="button button-primary" href="{{ $appointmentUrl }}">{{ data_get($pageCopy, 'book_appointment') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
                         @endif
                         @if ($phoneLink)
                             <a class="button button-outline" href="tel:{{ $phoneLink }}"><svg class="icon"><use href="#icon-phone"/></svg>{{ str_replace('{phone}', $clinic['phone'], data_get($pageCopy, 'call')) }}</a>
@@ -62,7 +62,7 @@
                         <h1>{{ $page['hero_title'] ?? $page['title'] }}</h1>
                         <p>{{ $page['hero_description'] }}</p>
                         <div class="page-hero-actions">
-                            <a class="button button-primary" href="{{ route('contact') }}#appointment">{{ data_get($pageCopy, 'book_appointment') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
+                            <a class="button button-primary" href="{{ $appointmentUrl }}">{{ data_get($pageCopy, 'book_appointment') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
                             @if ($phoneLink)
                                 <a class="button button-outline" href="tel:{{ $phoneLink }}"><svg class="icon"><use href="#icon-phone"/></svg>{{ data_get($pageCopy, 'call_clinic') }}</a>
                             @endif
@@ -214,7 +214,7 @@
         <section class="page-cta-band">
             <div class="container page-cta-inner">
                 <div><p class="eyebrow eyebrow-light">{{ data_get($pageCopy, 'about.cta_eyebrow') }}</p><h2>{{ data_get($pageCopy, 'about.cta_title') }}</h2><p>{{ data_get($pageCopy, 'about.cta_description') }}</p></div>
-                <a class="button button-light" href="{{ route('contact') }}#appointment">{{ data_get($siteCopy, 'shared.footer.book') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
+                <a class="button button-light" href="{{ $appointmentUrl }}">{{ data_get($siteCopy, 'shared.footer.book') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
             </div>
         </section>
         @include('partials.book-appointment')
@@ -279,7 +279,7 @@
         <section class="page-cta-band">
             <div class="container page-cta-inner">
                 <div><p class="eyebrow eyebrow-light">{{ data_get($pageCopy, 'services.cta_eyebrow') }}</p><h2>{{ data_get($pageCopy, 'services.cta_title') }}</h2><p>{{ data_get($pageCopy, 'services.cta_description') }}</p></div>
-                <a class="button button-light" href="{{ route('contact') }}#appointment">{{ data_get($pageCopy, 'services.cta_button') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
+                <a class="button button-light" href="{{ $appointmentUrl }}">{{ data_get($pageCopy, 'services.cta_button') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
             </div>
         </section>
     @elseif ($pageType === 'service')
@@ -294,7 +294,7 @@
                     <h2>{{ $page['intro_title'] ?? $page['title'].data_get($pageCopy, 'service.intro_default_suffix') }}</h2>
                     <p>{{ $page['intro'] }}</p>
                     <p>{{ data_get($pageCopy, 'service.assessment') }}</p>
-                    <a class="button button-primary" href="{{ route('contact') }}#appointment">{{ data_get($pageCopy, 'service.consultation') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
+                    <a class="button button-primary" href="{{ $appointmentUrl }}">{{ data_get($pageCopy, 'service.consultation') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
                 </div>
             </div>
         </section>
@@ -337,7 +337,7 @@
                     <p class="eyebrow eyebrow-light"><span class="eyebrow-dot"></span>{{ data_get($pageCopy, 'service.appointment_eyebrow') }}</p>
                     <h2>{{ $page['process_title'] ?? data_get($pageCopy, 'service.process_default_title') }}</h2>
                     <p>{{ data_get($pageCopy, 'service.process_description') }}</p>
-                    <a class="button button-light" href="{{ route('contact') }}#appointment">{{ data_get($pageCopy, 'service.assessment_cta') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
+                    <a class="button button-light" href="{{ $appointmentUrl }}">{{ data_get($pageCopy, 'service.assessment_cta') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
                 </div>
                 <ol class="page-process-list">
                     @foreach (data_get($pageCopy, 'service.process_steps', []) as $step)
@@ -360,7 +360,7 @@
                     <p class="eyebrow">{{ data_get($pageCopy, 'service.pricing') }}</p>
                     <h3>{{ $page['price'] }}</h3>
                     <p>{{ data_get($pageCopy, 'service.fee_description') }}</p>
-                    <a class="button button-primary" href="{{ route('contact') }}#appointment">{{ data_get($pageCopy, 'service.fee_cta') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
+                    <a class="button button-primary" href="{{ $appointmentUrl }}">{{ data_get($pageCopy, 'service.fee_cta') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
                 </aside>
             </div>
         </section>
@@ -490,7 +490,7 @@
                             <p>{{ data_get($pageCopy, 'blog.question') }}</p>
                             <strong>4.9/5 <span>★</span></strong>
                             <small>{{ str_replace('{count}', $homepage['stories']['review_count'], data_get($pageCopy, 'google_reviews_from_patients')) }}</small>
-                            <a href="{{ route('contact') }}#appointment">{{ data_get($pageCopy, 'blog.book') }}</a>
+                            <a href="{{ $appointmentUrl }}">{{ data_get($pageCopy, 'blog.book') }}</a>
                         </div>
                     </aside>
                     <div class="page-blog-results">
@@ -543,6 +543,19 @@
                             <span class="page-value-icon"><svg class="icon"><use href="#icon-clock"/></svg></span>
                             <div><h2>{{ data_get($pageCopy, 'contact.hours') }}</h2>@foreach ($clinic['hours_schedule'] as $schedule)<p>{{ $schedule['days'] }}: {{ $schedule['hours'] }}</p>@endforeach<a href="#contact-form">{{ data_get($pageCopy, 'contact.send_message') }} <svg class="icon"><use href="#icon-arrow"/></svg></a></div>
                         </article>
+                        @if ($appointmentClinics->isNotEmpty())
+                            <article class="page-location-card">
+                                <span class="page-value-icon"><svg class="icon"><use href="#icon-calendar"/></svg></span>
+                                <div>
+                                    <h2>{{ data_get($pageCopy, 'contact.online_booking_title') }}</h2>
+                                    @foreach ($appointmentClinics as $bookingClinic)
+                                        <a href="{{ route('appointments.create', [$appointmentOrganizationSlug, $bookingClinic->slug]) }}">
+                                            {{ $bookingClinic->name }} · {{ data_get($pageCopy, 'contact.online_booking_cta') }}
+                                        </a>
+                                    @endforeach
+                                </div>
+                            </article>
+                        @endif
                     </div>
                     @if(session('lead_received'))<div class="workspace-success lead-public-success" role="status">{{ session('lead_received') }}</div>@endif
                     @if($leadClinics->isNotEmpty())
@@ -570,9 +583,11 @@
         </section>
         <section class="page-cta-band page-contact-cta">
             <div class="container page-cta-inner">
-                <div><p class="eyebrow eyebrow-light">{{ data_get($pageCopy, 'contact.cta_eyebrow') }}</p><h2>{{ data_get($pageCopy, 'contact.cta_title') }}</h2><p>{{ data_get($pageCopy, 'contact.cta_description') }}</p></div>
+                <div><p class="eyebrow eyebrow-light">{{ data_get($pageCopy, 'contact.cta_eyebrow') }}</p><h2>{{ data_get($pageCopy, 'contact.cta_title') }}</h2><p>{{ $appointmentAvailable ? data_get($pageCopy, 'contact.cta_description') : data_get($pageCopy, 'contact.offline_description') }}</p></div>
                 <div class="page-contact-cta-actions">
-                    <a class="button button-light" href="{{ route('contact') }}#contact-form">{{ data_get($pageCopy, 'contact.book') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
+                    @if ($appointmentAvailable)
+                        <a class="button button-light" href="{{ $appointmentUrl }}">{{ data_get($pageCopy, 'contact.book') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
+                    @endif
                     @if ($phoneLink)<a class="button button-ghost" href="tel:{{ $phoneLink }}">{{ $clinic['phone'] }}</a>@endif
                     @if ($whatsappLink)<a class="button button-ghost" href="{{ $whatsappLink }}" target="_blank" rel="noopener noreferrer">{{ data_get($pageCopy, 'contact.whatsapp_button') }}</a>@endif
                 </div>

@@ -57,6 +57,24 @@ class CmsContentTest extends TestCase
         ]);
     }
 
+    public function test_cms_save_returns_to_the_selected_section_without_using_a_stale_referer(): void
+    {
+        $organization = Organization::create(['name' => 'CMS org', 'slug' => 'cms-org']);
+        $user = $this->editor($organization);
+
+        $this->actingAs($user)->from('/this-page-does-not-exist')->post(
+            route('organization.content.save', $organization->slug),
+            [
+                'content_key' => 'home.hero_title',
+                'title' => 'Welcome',
+                'body' => '',
+                'status' => 'published',
+                'cms_section' => 'home',
+            ],
+        )->assertRedirect(route('organization.content.index', $organization->slug).'?section=home')
+            ->assertSessionHas('status', 'Website changes saved and published.');
+    }
+
     public function test_editor_cannot_write_another_organization(): void
     {
         $organization = Organization::create(['name' => 'CMS org', 'slug' => 'cms-org']);

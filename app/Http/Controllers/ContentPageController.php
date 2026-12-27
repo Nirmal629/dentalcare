@@ -66,7 +66,10 @@ class ContentPageController extends Controller
             $leadClinics = collect();
         }
 
-        return $this->render('contact', $this->websitePages()['contact'] ?? [], ['leadClinics' => $leadClinics]);
+        return $this->render('contact', $this->websitePages()['contact'] ?? [], [
+            'leadClinics' => $leadClinics,
+            'appointmentClinics' => $leadClinics,
+        ]);
     }
 
     private function websitePages(): array
@@ -79,7 +82,13 @@ class ContentPageController extends Controller
     private function render(string $type, mixed $content, array $extra = []): View
     {
         abort_unless(is_array($content), 404);
-        $resolved = app(CmsResolver::class)->resolve(Organization::forWebsite(request()->getHost()));
+        $siteOrganization = Organization::forWebsite(request()->getHost());
+        $resolved = app(CmsResolver::class)->resolve($siteOrganization);
+        $appointmentClinics = $extra['appointmentClinics']
+            ?? ($siteOrganization?->clinics()->where('status', 'active')->orderBy('name')->get() ?? collect());
+        $appointmentUrl = $appointmentClinics->count() === 1
+            ? route('appointments.create', [$siteOrganization->slug, $appointmentClinics->first()->slug])
+            : route('contact').'#appointment';
         $pages = CmsResolver::merge(config('pages', []), $resolved['site_data']['pages'] ?? []);
         $homepage = CmsResolver::merge(config('homepage', []), $resolved['site_data']['homepage'] ?? []);
         $clinic = CmsResolver::merge(config('clinic', []), $resolved['site_data']['clinic'] ?? []);
@@ -136,6 +145,10 @@ class ContentPageController extends Controller
             'siteCopy' => $siteCopy,
             'services' => $pages['services'] ?? [],
             'branding' => $resolved['branding'] ?? [],
+            'appointmentUrl' => $appointmentUrl,
+            'appointmentAvailable' => $appointmentClinics->isNotEmpty(),
+            'appointmentClinics' => $appointmentClinics,
+            'appointmentOrganizationSlug' => $siteOrganization?->slug,
             'theme' => $resolved['theme'] ?? [],
             'cmsVisibility' => $resolved['visibility'] ?? [],
         ], $extra));

@@ -22,7 +22,7 @@
                         <a href="{{ route('contact') }}">{{ data_get($productCopy, 'ask') }}</a>
                     @endif
                 @else
-                    <a href="{{ route('patient.cart') }}">{{ data_get($productCopy, 'login') }}</a>
+                    <a href="{{ route('patient.login') }}">{{ data_get($productCopy, 'login') }}</a>
                 @endauth
             </article>
             @endforeach

@@ -121,7 +121,7 @@
                     <h1>{{ $homepage['hero']['display_title_first'] }}<br><em>{{ $homepage['hero']['display_title_second'] }}</em></h1>
                     <p class="welcome-description">{{ $homepage['hero']['description'] }}</p>
                     <div class="welcome-actions">
-                        <a class="button button-primary" href="#contact"><svg class="icon"><use href="#icon-calendar"/></svg>{{ data_get($homeCopy, 'hero.book') }}</a>
+                        <a class="button button-primary" href="{{ $appointmentUrl }}"><svg class="icon"><use href="#icon-calendar"/></svg>{{ $appointmentAvailable ? data_get($homeCopy, 'hero.book') : data_get($homeCopy, 'hero.book_unavailable') }}</a>
                         <a href="#services">{{ data_get($homeCopy, 'hero.explore') }} <svg class="icon"><use href="#icon-arrow"/></svg></a>
                     </div>
                     <a class="rating-line" href="{{ $homepage['reviews_url'] }}"><strong>{{ $homepage['stories']['review_score'] }}/5</strong> <span aria-hidden="true">&#9733;&#9733;&#9733;&#9733;&#9733;</span> {{ $homepage['stories']['review_count'] }} {{ data_get($homeCopy, 'hero.review_count_suffix') }}</a>

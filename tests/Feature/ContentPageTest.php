@@ -51,7 +51,9 @@ class ContentPageTest extends TestCase
         $home = $this->get('/')
             ->assertOk()
             ->assertSee('Explore all services')
-            ->assertSee('MEET YOUR SPECIALIST');
+            ->assertSee('MEET YOUR SPECIALIST')
+            ->assertSee('Contact the clinic')
+            ->assertSee(route('patient.login'), false);
 
         foreach (config('homepage.services') as $service) {
             $home->assertSee(route('service.show', ['slug' => $service['slug']]), false);

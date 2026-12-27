@@ -9,12 +9,22 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use App\Models\Organization;
+use App\Services\CmsResolver;
 
 class AuthenticatedSessionController extends Controller
 {
-    public function create(): View
+    public function create(Request $request): View
     {
-        return view('auth.login');
+        $organization = Organization::forWebsite($request->getHost());
+        $resolved = app(CmsResolver::class)->resolve($organization);
+
+        return view('auth.login', [
+            'isPatientPortal' => $request->routeIs('patient.login'),
+            'branding' => $resolved['branding'] ?? [],
+            'clinic' => CmsResolver::merge(config('clinic', []), $resolved['site_data']['clinic'] ?? []),
+            'siteCopy' => CmsResolver::merge(config('sitecopy', []), $resolved['site_data']['copy'] ?? []),
+        ]);
     }
 
     public function store(Request $request): RedirectResponse

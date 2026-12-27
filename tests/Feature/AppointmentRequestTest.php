@@ -18,6 +18,27 @@ class AppointmentRequestTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_public_website_booking_cta_opens_the_clinic_request_form(): void
+    {
+        [$organization, $clinic] = $this->setupTenant();
+        $clinic->update(['status' => 'active']);
+
+        $bookingUrl = route('appointments.create', [$organization->slug, $clinic->slug]);
+        $this->get(route('home'))->assertOk()->assertSee($bookingUrl, false);
+        $this->get($bookingUrl)->assertOk()->assertSee('Request');
+    }
+
+    public function test_public_website_does_not_offer_online_booking_without_an_active_clinic(): void
+    {
+        $organization = Organization::create(['name' => 'Unavailable Clinic', 'slug' => 'unavailable-clinic']);
+        $organization->clinics()->create(['name' => 'Paused Clinic', 'slug' => 'paused-clinic', 'status' => 'inactive']);
+
+        $this->get(route('contact'))->assertOk()
+            ->assertDontSee('Request an appointment online')
+            ->assertDontSee(route('contact').'#contact-form', false)
+            ->assertSee('Online enquiries are not enabled for this website workspace yet.');
+    }
+
     public function test_public_booking_rejects_a_held_clinic_time_slot(): void
     {
         [$organization, $clinic] = $this->setupTenant();

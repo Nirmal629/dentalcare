@@ -174,6 +174,7 @@
             </div>
             <form method="post" action="{{ route('organization.content.media.upload', $organization->slug) }}" enctype="multipart/form-data" class="cms-upload-card">
                 @csrf
+                <input type="hidden" name="cms_section" value="media">
                 <label class="cms-upload-dropzone">
                     <span class="cms-upload-icon" aria-hidden="true">+</span>
                     <strong>Choose an image to upload</strong>
@@ -201,6 +202,7 @@
                         </div>
                         <form method="post" action="{{ route('organization.content.media.update', [$organization->slug, $asset->id]) }}" class="cms-media-details">
                             @csrf @method('put')
+                            <input type="hidden" name="cms_section" value="media">
                             <label>Image name<input name="caption" value="{{ $asset->caption }}" maxlength="500"></label>
                             <label>Alternative text<input name="alt_text" value="{{ $asset->alt_text }}" maxlength="240" required></label>
                             <input type="hidden" name="sort_order" value="{{ $asset->sort_order }}">
@@ -209,7 +211,7 @@
                             </div>
                         </form>
                         <form method="post" action="{{ route('organization.content.media.delete', [$organization->slug, $asset->id]) }}" onsubmit="return confirm('Delete this image? Images used on your website cannot be deleted.')">
-                            @csrf @method('delete')
+                            @csrf @method('delete')<input type="hidden" name="cms_section" value="media">
                             <button class="cms-remove-button" type="submit">Delete image</button>
                         </form>
                     </article>

@@ -1,5 +1,17 @@
 # Progress
 
+## 2026-12-27 — Repair CMS save redirects and surface patient access
+
+- Successful CMS saves and media upload/edit/delete actions now redirect to the organization CMS index with a validated `section` query, rather than trusting a possibly stale `Referer`; the CMS page displays success feedback. Media forms submit their section explicitly.
+- Added `/patient/login`, CMS-backed portal copy and logo, a full patient-portal link in navigation, and a compact mobile sign-in shortcut. Guest product-catalogue actions now lead to patient sign-in; successful patient login continues to the patient dashboard and its appointment, history, prescription, invoice and order sections.
+- Public booking CTAs open the appointment-request form when a single active clinic is configured. The contact page offers per-clinic booking links for multiple clinics and omits the online-booking action when no clinic is active.
+- Read-only local check found **zero active clinics** for the mapped website, so online appointment requests are currently unavailable on `127.0.0.1:8000`. The website now directs visitors to clinic contact options rather than presenting a non-working online-booking CTA. No clinic state or schedule was changed.
+- Ran additive `cms:backfill-static endocare` and `cms:backfill-static demo-endocare`; verified the new patient-portal labels are stored in both `site.copy` CMS records without replacing existing copy.
+- Focused validation: six tests passed / 40 assertions, covering CMS redirects, patient login/dashboard routing, active and inactive booking states, public navigation and guest catalogue sign-in.
+- Broader targeted command over five feature files: 54 passed / 443 assertions / 1 failed. The failure is the existing product-invoice export date fixture crossing UTC `today()` and Asia/Kolkata billing dates; the public catalogue test itself passed.
+- `npm run build`, `php artisan view:cache`, changed-file PHP syntax checks and `git diff --check` passed. Browser checks at a 390px viewport confirmed the mobile patient sign-in shortcut links to `/patient/login`; the contact page showed offline guidance and no online booking action.
+- Authenticated patient-browser UAT, real product checkout/payment validation, and authenticated CMS-browser UAT remain unverified. No real payment was initiated.
+
 ## 2026-12-27 — Replacing the JSON CMS with form-based editing
 
 - Replaced the raw JSON dataset textareas and pasted branding paths with labeled, schema-based form fields, collapsible content groups and repeatable cards for list entries.

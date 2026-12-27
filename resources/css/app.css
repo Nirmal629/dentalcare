@@ -84,6 +84,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 
 .site-header { position: sticky; z-index: 50; top: 0; background: rgba(255,255,255,.96); border-bottom: 1px solid rgba(220,232,240,.85); backdrop-filter: blur(14px); }
 .nav-wrap { position: relative; display: flex; min-height: 84px; align-items: center; justify-content: space-between; gap: 18px; }
+.patient-portal-mobile { display: none; }
 .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--navy); }
 .brand-logo { display: block; width: min(240px, 22vw); height: auto; }
 .brand-mark { display: grid; width: 42px; height: 42px; place-items: center; color: #fff; background: linear-gradient(145deg, #0d81c7, #07558c); border-radius: 13px 13px 13px 5px; box-shadow: 0 7px 16px rgba(8, 118, 189, .2); }
@@ -348,6 +349,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
     .container { width: calc(100% - 32px); }
     .nav-wrap { min-height: 64px; }
     .menu-toggle { display: flex; margin-left: auto; }
+    .patient-portal-mobile { display: inline-flex; min-height: 38px; padding: 7px 9px; font-size: 11px; white-space: nowrap; }
     .menu-toggle.is-open .menu-open { display: none; }
     .menu-toggle.is-open .menu-close { display: block; }
     .primary-navigation { position: absolute; top: calc(100% + 1px); right: 0; left: 0; display: none; align-items: stretch; gap: 0; padding: 10px 18px 18px; background: #fff; border-bottom: 1px solid var(--line); box-shadow: 0 18px 28px rgba(8,41,74,.09); }
@@ -403,6 +405,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
     .brand-logo { width: 155px; }
     .brand-name { font-size: 16px; }
     .nav-cta { min-height: 39px; padding-inline: 11px; font-size: 10px; }
+    .patient-portal-mobile { min-height: 36px; padding: 6px 7px; font-size: 9px; }
     .nav-cta .icon { display: none; }
     .hero-grid { gap: 35px; padding-top: 48px; }
     .hero h1 { font-size: clamp(40px, 11vw, 54px); }
