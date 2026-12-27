@@ -37,7 +37,7 @@ After each tranche report assigned requirements, existing functionality, new and
 
 ## Current blocker
 
-The master instruction attachment was supplied, but the original 43-point Development Points document was not found in the repository during initial inspection. Do not infer its requirements. Request the document before requirement mapping or Tranche 01 implementation.
+The product owner supplied the original 43-point Development Points content on 2026-12-27. Its requirements and numbering are captured in `docs/PRODUCT_REQUIREMENTS.md` and mapped in `docs/REQUIREMENT_TRACEABILITY_MATRIX.md`. The original DOCX is not committed to the repository; use the captured source text and do not infer additional requirements.
 
 Autonomous Development and Execution Protocol
 

@@ -389,6 +389,11 @@ class CmsContentTest extends TestCase
             'status' => 'active',
             'settings' => ['website_domains' => ['cms.test']],
         ]);
+        $organization->clinics()->create([
+            'name' => 'CMS clinic',
+            'slug' => 'cms-clinic',
+            'status' => 'active',
+        ]);
         $this->assertSame(0, Artisan::call('cms:backfill-static', ['organization' => $organization->slug]));
 
         $homepage = config('homepage');

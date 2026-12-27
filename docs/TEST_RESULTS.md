@@ -2,6 +2,16 @@
 
 Date: 2026-12-25 (Asia/Calcutta)
 
+## Authenticated browser UAT and regression fixes — 2026-12-27
+
+- `php artisan test` with `APP_ENV=testing`, SQLite `:memory:`, and empty `DB_URL` — **98 passed, 805 assertions, 0 failures**.
+- `php artisan test --filter=AuthenticationAndTenantRoutesTest` with in-memory SQLite — **20 passed, 147 assertions**.
+- `php artisan test --filter=SeoPipelineTest` with in-memory SQLite — **1 passed, 11 assertions**.
+- Changed PHP files passed `php -l`.
+- Browser UAT used only an isolated synthetic SQLite database and synthetic demo accounts. Lead enquiry, assignment, call outcome/clinic choice, patient portal screens, CMS homepage save/restore, CMS media upload/metadata/delete, SEO keyword/signal review, patient-forbidden staff access, and 390px contact layout were exercised. The temporary synthetic media item was deleted; no cash payment, product order, live messaging or external ranking provider was called.
+- Cash/product invoice screens were inspected, but a transaction was not posted because the form confirms cash receipt and no authorized business charge was supplied. Product-order workflow remains unverified.
+- Final `git diff --check` passed after removing the extra trailing blank line in `PRODUCT_REQUIREMENTS.md`.
+
 ## Form-based website CMS — 2026-12-27
 
 - `php artisan test --filter=CmsContentTest` — 13 passed, 75 assertions; includes form saves/revisions, repeater normalization, tenant-scoped media, image import, reference-protected deletion, and no-logo fallback behavior.

@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Permission;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -17,7 +18,21 @@ class DatabaseSeeder extends Seeder
             return;
         }
         DB::transaction(function () {
-            if (DB::table('organizations')->where('slug', 'demo-endocare')->exists()) {
+            $existingOrgId = DB::table('organizations')->where('slug', 'demo-endocare')->value('id');
+            if ($existingOrgId) {
+                $superAdminId = DB::table('users')->where('email', 'superadmin@demo.test')->value('id');
+                $superAdminRoleId = DB::table('roles')
+                    ->where(['organization_id' => $existingOrgId, 'key' => 'super-admin'])
+                    ->value('id');
+                if ($superAdminId && $superAdminRoleId) {
+                    DB::table('organization_user')
+                        ->where([
+                            'organization_id' => $existingOrgId,
+                            'user_id' => $superAdminId,
+                            'role_id' => $superAdminRoleId,
+                        ])
+                        ->update(['clinic_id' => null, 'updated_at' => now()]);
+                }
                 return;
             }
             $grants = [
@@ -28,6 +43,12 @@ class DatabaseSeeder extends Seeder
                 'chartered-accountant' => ['payments.view', 'payments.export'],
                 'patient' => [],
             ];
+            foreach (config('permissions.catalog') as $permission) {
+                Permission::firstOrCreate(
+                    ['key' => $permission['key']],
+                    ['description' => $permission['description']],
+                );
+            }
             $orgId = DB::table('organizations')->where('slug', 'demo-endocare')->value('id');
             if (! $orgId) {
                 $orgId = DB::table('organizations')->insertGetId(['name' => 'Endocare Dental Demo', 'slug' => 'demo-endocare', 'status' => 'active', 'settings' => json_encode(['billing_timezone' => 'Asia/Kolkata']), 'created_at' => now(), 'updated_at' => now()]);
@@ -50,7 +71,7 @@ class DatabaseSeeder extends Seeder
             $accounts = [['Super Admin Demo', 'superadmin@demo.test', 'super-admin'], ['Front Desk Demo', 'frontdesk@demo.test', 'front-desk'], ['Doctor Demo', 'doctor@demo.test', 'doctor'], ['Lead Executive Demo', 'leads@demo.test', 'lead-executive'], ['SEO Executive Demo', 'seo@demo.test', 'seo-executive'], ['Accountant Demo', 'accountant@demo.test', 'chartered-accountant'], ['Patient Demo', 'patient@demo.test', 'patient']];
             foreach ($accounts as [$name,$email,$role]) {
                 $user = User::create(['email' => $email, 'name' => $name, 'password' => Hash::make(Str::password(32)), 'email_verified_at' => now()]);
-                DB::table('organization_user')->updateOrInsert(['organization_id' => $orgId, 'user_id' => $user->id], ['role_id' => $roles[$role], 'clinic_id' => $clinicId, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+                DB::table('organization_user')->updateOrInsert(['organization_id' => $orgId, 'user_id' => $user->id], ['role_id' => $roles[$role], 'clinic_id' => $role === 'super-admin' ? null : $clinicId, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
             }
             $patientId = DB::table('patients')->where(['organization_id' => $orgId, 'patient_number' => 'DEMO-0001'])->value('id');
             if (! $patientId) {

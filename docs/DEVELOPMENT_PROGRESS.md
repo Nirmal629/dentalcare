@@ -1,5 +1,15 @@
 ﻿# Development Progress
 
+## Authenticated browser UAT and regression fixes — 2026-12-27
+
+The product owner supplied the original 43-point Development Points content; the requirements and numbering are captured in `PRODUCT_REQUIREMENTS.md`. The original DOCX is not committed, but its absence no longer blocks requirement mapping.
+
+Synthetic browser UAT on an isolated SQLite database verified the consented contact enquiry → in-app alert → Lead Executive assignment → call outcome and clinic-choice flow. A synthetic patient opened appointment, consultation, treatment history, prescription, invoice, product and order sections; an attempted patient request to open staff payments returned 403. Super Admin homepage CMS content was saved and restored with the original content verified in SQLite. CMS media UAT uploaded a synthetic PNG, verified its alternative text and success state, then deleted that test asset and confirmed the media library returned to empty. SEO UAT added a keyword and competitor signal and moved the signal to Reviewed without calling an external ranking service. At 390px, the contact navigation and form were visible with no horizontal overflow.
+
+Browser UAT found and fixed two defects. Demo Super Admin memberships were seeded with a clinic scope, causing organization-level CMS saves to return 404; seeding now makes Super Admin organization-wide, and user management rejects clinic-limited Super Admin assignments. SEO signal pagination passed `signals` as a selected column, and signal review used `whereKey` against the query builder; pagination now selects `*` and review uses an organization-scoped ID lookup. Tests cover both fixes and the SEO record/list/review workflow.
+
+Validation on 2026-12-27: full isolated `php artisan test` — **98 passed, 805 assertions, 0 failures**; `AuthenticationAndTenantRoutesTest` — **20 passed, 147 assertions**; `SeoPipelineTest` — **1 passed, 11 assertions**; changed PHP syntax checks and `git diff --check` passed. Product ordering, payment posting, provider delivery and production browser acceptance remain unverified. No real payment, live message or external provider call was made.
+
 ## Database-backed public website CMS — 2026-12-26
 
 The public website now stores the configured homepage, page catalog, clinic details and navigation in organization-scoped `clinic_content` snapshots. `cms:backfill-static` is non-destructive (`firstOrCreate`) and populates missing content for an organization. CMS editors can update the complete JSON datasets, branding asset paths, and standard content fields; snapshot saves validate JSON shape and HTTP(S) URL fields and preserve revisions.

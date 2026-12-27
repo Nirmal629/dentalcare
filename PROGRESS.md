@@ -1,5 +1,16 @@
 # Progress
 
+## 2026-12-27 — Authenticated UAT continuation and regression fixes
+
+- Corrected the requirement-source record: the product owner supplied the original 43-point content, now captured in `docs/PRODUCT_REQUIREMENTS.md`; the source DOCX remains outside the repository.
+- Synthetic browser UAT completed the consented contact enquiry → in-app alert → Lead Executive assignment → callback outcome and clinic-choice path. The patient role opened appointments, consultations, treatment history, prescriptions, invoices, products and orders; direct access to staff payments returned 403.
+- Authenticated Super Admin UAT saved and restored homepage CMS content in the isolated SQLite UAT database. SEO UAT saved a keyword, recorded a competitor signal and changed its review status; no external provider was contacted.
+- CMS media browser UAT uploaded a synthetic PNG with alternative text, confirmed the library success state and displayed metadata, then deleted only that test asset and verified the library returned to empty.
+- UAT exposed and fixed two defects: demo Super Admin memberships were incorrectly clinic-scoped and could not save organization-level CMS content; SEO signal pagination selected a nonexistent `signals` column, and review lookup used a non-ID key. Added tests for the seeded Super Admin CMS save, organization-wide Super Admin scope, and SEO record/list/review.
+- Mobile contact page check at 390px: navigation and form visible, no horizontal overflow. Product catalogue and product-sale forms were inspected, but no order or cash sale was made.
+- Full isolated suite after the seeder repair: **98 passed, 805 assertions, 0 failures**. Focused access suite: **20 passed, 147 assertions**; SEO regression: **1 passed, 11 assertions**. Changed PHP syntax checks and final `git diff --check` passed.
+- No real payment, message, clinic configuration, external publication or third-party request was made. Product ordering/payment workflows remain unverified; live provider validation still requires credentials and authorization.
+
 ## 2026-12-27 — Repair CMS save redirects and surface patient access
 
 - Successful CMS saves and media upload/edit/delete actions now redirect to the organization CMS index with a validated `section` query, rather than trusting a possibly stale `Referer`; the CMS page displays success feedback. Media forms submit their section explicitly.
@@ -10,7 +21,7 @@
 - Focused validation: six tests passed / 40 assertions, covering CMS redirects, patient login/dashboard routing, active and inactive booking states, public navigation and guest catalogue sign-in.
 - Broader targeted command over five feature files: 54 passed / 443 assertions / 1 failed. The failure is the existing product-invoice export date fixture crossing UTC `today()` and Asia/Kolkata billing dates; the public catalogue test itself passed.
 - `npm run build`, `php artisan view:cache`, changed-file PHP syntax checks and `git diff --check` passed. Browser checks at a 390px viewport confirmed the mobile patient sign-in shortcut links to `/patient/login`; the contact page showed offline guidance and no online booking action.
-- Authenticated patient-browser UAT, real product checkout/payment validation, and authenticated CMS-browser UAT remain unverified. No real payment was initiated.
+- Later UAT verified patient portal navigation and CMS homepage save/restore with synthetic accounts. Patient checkout and payment transactions remain unverified; CMS media upload/delete were subsequently verified in the latest continuation. No real payment was initiated.
 
 ## 2026-12-27 — Replacing the JSON CMS with form-based editing
 

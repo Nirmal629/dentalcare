@@ -7,6 +7,7 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Tests\TestCase;
 
 class AuthenticationAndTenantRoutesTest extends TestCase
@@ -61,6 +62,49 @@ class AuthenticationAndTenantRoutesTest extends TestCase
             ->assertRedirect(route('superadmin.dashboard'));
         $this->assertAuthenticatedAs($user);
         $this->get(route('organization.dashboard', $organization->slug))->assertOk()->assertSee($organization->name);
+    }
+
+    public function test_seeded_front_desk_can_open_the_appointment_request_queue(): void
+    {
+        Artisan::call('db:seed');
+        $user = User::where('email', 'frontdesk@demo.test')->firstOrFail();
+
+        $this->actingAs($user)
+            ->get(route('organization.appointments.index', 'demo-endocare'))
+            ->assertOk()
+            ->assertSee('Appointment requests');
+    }
+
+    public function test_seeded_super_admin_can_open_administration_and_cms_modules(): void
+    {
+        Artisan::call('db:seed');
+        $user = User::where('email', 'superadmin@demo.test')->firstOrFail();
+        $organization = Organization::where('slug', 'demo-endocare')->firstOrFail();
+        $membership = $organization->users()->whereKey($user->id)->firstOrFail()->pivot;
+
+        $this->assertNull($membership->clinic_id);
+        $organization->users()->updateExistingPivot($user->id, [
+            'clinic_id' => $organization->clinics()->value('id'),
+        ]);
+        Artisan::call('db:seed');
+        $this->assertNull($organization->users()->whereKey($user->id)->firstOrFail()->pivot->clinic_id);
+
+        foreach ([
+            route('organization.clinics.index', 'demo-endocare'),
+            route('organization.access.index', 'demo-endocare'),
+            route('organization.access.audit', 'demo-endocare'),
+            route('organization.content.index', 'demo-endocare'),
+        ] as $url) {
+            $this->actingAs($user)->get($url)->assertOk();
+        }
+
+        $this->actingAs($user)->post(route('organization.content.save', 'demo-endocare'), [
+            'content_key' => 'home.hero_title',
+            'title' => 'Synthetic CMS regression test',
+            'body' => '',
+            'status' => 'published',
+            'cms_section' => 'home',
+        ])->assertRedirect(route('organization.content.index', 'demo-endocare').'?section=home');
     }
 
     public function test_patient_portal_login_opens_the_patient_dashboard(): void
@@ -170,6 +214,28 @@ class AuthenticationAndTenantRoutesTest extends TestCase
             'name' => 'Synthetic Staff', 'email' => 'staff@example.test', 'password' => 'long-test-password',
             'password_confirmation' => 'long-test-password', 'role_id' => $otherRole->id,
         ])->assertNotFound();
+    }
+
+    public function test_super_admin_membership_cannot_be_limited_to_one_clinic(): void
+    {
+        [$organization, $admin, $role] = $this->makeMember();
+        $clinic = \App\Models\Clinic::create([
+            'organization_id' => $organization->id,
+            'name' => 'Synthetic Clinic',
+            'slug' => 'synthetic-clinic',
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($admin)->post(route('organization.access.users.store', $organization->slug), [
+            'name' => 'Synthetic Organization Admin',
+            'email' => 'org-admin@example.test',
+            'password' => 'long-test-password',
+            'password_confirmation' => 'long-test-password',
+            'role_id' => $role->id,
+            'clinic_id' => $clinic->id,
+        ])->assertSessionHasErrors('clinic_id');
+
+        $this->assertDatabaseMissing('users', ['email' => 'org-admin@example.test']);
     }
 
     public function test_initial_password_requires_change_before_workspace_access(): void

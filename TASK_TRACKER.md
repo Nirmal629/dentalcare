@@ -17,7 +17,14 @@
 | Provide a patient-facing login entry and role-based portal access | VERIFIED | `/patient/login`, mobile shortcut, catalogue sign-in link and patient-role redirect to `/patient`; focused feature test passes |
 | Expose online appointment requests only for active clinics | VERIFIED | Active-clinic homepage CTA opens the request form; with no active clinic, contact/call guidance is shown instead |
 | Enable public online booking for the local website | BLOCKED | Read-only check found zero active clinics for the mapped local website; no clinic was activated or business schedule invented |
-| CMS browser UAT of edit/publish/media workflows | NOT STARTED | Public homepage browser smoke test passed; CMS route redirects to staff sign-in and no authenticated editor session was available |
+| Authenticated CMS browser UAT of edit/publish workflow | VERIFIED | Synthetic Super Admin saved and restored homepage content in the isolated browser database; success feedback and persisted values verified |
+| Authenticated CMS browser UAT of media upload/delete | VERIFIED | Super Admin uploaded a synthetic PNG, verified its alt text and success feedback, then deleted only that test asset and confirmed the library returned to empty in isolated SQLite |
 | Configure production website domains to the correct organization | BLOCKED | Local 127.0.0.1 mapped to `endocare`; production domain mapping must be configured per deployment |
-| Authenticated browser UAT for patient portal, orders and history | NOT STARTED | Public login page/mobile shortcut were checked; an authorized patient account is needed to validate authenticated screens |
+| Authenticated browser UAT for patient portal sections | VERIFIED | Synthetic patient opened appointments, consultations, treatment history, prescriptions, invoices, products and orders; no purchase or payment was made |
+| Synthetic browser UAT for lead enquiry and caller workflow | VERIFIED | Consent form, in-app alert, Lead Executive assignment, callback outcome and clinic choice completed with synthetic data |
+| Synthetic browser UAT for SEO pipeline | VERIFIED | Keyword and competitor signal saved; signal marked reviewed; no ranking provider contacted |
+| Organization-wide Super Admin seed/access scope | VERIFIED | Seeded Super Admin is organization-scoped; repeat seeding repairs a clinic-limited demo membership, and user creation rejects clinic-limited Super Admin assignment |
+| Full regression suite after UAT fixes | VERIFIED | `php artisan test` with in-memory SQLite: 98 passed, 805 assertions, 0 failed |
+| Counter cash and product invoice browser transaction | NOT STARTED | No cash transaction was recorded; charge/configuration and actual cash receipt were not asserted for UAT |
+| Patient online product ordering | NOT STARTED | Public catalogue is informational and no checkout/order submission was exercised |
 | Live third-party integrations | BLOCKED | Credentials/configuration required |

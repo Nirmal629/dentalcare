@@ -11,6 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class OrganizationAccessController extends Controller
@@ -73,7 +74,14 @@ class OrganizationAccessController extends Controller
             'clinic_id' => ['nullable', 'integer'],
         ]);
         $role = Role::whereKey($data['role_id'])->where('organization_id', $organization->id)->firstOrFail();
-        if ($role->key === 'super-admin') abort_unless($request->user()->isOrganizationSuperAdmin($organization->id), 403);
+        if ($role->key === 'super-admin') {
+            abort_unless($request->user()->isOrganizationSuperAdmin($organization->id), 403);
+            if (! empty($data['clinic_id'])) {
+                throw ValidationException::withMessages([
+                    'clinic_id' => 'Super Admin access is organization-wide and cannot be limited to one clinic.',
+                ]);
+            }
+        }
         if (! empty($data['clinic_id'])) $organization->clinics()->whereKey($data['clinic_id'])->firstOrFail();
         if ($role->key === 'doctor' && ! empty($data['clinic_id'])) {
             $limit = (int) data_get($organization->clinics()->whereKey($data['clinic_id'])->firstOrFail()->settings, 'doctor_limit', 2);
