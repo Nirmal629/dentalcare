@@ -34,3 +34,7 @@
 | Patient online product ordering and safe simulation | VERIFIED | Patient browser UAT exercised cart, tenant order reservation, simulated payment/refund and order history; disabled payment is denied, simulated timestamps remain null and no visit-payment ledger entry is created. Live settlement/reconciliation remains blocked |
 | REQ-029/030 approved video publishing workflow | VERIFIED | `SocialPublishingTest`: 4 passed / 62 assertions; full suite: 121 passed / 1,015 assertions. Authenticated isolated-SQLite browser UAT verified private draft, separate reviewer approval, simulated YouTube/Instagram, actual website publication and public video HTTP 200. Automated tests cover idempotency. Playable encoded media and live social APIs remain unverified/blocked |
 | Live third-party integrations | BLOCKED | Credentials/configuration required |
+
+| Visitor reviews with admin approval implementation (explicit owner request) | COMPLETED | Guest form, pending storage, admin publish/hide/reject, scoped audit; no migration |
+| Visitor review automated acceptance | VERIFIED | 10 focused tests / 69 assertions; full suite 131 passed / 1,082 assertions; Blade cache, Pint, Vite build and diff check passed |
+| Visitor review browser acceptance | BLOCKED | No browser tool in this session; guest/admin/mobile UAT remains pending; MySQL concurrent-load validation also unverified |

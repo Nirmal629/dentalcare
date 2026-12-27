@@ -21,6 +21,9 @@ use App\Http\Controllers\PatientDirectoryController;
 use App\Http\Controllers\PublicLeadController;
 use App\Http\Controllers\OrganizationLeadController;
 
+Route::post('/reviews', [\App\Http\Controllers\PublicReviewController::class, 'store'])
+    ->middleware('throttle:3,10')->name('reviews.submit');
+
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
     Route::get('/patient/login', [AuthenticatedSessionController::class, 'create'])->name('patient.login');

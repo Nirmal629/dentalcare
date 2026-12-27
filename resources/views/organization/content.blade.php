@@ -5,6 +5,7 @@
 @section('intro', 'Update your public website with simple forms. No code or storage paths required.')
 
 @section('content')
+    <p><a href="{{ route('organization.reviews.index', $organization->slug) }}">Manage visitor reviews and approvals</a></p>
     @if (session('status'))
         <p role="status" class="form-success">{{ session('status') }}</p>
     @endif

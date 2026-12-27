@@ -845,7 +845,9 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .google-review-panel .review-card { position: relative; min-height: 150px; padding: 12px; border-color: #e2e6e9; border-radius: 5px; box-shadow: none; }
 .review-source-mark { position: absolute; top: 10px; right: 10px; display: grid; width: 18px; height: 18px; place-items: center; color: #4285f4; font-size: 12px; font-weight: 800; }
 .review-stars, .review-placeholder-stars { color: #efa940; font-size: 13px; letter-spacing: .16em; }
-.review-card > p { min-height: 70px; margin: 12px 0; color: #526a7d; font-size: 12px; line-height: 1.8; }
+.review-card > p { min-height: 70px; margin: 12px 0; color: #526a7d; font-size: 12px; line-height: 1.8; overflow-wrap: anywhere; white-space: pre-wrap; }
+.review-author strong { overflow-wrap: anywhere; }
+.visitor-review-text { min-width: 200px; max-width: 560px; overflow-wrap: anywhere; white-space: pre-wrap; }
 .google-review-panel .review-card > p { min-height: 55px; margin: 7px 0 10px; font-size: 9px; line-height: 1.5; }
 .review-author { display: flex; align-items: center; gap: 10px; }
 .review-author > span { display: grid; width: 34px; height: 34px; place-items: center; color: var(--blue); background: #eaf6fb; border-radius: 50%; font-weight: 800; }

@@ -1,4 +1,4 @@
-﻿# Development Progress
+# Development Progress
 
 ## REQ-029/030 approved video publishing workflow — 2026-12-27
 
@@ -202,3 +202,11 @@ Public booking now rejects duplicate held clinic date/time slots. Staff confirma
 Added the organization-scoped `site.copy` snapshot and wired public page labels, section copy, forms, accessibility names and interactive menu/appointment/carousel messages to it. CMS now uses keyboard-accessible tabs with labeled form controls, collapsible groups and repeatable cards for homepage, pages/services, copy, navigation/footer and clinic data. Branding/theme, visibility and media use grouped forms and organization-scoped media selectors; saves create revisions. `cms:backfill-static` merges newly added copy defaults without overwriting existing copy and imports legacy bundled images into `cms_media`. The local `endocare` and `demo-endocare` records were backfilled, with 43 media records in each tenant; the public storage link was created.
 
 The public browser check confirmed logo and homepage image files load from tenant CMS storage. CMS feature coverage is 13 tests / 75 assertions; homepage regression tests are 3 / 20 assertions. Blade cache and Vite production build passed. Authenticated CMS browser UAT is pending because the route redirected to staff sign-in. Full suite: 88 passed / 741 assertions / 2 failed. The failures are existing payment-export UTC-vs-Asia/Kolkata date fixtures; no payment code was changed.
+
+## Visitor review delivery — 2026-12-27
+
+Implemented the explicitly requested guest-review and admin-publication workflow using existing Laravel/Blade and cms_reviews storage. Added the homepage form, POST /reviews, validation/consent/spam controls, pending defaults, deduplication, secure tenant binding, admin Reviews navigation and CMS link, approve/publish/hide/reject controls, organization/clinic authorization and transactional status audits. Public cards now render actual reviewer names, ratings and sources without marking website reviews as Google reviews. No schema changes, new dependencies, external integrations, live patient data or production deployment.
+
+Automated review coverage: 10 tests / 69 assertions passed. CMS/public-page regressions: 19 tests / 172 assertions passed. Blade cache, changed-file Pint and direct Vite build passed. Full-suite results are recorded in TEST_RESULTS.md after completion. Browser UAT and real MySQL concurrent-load validation remain pending. Do not mark the supplementary feature fully verified or accepted. Next execution: browser guest-submit, staff-publish/hide/reject and responsive checks.
+
+Visitor review regression checkpoint: full suite passed 131 tests / 1,082 assertions, with zero failures/skips. Final focused rerun passed 10 tests / 69 assertions after the validation anchor refinement. Browser UAT remains pending.

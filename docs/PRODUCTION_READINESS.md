@@ -43,3 +43,7 @@ AuthenticationAndTenantRoutesTest covers direct access, enrollment, replay rejec
 Migration 000016 applied locally. visit_payments links a completed visit to its clinic and patient with a composite key. Payments in the workspace requires payments.view and posting also requires payments.collect. Existing front-desk and super-admin roles receive both. New custom roles require explicit grants. The ledger records integer paise, a clinic cash account, a UTC timestamp and a receipt snapshot. Each visit accepts one full cash payment. Daily totals default to Asia/Kolkata unless organization settings specify billing_timezone.
 
 PatientDirectoryTest covers duplicate and conflicting amounts, receipt access, clinic isolation and daily cash totals. SQLite vendor/bin/phpunit passed 54 tests and 456 assertions without failures or skips. Browser printing, concurrent MySQL posting, fee approval, refunds, split payments, gateway reconciliation and formal day closure remain open. No real payment was processed.
+
+## Visitor reviews — acceptance remaining, 2026-12-27
+
+No migration or provider integration required. Before production acceptance, exercise guest submission, admin approval/hide/reject, CSRF failures and mobile/desktop layouts in a browser. Validate MySQL concurrent identical posts and deployment rate-limiter configuration under load. Existing configured testimonials remain a public fallback when no database reviews are published. No browser automation tool was available for this task; no production deployment was performed.

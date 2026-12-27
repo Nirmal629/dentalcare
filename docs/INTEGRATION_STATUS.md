@@ -17,3 +17,7 @@
 - No provider adapter is currently available. Live mode remains blocked; simulation workflows make no provider request.
 
 CMS integration status: organization/clinic content, media metadata, revisions, theme publication, public branding, reviews, visibility, robots, and sitemap are implemented and automated-tested. Browser UAT and live external provider verification remain pending.
+
+## Visitor reviews — integration status, 2026-12-27
+
+Visitor submissions and admin moderation are local database workflows; no external provider or credentials are required or contacted. Existing Google review links remain external links only. No import/synchronization is claimed.

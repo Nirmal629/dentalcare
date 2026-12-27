@@ -134,3 +134,15 @@ Remaining: complete nested editors for every public page/section, browser UAT, a
 - Blade cache compilation passed.
 - Browser UAT was not executed in this environment; no browser acceptance is claimed.
 - Live provider verification remains blocked pending credentials/authorization.
+
+## Visitor reviews � active scope
+Implementing the owner's visitor submission and admin publication request. Existing review storage and permission middleware retained. Test database confirmed SQLite :memory: in phpunit.xml. No existing database migration required.
+
+## Visitor review workflow � 2026-12-27
+
+COMPLETED: visitor form, server validation, consent, pending persistence, duplicate suppression, throttling/honeypot, host-derived tenant, admin review list/actions, organization/clinic isolation, atomic moderation audit, accurate public names/ratings/sources, Reviews sidebar/CMS entry.
+VERIFIED (automated only): VisitorReviewTest � 10 passed / 69 assertions; CmsContentTest + ContentPageTest � 19 passed / 172 assertions. phpunit.xml forces SQLite :memory:. No application database migration or modification was run.
+COMPLETED: changed-file Pint, Blade cache, production Vite build. npm launcher failed with profile-directory EPERM; direct node node_modules/vite/bin/vite.js build succeeded.
+BLOCKED: browser UAT unavailable because this session has no browser automation tool; real MySQL concurrency unverified. Overall supplementary feature remains IMPLEMENTED BUT NOT VERIFIED pending browser acceptance. No further tranche started. Exact next step: browser-submit a synthetic visitor review, approve it in Reviews, verify public appearance, then hide/reject and check mobile/desktop layouts.
+
+Final regression checkpoint: php artisan test passed 131 tests / 1,082 assertions / 0 failures / 0 skips. Final focused rerun after the validation anchor and text wrapping refinements passed 10 tests / 69 assertions. Build, Blade compilation, formatting and diff checks passed. Browser UAT remains the exact next step; no further tranche began.

@@ -61,6 +61,7 @@ class HomeController extends Controller
             'theme' => $resolved['theme'],
             'cmsVisibility' => $resolved['visibility'] ?? [],
             'reviews' => $reviews,
+            'acceptsVisitorReviews' => (bool) $siteOrganization,
             'cmsEmpty' => $cmsEmpty,
         ]);
     }

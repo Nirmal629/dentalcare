@@ -89,3 +89,7 @@ DatabaseSeeder now runs only in local and testing environments, applies scoped r
 ## CMS security audit â€” 2026-12-26
 
 CMS writes, revisions, media actions, reviews, and theme publication are organization-scoped and protected by authenticated membership plus `clinics.manage` where applicable. Media deletion checks CMS references and records an audit event. Public rendering uses published CMS content only and retains static fallback values. Browser security/UAT, production headers, private-media deployment verification, and live provider security review remain outstanding.
+
+## Visitor reviews security — 2026-12-27
+
+Guest POST uses web CSRF middleware, request validation, affirmative publication consent, a honeypot and throttle:3,10. Organization is resolved from the host; no visitor-supplied tenant/clinic/status/updater fields are accepted. Pending/draft reviews are excluded from public queries. Moderation enforces membership, clinics.manage and organization/clinic scope, rejects publishing an unapproved status, and writes status-only audit metadata atomically. Display name and text are escaped by Blade. No contact or medical fields are collected; form advises against sharing private details. Rate limiting/honeypot reduce basic spam and do not claim advanced bot prevention. SQLite feature coverage does not prove real MySQL locking under concurrent load.

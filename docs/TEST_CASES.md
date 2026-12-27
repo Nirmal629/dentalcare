@@ -67,3 +67,7 @@ REQ-021 ProductCatalogueTest checks tenant totals, unavailable SKU search, secon
 - It also verifies one target failure can be retried without re-running completed targets, duplicate publish requests do not create additional provider executions, disabled targets make no execution/provider call, unauthorized roles and clinic-scoped cross-clinic access are denied, and unpublished reels remain private.
 - YouTube and Instagram tests assert `is_simulated=true` and `external_request_made=false`; website video is public only after reviewer approval.
 - Browser UAT uses synthetic media and isolated SQLite; no external publishing is permitted in this workflow.
+
+## Visitor review acceptance cases — 2026-12-27
+
+VisitorReviewTest exercises private-by-default submissions, host-based tenant binding despite forged fields, validation/length/rating bounds, consent acceptance/refusal, honeypot, identical retries, HTTP 429 throttling, inactive/unmapped hosts, admin listing, approve/publish/hide/reject transitions, actual rating/name display, audit persistence, anonymous/non-member/no-permission denial, organization and clinic isolation, invalid publication states, escaped script markup, and other-tenant public review exclusion. Isolated in-memory SQLite only. Real concurrent MySQL execution and browser/viewport checks remain pending.

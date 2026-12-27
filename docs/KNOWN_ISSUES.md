@@ -25,3 +25,7 @@ Periodic message queueing is currently a dry run. It creates outbox rows for opt
 - The installed PHP CLI does not have the `intl` extension enabled. Laravel schema-display commands that format numbers fail until `extension=intl` is enabled in the active PHP configuration.
 - The configured MySQL-compatible server does not expose `performance_schema.session_status`, so `php artisan db:show` fails while normal application database connections and migrations work.
 - PsySH cannot write its history file under the current Windows user profile; use a writable `PsySH` history location or run non-interactive diagnostics instead.
+
+## Visitor reviews — known limits, 2026-12-27
+
+Browser/mobile UAT and real concurrent MySQL submissions remain unverified. Existing CMS/config testimonials remain the fallback if no approved/published database reviews exist. This workflow does not import or synchronize Google reviews. Guests submit website-wide reviews for organization-wide moderation; clinic-assigned staff cannot moderate these unassigned records. Basic rate limiting and a honeypot are present; advanced bot detection is not implemented.

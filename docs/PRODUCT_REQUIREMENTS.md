@@ -368,3 +368,9 @@ Tick a feature only after its real acceptance criteria and evidence are met. For
 8. CA reviews/exports an agreed filing format and can reconcile totals without manual re-entry.
 9. Each role signs in and sees only its permitted menus; each menu's permitted workflow works; direct unauthorized URLs/actions, altered tenant/clinic/record IDs, and cross-user patient access are denied and audited where applicable.
 10. Desktop and mobile browser checks confirm responsive navigation/forms/tables, keyboard and focus usability, accessible labels/errors/statuses, and no critical console/network errors.
+
+## Visitor review workflow — owner request, 2026-12-27
+
+Additional explicit scope: visitors submit display name, 1–5 rating, review and publication consent. New submissions remain pending/draft. An authorized organization-wide administrator sees submissions and decides to approve/publish, hide or reject them. Only approved/published database reviews appear publicly, with escaped text and their actual name/rating/source. Existing CMS/config testimonial fallback remains when there are no published database reviews; no Google import was added. This request supplements the public CMS scope; original REQ-001 through REQ-043 wording and statuses are unchanged.
+
+Acceptance: validate inputs and consent; derive organization from website host; ignore client publication/tenant fields; reject inactive/unmapped websites; deduplicate retries; throttle spam; require active membership and clinics.manage; enforce organization/clinic scope; audit moderation atomically; verify pending/hidden/rejected reviews stay private; preserve public CMS behavior. Browser UAT remains pending.

@@ -37,3 +37,9 @@
 - The localhost website host is mapped to the confirmed `endocare` organization; the demo tenant remains separate.
 - CMS successful mutations return to a validated CMS section instead of relying on the browser Referer. The stale-referrer failure mode is regression-tested, and Super Admin homepage save/restore plus media upload/delete passed synthetic browser UAT.
 - Public patient login and appointment-request entry points are now visible. When no active clinic is configured, the site intentionally presents clinic contact options instead of a broken online-booking action.
+
+## Visitor reviews � 2026-12-27
+
+Resolved: there was no guest submission route/form, the admin UI only exposed Publish, and public cards always showed five stars/generic reviewer/Google styling. Added a pending submission workflow, explicit moderation controls, actual public name/rating/source, scoped moderation and status audit. Corrected the submission success URL to retain a slash before its fragment after focused testing exposed a redirect mismatch.
+Validation: 10 review tests / 67 assertions and 19 CMS/public-page tests / 172 assertions passed using isolated in-memory SQLite. Changed-file Pint, Blade cache and direct Vite build passed. npm run build failed with sandbox profile-directory EPERM; running the existing Vite entry directly succeeded.
+Open: browser UAT and MySQL concurrent-load verification. No browser tool is available; this is not accepted browser validation. No critical functional defect was found in the automated review workflows. Full-suite outcome recorded separately in docs/TEST_RESULTS.md.

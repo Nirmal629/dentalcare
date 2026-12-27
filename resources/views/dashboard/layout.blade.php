@@ -26,6 +26,7 @@
                 ['permission' => 'integrations.manage', 'label' => 'Integrations', 'route' => 'organization.integrations.index', 'active' => 'organization.integrations.*'],
                 ['permission' => 'clinics.manage', 'label' => 'Publishing', 'route' => 'organization.publishing.index', 'active' => 'organization.publishing.*'],
                 ['permission' => 'clinics.manage', 'label' => 'CMS', 'route' => 'organization.content.index', 'active' => 'organization.content.*'],
+                ['permission' => 'clinics.manage', 'label' => 'Reviews', 'route' => 'organization.reviews.index', 'active' => 'organization.reviews.*'],
             ] as $item) {
                 if (auth()->user()->hasPermissionInOrganization($item['permission'], $organization->id)) {
                     $children = collect($item['children'] ?? [])->map(fn ($child) => ['label' => $child['label'], 'url' => route($child['route'], $organization->slug), 'active' => request()->routeIs($child['active'])])->all();

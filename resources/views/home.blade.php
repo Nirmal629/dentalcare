@@ -304,23 +304,33 @@
             <div class="container">
                 <div class="google-review-panel">
                     <div class="google-review-summary">
+                        @if ($reviews->isNotEmpty())
+                        <strong>Patient reviews</strong>
+                        <span>{{ number_format($reviews->avg('rating'), 1) }}/5</span>
+                        <small>{{ $reviews->count() }} published reviews shown</small>
+                        @else
                         <strong>{{ data_get($homeCopy, 'stories.excellent') }}</strong>
                         <span class="review-stars" aria-label="{{ data_get($homeCopy, 'stories.rating_aria') }}">★★★★★</span>
                         <small>{{ str_replace('{count}', $homepage['stories']['review_count'], data_get($homeCopy, 'stories.based_on')) }}</small>
                         <span class="google-wordmark">Google</span>
+                        @endif
                     </div>
                     <div class="review-grid">
                         @foreach (($reviews->isNotEmpty() ? $reviews : collect($homepage['reviews'])) as $review)
                             <article class="review-card">
-                                <span class="review-source-mark">G</span>
-                                <div class="review-stars" aria-label="{{ data_get($review,'rating',5) }} out of 5 stars">★★★★★</div>
+                                @if (data_get($review, 'source_label', 'Google') === 'Google')<span class="review-source-mark">G</span>@endif
+                                <div class="review-stars" aria-label="{{ data_get($review,'rating',5) }} out of 5 stars">{{ str_repeat('★', (int) data_get($review, 'rating', 5)) }}{{ str_repeat('☆', 5 - (int) data_get($review, 'rating', 5)) }}</div>
                                 <p>{{ data_get($review,'review_text',data_get($review,'summary','')) }}</p>
-                                <div class="review-author"><span>G</span><div><strong>{{ data_get($homeCopy, 'stories.review_author') }}</strong><small>{{ data_get($homeCopy, 'stories.review_summary') }}</small></div></div>
+                                <div class="review-author"><div><strong>{{ data_get($review, 'display_name', data_get($homeCopy, 'stories.review_author')) }}</strong><small>{{ data_get($review, 'source_label', data_get($homeCopy, 'stories.review_summary')) }}</small></div></div>
                             </article>
                         @endforeach
                     </div>
                     <a class="review-panel-link" href="{{ $homepage['reviews_url'] }}" target="_blank" rel="noopener noreferrer">{{ data_get($homeCopy, 'stories.all_reviews') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
                 </div>
+
+                @if ($acceptsVisitorReviews)
+                    @include('partials.visitor-review-form')
+                @endif
 
                 <div class="video-stories-heading">
                     <div>

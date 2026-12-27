@@ -238,3 +238,15 @@ Browser acceptance, MySQL contention, production scheduler execution, live deliv
 - `php artisan view:cache`: passed.
 - `php artisan cms:backfill-static endocare` and `php artisan cms:backfill-static demo-endocare`: passed; the command adds missing copy defaults without overwriting existing copy values.
 - Browser smoke check: public homepage loaded with the mapped tenant, menu, logo and dynamic copy. Navigating to `/workspace/endocare/content` redirected to staff sign-in; authenticated CMS tab editing/media UAT is not claimed.
+
+## Visitor reviews — 2026-12-27
+
+- `php artisan test --filter=VisitorReviewTest`: final focused run **10 passed / 69 assertions / 0 failed / 0 skipped**. Includes validation errors returning to the review form anchor.
+- `php artisan test --filter="CmsContentTest|ContentPageTest"`: **19 passed / 172 assertions / 0 failed / 0 skipped**.
+- `php artisan test`: **131 passed / 1,082 assertions / 0 failed / 0 skipped**, 218.01 seconds. The final small validation-redirect/UI wrapping adjustment was checked by the focused rerun and rebuilt assets; a second full-suite run was not necessary.
+- `php vendor/bin/pint app/Http/Controllers/OrganizationReviewController.php app/Http/Controllers/PublicReviewController.php app/Http/Requests/StoreVisitorReviewRequest.php tests/Feature/VisitorReviewTest.php`: passed.
+- `php artisan view:cache`: passed. `php artisan route:list --path=reviews`: confirmed public submission and protected admin listing/moderation/store routes.
+- `npm run build`: failed at launcher with `EPERM` while resolving the sandbox-inaccessible user profile directory. `node node_modules/vite/bin/vite.js build`: passed, 62 modules transformed (also rerun after CSS wrapping changes).
+- `git -c safe.directory=C:/xampp/htdocs/dental diff --check`: passed. Git was invoked with a per-command safe-directory override because the sandbox account differs from repository ownership; no global Git configuration was changed.
+- Database tests forced isolated SQLite `:memory:` in phpunit.xml. No migration, seed or direct mutation was run against the application database. No external provider requests or production deployment.
+- Browser/mobile UAT: not executed; no browser tool available. Real MySQL concurrent-load validation and product-owner acceptance remain pending. No critical defect remains known in the automated visitor workflow.
