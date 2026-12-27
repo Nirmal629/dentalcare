@@ -37,7 +37,10 @@ class VisitPaymentController extends Controller
             ->whereNotIn('id', DB::table('visit_payments')->select('appointment_request_id'))
             ->latest('id')->paginate(15, ['*'], 'visits')->withQueryString() : null;
         $openLinks = $collect ? $this->scoped(DB::table('gateway_links'), $organization, $request)
-            ->where('status', 'open')->latest('id')->limit(20)->get() : collect();
+            ->where('status', 'open')->where('is_simulated', false)->latest('id')->limit(20)->get() : collect();
+        $simulations = $this->scoped(DB::table('simulated_payment_transactions'), $organization, $request)
+            ->where('updated_at', '>=', $day->utc())->where('updated_at', '<', $day->addDay()->utc())
+            ->latest('updated_at')->limit(20)->get();
         $total = (int) (clone $payments)->sum('amount_paise');
         $productPayments = $this->scoped(DB::table('product_invoices'), $organization, $request)
             ->where('channel', 'cash')->where('paid_at', '>=', $day->utc())->where('paid_at', '<', $day->addDay()->utc());
@@ -48,7 +51,7 @@ class VisitPaymentController extends Controller
         $clinics = $organization->clinics()->where('status', 'active')->when($membership->clinic_id, fn ($q) => $q->whereKey($membership->clinic_id))->orderBy('name')->get();
         $closings = DB::table('payment_day_closings')->where('organization_id', $organization->id)->when($membership->clinic_id, fn ($q) => $q->where('clinic_id', $membership->clinic_id))->latest('closing_date')->limit(10)->get();
 
-        return response()->view('payments.index', compact('organization','day','zone','visits','receipts','total','productTotal','productCount','openLinks','clinics','closings'))
+        return response()->view('payments.index', compact('organization','day','zone','visits','receipts','total','productTotal','productCount','openLinks','simulations','clinics','closings'))
             ->header('Cache-Control', 'private, no-store');
     }
 
@@ -74,7 +77,8 @@ class VisitPaymentController extends Controller
             if ($record->charge_paise !== null && (int) $record->charge_paise !== $paise) {
                 throw \Illuminate\Validation\ValidationException::withMessages(['amount' => 'Amount does not match the issued charge.']);
             }
-            if (! $charge && DB::table('gateway_links')->where('appointment_request_id', $record->id)->whereIn('status', ['open', 'paid'])->exists()) {
+            if (! $charge && DB::table('gateway_links')->where('appointment_request_id', $record->id)
+                ->where('is_simulated', false)->whereIn('status', ['open', 'paid'])->exists()) {
                 abort(409, 'This visit has an open or paid online checkout. Reconcile it before collecting cash.');
             }
             if ($charge) {

@@ -20,6 +20,12 @@ class DatabaseSeeder extends Seeder
         DB::transaction(function () {
             $existingOrgId = DB::table('organizations')->where('slug', 'demo-endocare')->value('id');
             if ($existingOrgId) {
+                foreach (config('permissions.catalog') as $permission) {
+                    Permission::firstOrCreate(
+                        ['key' => $permission['key']],
+                        ['description' => $permission['description']],
+                    );
+                }
                 $superAdminId = DB::table('users')->where('email', 'superadmin@demo.test')->value('id');
                 $superAdminRoleId = DB::table('roles')
                     ->where(['organization_id' => $existingOrgId, 'key' => 'super-admin'])
@@ -32,6 +38,11 @@ class DatabaseSeeder extends Seeder
                             'role_id' => $superAdminRoleId,
                         ])
                         ->update(['clinic_id' => null, 'updated_at' => now()]);
+                    $permissionId = DB::table('permissions')->where('key', 'integrations.manage')->value('id');
+                    DB::table('permission_role')->insertOrIgnore([
+                        'permission_id' => $permissionId,
+                        'role_id' => $superAdminRoleId,
+                    ]);
                 }
                 return;
             }

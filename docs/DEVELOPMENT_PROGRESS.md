@@ -1,5 +1,25 @@
 ﻿# Development Progress
 
+## Centralized campaign and transactional messaging simulation — 2026-12-27
+
+Campaign listing and queueing now honor clinic-scoped membership, consent and opt-out state, active patient/clinic, and organization/clinic integration configuration. Fixed the template queue route to use its route-bound template ID instead of expecting an absent form field. The simulation command rechecks tenant and consent eligibility under row locks, respects Disabled/Simulation mode, logs sanitized `integration_executions`, and records synthetic success/pending/failure/retry states without sending to an external provider. Consultation-summary and follow-up reminder jobs use the central email mode and keep `sent_at` empty for simulation; Disabled or non-simulation environments do not send.
+
+Validation: focused messaging/reminder suite — **12 passed / 60 assertions**. Authenticated browser UAT on a fresh isolated SQLite database: synthetic Front Desk opened Messages, saw only its clinic's synthetic opted-in patient, queued the campaign and saw a simulated outcome; database inspection confirmed an execution record and null `sent_at`. No external message was sent. Full `php artisan test` — **114 passed / 914 assertions / 0 failures**. Changed PHP syntax checks, Blade cache and `git diff --check` passed. The temporary login was invalidated and port-8199 server stopped.
+
+## Patient treatment-payment simulation — 2026-12-27
+
+Connected patient checkout to central integration configuration. Local/testing checkout creates a clearly labeled simulated gateway link, then records pending/failed/success outcomes in `simulated_payment_transactions` plus `integration_executions`. It never creates an actual `visit_payments` ledger row or clears the patient balance. Payment activity is shown separately from cash totals. Cash collection can proceed while a simulation is open.
+
+Removed all outbound HTTP calls from `GatewayController`; legacy non-simulated open links block cash and reconciliation/webhook routes fail closed with 503. This avoids pretending an unreviewed live adapter can reconcile existing gateway transactions.
+
+Validation: `php artisan test --filter="PatientDirectoryTest|IntegrationManagementTest"` — **22 passed / 202 assertions**; full `php artisan test` — **109 passed / 893 assertions / 0 failures**. Changed PHP syntax checks, `php artisan view:cache`, `php artisan route:list --name=patient.checkout` and final `git diff --check` passed. Isolated browser UAT used a synthetic patient login for pending/failure/success, verified the charge remained due, and received 403 on staff Payments. No external request or real payment occurred. Temporary login was invalidated and simulation configuration returned to Disabled.
+
+## Central integration configuration and simulation foundation — 2026-12-27
+
+Added Super Admin integration settings for ten provider categories with organization defaults, clinic overrides, encrypted settings, masked fields, authorization, security audit records and scoped execution history. Local/testing defaults to simulation only when no saved configuration exists; production defaults to disabled. The control plane supports connection-check success, pending, failure and one safe retry, with explicit simulation markers and no outbound request. Live activation remains blocked until provider adapters are implemented.
+
+Validation at that checkpoint: `IntegrationManagementTest` — 10 passed / 63 assertions; full in-memory SQLite suite — **108 passed / 868 assertions / 0 failures**. Blade cache, integration route listing, syntax checks and `git diff --check` passed. Browser UAT saved synthetic Razorpay settings, verified masking, exercised a transient simulation retry and cleared the synthetic credentials. Payment checkout is now connected; messaging, commerce and publishing remain unwired.
+
 ## Authenticated browser UAT and regression fixes — 2026-12-27
 
 The product owner supplied the original 43-point Development Points content; the requirements and numbering are captured in `PRODUCT_REQUIREMENTS.md`. The original DOCX is not committed, but its absence no longer blocks requirement mapping.
@@ -141,12 +161,7 @@ Migration 000017 applied locally. Patient profiles store portal_user_id with one
 
 PatientDirectoryTest covers ownership, staff-account rejection, revocation, payment amount mismatch and workspace privacy. SQLite vendor/bin/phpunit passed 55 tests and 481 assertions without failures or skips. Online payment, invoice corrections, browser UAT and operational identity checks remain outstanding.
 ### Razorpay sandbox checkout
-
-Migration 000018 is applied locally. Patient checkout creates a hosted Razorpay test payment link for a linked patient and an issued visit charge. Signed webhook events update the sandbox link status. Sandbox results remain outside the cash ledger and do not clear the real balance. The flow is disabled in production pending live merchant configuration and reconciliation rules.
-
-Isolated PHPUnit passed 56 tests and 496 assertions. The gateway route is registered. No live payment was processed.
-Cash collection now returns a conflict while a Razorpay sandbox link remains open for the same visit. The regression suite passed 56 tests and 498 assertions. Gateway expiry and manual reconciliation remain necessary before this can be considered a complete payment workflow.
-Gateway reconciliation update. Authorized payment staff can check an open sandbox link against Razorpay from the Payments screen. A verified expired or cancelled response with zero amount paid closes that link and permits cash collection. Open and paid links block cash collection. The isolated suite passed 57 tests and 508 assertions.
+Historical implementation superseded on 2026-12-27. The earlier hosted Razorpay test-link/reconciliation flow made direct HTTP requests and has been removed. Current patient checkout is a non-payable local/testing simulation; reconciliation and webhook routes fail closed. Historical test counts below this heading are not current validation results.
 REQ-036 progress. Chartered Accountant dashboard now offers an audited CSV export of authorized cash receipts for a selected date range. Migration 000019 adds payments.export to existing CA and Super Admin roles. The export checks organization and clinic scope, validates dates, escapes spreadsheet formulas, and sums integer paise. Isolated suite passed 58 tests and 519 assertions. Filing format, tax rules, gateway settlement, and browser UAT remain open.
 REQ-021 catalogue update. Migration 000020 adds organization products with unique tenant SKU and indexed availability. ProductController supports authorized create, update, listing and audit records. The dashboard has a Products navigation item for users with products.view. Tests passed 59 cases and 532 assertions in isolated SQLite. Local MySQL migration applied. Inventory quantity, product billing, storefront integration and browser UAT remain open.
 REQ-022 storefront progress. /our-products/ uses resolved website tenant and lists only available products with prices. Navigation is connected to the public site. It does not accept orders or payment. Isolated suite passed 60 tests and 540 assertions, and Vite production build passed. ProductCatalogueTest covers tenant and availability boundaries.

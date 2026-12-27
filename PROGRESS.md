@@ -1,5 +1,34 @@
 # Progress
 
+## 2026-12-27 — Centralized campaign and transactional messaging simulation
+
+- Campaign recipient listing and queueing now honor the staff membership's clinic scope, consent/opt-out state, active patient/clinic, and organization/clinic integration configuration. Fixed the template queue route to use its route-bound template ID rather than requiring an absent form field.
+- `messages:simulate` now checks the central email/SMS/WhatsApp mode and scenario, locks each outbox row, revalidates consent and tenant/patient state, records a sanitized `integration_executions` event, and stores `simulated`, `pending`, `failed`, `retry`, `disabled` or `suppressed` without sending externally. Disabled and non-local/testing paths fail closed.
+- Consultation-summary and follow-up reminder jobs now use the central email mode. In local/testing they record simulated outcomes; when disabled or outside simulation they stop without sending email. Delivery records explicitly keep `sent_at` empty and mark the outcome as simulation-only. No direct `Mail::send` calls remain in application code.
+- Added isolated tests for clinic-scoped message UI/queue, transient retry, disabled campaign mode, disabled and simulated reminder/consultation-summary jobs, and no email send. Focused command: `php artisan test --filter="MessageManagementTest|SandboxCampaignTest|AppointmentReminderTest|ConsultationSummaryDeliveryTest"` — **12 passed / 60 assertions**.
+- Authenticated browser UAT on a new isolated SQLite database: synthetic Front Desk logged in, opened the Messages menu, saw only its clinic's opted-in synthetic recipient, queued a campaign, ran `messages:simulate`, and saw the simulated status. Database check confirmed one integration execution and `sent_at = null`. No external message was sent.
+- Full `php artisan test`: **114 passed / 914 assertions / 0 failures**. Changed PHP files passed `php -l`; `php artisan view:cache` and `git diff --check` passed. The synthetic login was invalidated, browser session signed out, and isolated server on port 8199 stopped. No configured MySQL data was used or modified.
+
+## 2026-12-27 — Central payment simulation and legacy gateway fail-closed
+
+- Connected patient treatment checkout to the centralized Razorpay mode. Local/testing simulation now offers pending, failed and successful outcomes on an explicitly non-payable page.
+- Added `gateway_links.mode` / `is_simulated` and a separate `simulated_payment_transactions` table. Simulated transactions never create `visit_payments`, receipts, day-close totals or settled balances; cash collection remains available while a simulation link is open.
+- Removed outbound HTTP from `GatewayController`. Legacy non-simulated links remain open and continue to block cash; reconciliation and webhook endpoints return 503 until a reviewed live adapter is available.
+- Added patient ownership checks, tenant/clinic checks, audit/execution history, an idempotent single transaction per simulated link, and explicit 403 denial of patient access to staff payments.
+- Targeted tests: `php artisan test --filter="PatientDirectoryTest|IntegrationManagementTest"` — **22 passed / 202 assertions**. Full `php artisan test` — **109 passed / 893 assertions / 0 failures**. PHP syntax checks, Blade cache and payment route listing passed.
+- Browser UAT on isolated SQLite: synthetic patient signed in, tested pending → failure → success, and dashboard continued to show the visit due; staff Payments returned 403. Config was restored to Disabled, credentials cleared, temporary patient login invalidated, and port 8199 stopped. No real payment or external request.
+- Next: wire communication, commerce and publishing workflows to the central mode. Live gateway reconciliation/webhooks and MySQL migration/UAT remain blocked/unverified.
+
+## 2026-12-27 — Central integration configuration and simulation foundation
+
+- Added organization/clinic-scoped integration settings for Razorpay, counter QR, email, SMS, WhatsApp, YouTube, Instagram, e-commerce, analytics and storage/CDN. Stored provider settings use Laravel's encrypted array cast; the UI shows only whether a value exists, never its value.
+- Added a Super Admin-only Integrations workspace guarded by active organization membership and `integrations.manage`, with configuration-change audit records and tenant-scoped execution history.
+- Local/testing defaults to clearly labeled simulation when no explicit integration record exists; production defaults to disabled. Simulation connection checks never make external requests or create financial/business transactions. Success, pending, failure and transient retry outcomes are supported; the one-time retry is transactional and audited.
+- Live activation is intentionally blocked while the reviewed live adapters are unavailable. This is configuration-management groundwork, not proof that provider workflows are implemented.
+- Isolated SQLite tests: `php artisan test --filter=IntegrationManagementTest` — **10 passed, 63 assertions**. Full suite: **108 passed, 868 assertions, 0 failures**. `php artisan view:cache`, integration route listing, changed PHP syntax checks and `git diff --check` passed.
+- Browser UAT on the isolated port-8199 server verified Super Admin navigation, saved and masked synthetic credentials, transient simulation retry, and cleanup by disabling the integration and clearing all synthetic credentials. No provider, payment or business workflow was contacted.
+- Next: connect the manager to existing workflows, first removing/gating legacy outbound Razorpay HTTP calls. Live providers, production migrations, business-flow simulation, clinic booking, and the remaining original requirements are still pending.
+
 ## 2026-12-27 — Authenticated UAT continuation and regression fixes
 
 - Corrected the requirement-source record: the product owner supplied the original 43-point content, now captured in `docs/PRODUCT_REQUIREMENTS.md`; the source DOCX remains outside the repository.

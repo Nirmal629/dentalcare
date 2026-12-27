@@ -12,19 +12,29 @@
 
 ## Outstanding
 
-- Password reset, MFA and privileged step-up authentication are absent.
-- No user, role or permission management screens, and no audit log, exist yet. Role-assignment escalation controls therefore remain unimplemented.
-- Fine-grained policies for business actions and permissions for appointments, clinical records, payments, exports and files are absent.
+- Password reset and MFA workflows are implemented; production configuration, physical authenticator recovery and broader session-revocation operations remain to be verified.
+- User/role management and audit screens exist. Fine-grained permissions are implemented for selected modules, but full authorization coverage and role-assignment review remain incomplete.
+- Fine-grained policies for all business actions, clinical files and every module are not yet complete.
 - Tenant isolation must be enforced on every future query and command. The current foundation does not provide complete business-record isolation.
 - Platform provisioning and support access need a documented secure workflow.
 
 This is not production-ready authentication or authorization.
 
+## Payment simulation security update — 2026-12-27
+
+Patient checkout routes require authentication and the patient workspace role; link access is further constrained to the patient's active profile, organization, clinic and completed visit. Simulation requires the central integration configuration to be enabled in local/testing. Each link has at most one separate simulation transaction, and retries update that transaction while preserving individual integration execution records. No simulated result enters the actual visit ledger, receipt, cash total or day close. The staff Payments route independently denies the Patient role (403).
+
+Direct outbound HTTP calls were removed from `GatewayController`. Live checkout is unavailable; reconciliation and webhook routes fail closed with 503. Existing non-simulated open links continue to block cash collection rather than being cleared without provider verification. Automated tests cover ownership, disabled mode, idempotent replay, actual-ledger exclusion, cash availability with simulation links, and no outbound request for legacy gateway routes. Browser UAT used only synthetic data. Live adapter, security review and MySQL migration execution remain outstanding.
+
+## Messaging integration security update — 2026-12-27
+
+Campaign recipient listing/queueing is scoped to the active organization membership's clinic, and patient-scoped preferences are resolved only against patients in that organization/clinic. Consent, opt-out, active clinic and approved-template checks are revalidated before simulation. Outbox operations use locks and the existing unique recipient/template key; delivery history contains synthetic references and operation/scope metadata, not message body, contact destination or credentials. Consultation and reminder jobs use the central email mode and do not invoke a mail transport: local/testing outcomes are marked simulated with no sent timestamp, and Disabled/non-simulation paths stop without sending. Focused automated tests and authenticated browser UAT used synthetic records only. Live messaging adapters, provider consent/template policy, frequency enforcement, retention and delivery monitoring remain unverified.
+
 ## Appointment workflow update — 2026-12-25
 
-Appointment request list, update and check-in verify organization membership and clinic scope. Confirmation requires an active doctor membership in the organization and clinic match (or an organization-wide doctor). Check-in accepts only confirmed assigned requests, takes a row lock, records actor/time, creates a database notification for the assigned doctor and records an audit event. Automated coverage includes cross-organization and cross-clinic denial plus wrong-clinic doctor assignment. MFA and session revocation remain outstanding; no browser security workflow has been completed.
+Appointment request list, update and check-in verify organization membership and clinic scope. Confirmation requires an active doctor membership in the organization and clinic match (or an organization-wide doctor). Check-in accepts only confirmed assigned requests, takes a row lock, records actor/time, creates a database notification for the assigned doctor and records an audit event. Automated coverage includes cross-organization and cross-clinic denial plus wrong-clinic doctor assignment. MFA is implemented; administrative session revocation and production enrollment remain outstanding. Synthetic browser UAT now includes patient denial of staff Payments.
 
-Consultation records require the Doctor role, active organization membership, `consultations.manage`, and exact appointment assignment to the signed-in doctor. Cross-organization appointments return 404. Writes lock the appointment row and enforce a unique consultation per request. Audit metadata excludes diagnosis and other clinical text. Consultation pages and route rendering have automated isolated SQLite tests; browser and production privacy review remain outstanding.
+Consultation records require the Doctor role, active organization membership, `consultations.manage`, and exact appointment assignment to the signed-in doctor. Cross-organization appointments return 404. Writes lock the appointment row and enforce a unique consultation per request. Audit metadata excludes diagnosis and other clinical text. Consultation pages and route rendering have automated isolated SQLite tests; broader production privacy review remains outstanding.
 
 Follow-up requests are created only when the doctor records patient agreement. Creation/update is within the locked consultation transaction, uses the original organization and clinic, retains the assigned doctor, and records consent and an audit event without patient contact details in audit metadata. The request remains pending for staff confirmation; availability/collision checks are not implemented.
 

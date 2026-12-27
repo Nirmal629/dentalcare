@@ -111,6 +111,19 @@ Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordC
     Route::put('/access/users/{user}/status', [OrganizationAccessController::class, 'setUserStatus'])->middleware('organization.permission:users.manage')->name('users.status');
     Route::get('/audit', OrganizationAuditController::class)->middleware('organization.permission:audit.view')->name('audit');
 });
+Route::middleware([
+    'auth',
+    'auth.session',
+    \App\Http\Middleware\RequirePasswordChange::class,
+    EnsureOrganizationMembership::class,
+    \App\Http\Middleware\EnsureWorkspaceRole::class.':super-admin',
+    'organization.permission:integrations.manage',
+])->prefix('/workspace/{organization:slug}/settings/integrations')->name('organization.integrations.')->group(function (): void {
+    Route::get('/', [\App\Http\Controllers\IntegrationManagementController::class, 'index'])->name('index');
+    Route::put('/{integrationKey}', [\App\Http\Controllers\IntegrationManagementController::class, 'update'])->name('update');
+    Route::post('/{integrationKey}/executions/{execution}/retry', [\App\Http\Controllers\IntegrationManagementController::class, 'retry'])->whereNumber('execution')->name('retry');
+    Route::post('/{integrationKey}/test', [\App\Http\Controllers\IntegrationManagementController::class, 'testConnection'])->name('test');
+});
 Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordChange::class, EnsureOrganizationMembership::class, 'organization.permission:appointments.view'])
     ->prefix('/workspace/{organization:slug}/appointments')->name('organization.appointments.')
     ->group(function (): void {
@@ -172,6 +185,12 @@ Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordC
 Route::post('/patient/visits/{visit}/checkout', [\App\Http\Controllers\GatewayController::class, 'checkout'])
     ->whereNumber('visit')->middleware(['auth','auth.session',\App\Http\Middleware\RequirePasswordChange::class,
         EnsureWorkspaceRole::class.':patient','throttle:8,1'])->name('patient.checkout');
+Route::get('/patient/simulated-checkout/{reference}', [\App\Http\Controllers\GatewayController::class, 'showSimulationCheckout'])
+    ->whereUuid('reference')->middleware(['auth','auth.session',\App\Http\Middleware\RequirePasswordChange::class,
+        EnsureWorkspaceRole::class.':patient'])->name('patient.checkout.simulation.show');
+Route::post('/patient/simulated-checkout/{reference}', [\App\Http\Controllers\GatewayController::class, 'simulateCheckout'])
+    ->whereUuid('reference')->middleware(['auth','auth.session',\App\Http\Middleware\RequirePasswordChange::class,
+        EnsureWorkspaceRole::class.':patient','throttle:8,1'])->name('patient.checkout.simulation');
 Route::post('/gateway/razorpay/{clinic}', [\App\Http\Controllers\GatewayController::class, 'webhook'])
     ->whereNumber('clinic')->middleware('throttle:120,1')->name('gateway.webhook');
 Route::post('/workspace/{organization:slug}/payments/visits/{visit}/reconcile', [\App\Http\Controllers\GatewayController::class, 'reconcile'])

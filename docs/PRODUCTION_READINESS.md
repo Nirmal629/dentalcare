@@ -2,6 +2,14 @@
 
 Status: NOT READY FOR PRODUCTION.
 
+## Messaging integration update — 2026-12-27
+
+Campaign queue/simulation, consultation-summary jobs and follow-up reminder jobs use the central integration control. Local/testing is synthetic only; Disabled or non-simulation operation sends no message. Clinic scope and consent/opt-out checks are enforced and automated/browser-tested. Production email/SMS/WhatsApp delivery remains unavailable pending reviewed provider adapters, credentials/authorization, provider template/frequency approval, monitoring, retention and operational failure handling. No external message was sent.
+
+## Payment integration update — 2026-12-27
+
+Patient treatment-payment checkout now uses centralized Disabled/Simulation controls. Local/testing simulation outcomes are stored separately from actual visit payments and do not clear balances or enter collections. All Razorpay HTTP checkout, reconciliation and webhook handling is disabled; legacy non-simulated links block cash collection. A reviewed live adapter, signed webhook handling, reconciliation policy and authorized credentials are required before online payments can be activated. Migration 000004 is applied only to isolated SQLite UAT/test databases and has not been applied to configured MySQL. No real payment or external request was made.
+
 ## Current CMS release audit — 2026-12-26
 
 CMS automated coverage is green at 73 tests / 631 assertions. Implemented CMS capabilities include tenant-scoped content, revisions/rollback, media upload/update/delete protection, page presets, theme publication, reviews, visibility, public branding/theme rendering, robots.txt and sitemap endpoints. Browser UAT has not been executed. Live provider verification is blocked pending credentials and authorization. Production deployment remains NOT READY until browser/UAT, configuration checks, backup/restore validation, security review, and provider verification are complete.

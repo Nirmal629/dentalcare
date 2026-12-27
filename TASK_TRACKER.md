@@ -2,6 +2,9 @@
 
 | Task | Status | Evidence |
 |---|---|---|
+| Centralized integration configuration and simulation foundation | VERIFIED | Super Admin settings screen, encrypted organization/clinic configuration, audited activity, disabled/simulation/live controls, local simulation outcomes and one-time safe retry; 10 feature tests / 63 assertions and browser UAT passed |
+| Connect central integration controls to payment, messaging, commerce and publishing workflows | IN PROGRESS | Patient checkout and campaign/transactional messaging use central Disabled/Simulation controls; payments and messages are never represented as settled/delivered by simulation. Commerce, publishing and live payment reconciliation remain unfinished |
+| Connect campaign and transactional messaging to central integration controls | VERIFIED | Clinic-scoped opted-in campaigns and consultation/follow-up email jobs record synthetic executions only in local/testing; Disabled/production paths do not send. 12 focused tests / 60 assertions and isolated authenticated browser UAT passed |
 | CMS content/revisions/media foundation | COMPLETED | Migrations, CMS routes, tests |
 | CMS dashboard UX foundation | VERIFIED | Accessible section tabs, human-readable controls, repeatable cards, grouped save actions; CMS tests and Blade cache |
 | Dynamic public branding/theme/reviews | COMPLETED | ContentPageTest 4/83; fallback behavior |

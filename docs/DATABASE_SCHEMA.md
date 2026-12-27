@@ -14,6 +14,16 @@
 
 `php artisan migrate:status` on configured MySQL reports all sixteen migration entries as applied. No destructive schema operation was run during this work. Appointment availability/overlap constraints, invoices and ledger tables do not exist yet.
 
+## Integration management — 2026-12-27
+
+Three incremental migrations add `integration_configurations` and `integration_executions`, grant `integrations.manage` to organization Super Admin roles, and add `last_simulation_at`. Configuration records are unique by organization, scope key (`organization` or `clinic:{id}`) and provider key; clinic scope has a composite organization/clinic foreign key. Encrypted provider settings are stored as long text. Execution rows retain sanitized operation/result metadata, simulation marker, retryability, synthetic reference, actor and timestamps. Lookup/history indexes cover organization/provider/time and organization/status/time.
+
+Migration `2026_12_27_000004_add_payment_simulation_records.php` adds `mode` and `is_simulated` to `gateway_links` and creates `simulated_payment_transactions`. Each simulation transaction is unique per gateway link, references its integration execution and tenant-scoped completed visit, and stores amount, status, synthetic receipt reference and timestamp. Simulated rows are separate from `visit_payments` and are excluded from cash totals, receipts and day close. The gateway migration default leaves existing links non-simulated.
+
+Messaging outboxes remain separate from provider execution. `message_outbox` retains consented campaign queue state, attempt/retry information and a synthetic outcome; `consultation_message_outbox` tracks transactional summary status; `appointment_reminder_deliveries` records reminder attempts and status. Simulation updates these statuses and creates `integration_executions` without setting an actual sent timestamp or writing a payment/collection record. Recipient and consent eligibility is rechecked before campaign simulation.
+
+All four integration/payment-simulation migrations were applied to the isolated SQLite UAT database and are exercised by the in-memory suite. They have not been applied to configured local MySQL.
+
 ## Consultation records
 
 `consultations` stores one record per appointment request (`appointment_request_id` unique), organization, clinic, assigned doctor, diagnosis, recommendations, medicines, completion state and timestamp. Indexes support organization/doctor and organization/clinic views. Clinical content is intentionally excluded from security audit metadata. Medication fields are unstructured at present; prescription entities are not implemented.

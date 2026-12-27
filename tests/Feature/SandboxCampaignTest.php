@@ -2,6 +2,8 @@
 namespace Tests\Feature;
 
 use App\Models\Organization;
+use App\Models\IntegrationConfiguration;
+use App\Models\IntegrationExecution;
 use App\Services\SandboxMessageProvider;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -35,6 +37,54 @@ class SandboxCampaignTest extends TestCase
         $this->travel(6)->minutes();
         $this->artisan('messages:simulate')->assertSuccessful();
         $this->artisan('messages:simulate')->assertSuccessful();
-        $this->assertDatabaseHas('message_outbox',['id'=>$message,'attempts'=>2,'status'=>'simulated','outcome'=>'sandbox-receipt']);
+        $delivery = DB::table('message_outbox')->where('id', $message)->first();
+        $this->assertSame(2, $delivery->attempts);
+        $this->assertSame('simulated', $delivery->status);
+        $this->assertStringStartsWith('sim-', $delivery->outcome);
+    }
+
+    public function test_disabled_email_integration_suppresses_campaign_without_provider_execution(): void
+    {
+        $organization = Organization::create(['name' => 'Disabled clinic', 'slug' => 'disabled-clinic']);
+        IntegrationConfiguration::create([
+            'organization_id' => $organization->id,
+            'scope_key' => 'organization',
+            'integration_key' => 'email',
+            'mode' => 'disabled',
+            'enabled' => false,
+            'settings' => ['credentials' => []],
+        ]);
+        $recipient = DB::table('message_preferences')->insertGetId([
+            'organization_id' => $organization->id,
+            'name' => 'Synthetic recipient',
+            'destination' => 'recipient@example.test',
+            'channel' => 'email',
+            'unsubscribe_token' => Str::uuid()->toString(),
+            'consented_at' => now(),
+        ]);
+        $template = DB::table('message_templates')->insertGetId([
+            'organization_id' => $organization->id,
+            'key' => 'recall',
+            'subject' => 'Recall',
+            'body' => 'Appointment reminder',
+            'approved' => true,
+        ]);
+        $message = DB::table('message_outbox')->insertGetId([
+            'organization_id' => $organization->id,
+            'preference_id' => $recipient,
+            'template_id' => $template,
+            'queued_at' => now(),
+        ]);
+        $provider = $this->mock(SandboxMessageProvider::class);
+        $provider->shouldNotReceive('simulate');
+
+        $this->artisan('messages:simulate')->assertSuccessful();
+
+        $this->assertDatabaseHas('message_outbox', [
+            'id' => $message,
+            'status' => 'disabled',
+            'attempts' => 0,
+        ]);
+        $this->assertSame(0, IntegrationExecution::count());
     }
 }

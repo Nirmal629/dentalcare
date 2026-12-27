@@ -23,6 +23,7 @@
                 ['permission' => 'seo.view', 'label' => 'SEO pipeline', 'route' => 'seo.pipeline.index', 'active' => 'seo.pipeline.*'],
                 ['permission' => 'leads.view', 'label' => 'Lead queue', 'route' => 'organization.leads.index', 'active' => 'organization.leads.*'],
                 ['permission' => 'audit.view', 'label' => 'Security activity', 'route' => 'organization.access.audit', 'active' => 'organization.access.audit'],
+                ['permission' => 'integrations.manage', 'label' => 'Integrations', 'route' => 'organization.integrations.index', 'active' => 'organization.integrations.*'],
                 ['permission' => 'clinics.manage', 'label' => 'CMS', 'route' => 'organization.content.index', 'active' => 'organization.content.*'],
             ] as $item) {
                 if (auth()->user()->hasPermissionInOrganization($item['permission'], $organization->id)) {
@@ -40,7 +41,7 @@
         $groups = collect($dashboardNavItems)->unique('url')->groupBy(fn ($item) => match ($item['label']) {
             'Products', 'Payments', 'Loyalty' => 'Products & billing',
             'Messages', 'SEO pipeline', 'Lead queue' => 'Outreach',
-            'Clinics', 'Users & roles', 'Security activity', 'Public website', 'CMS' => 'Administration',
+            'Clinics', 'Users & roles', 'Security activity', 'Integrations', 'Public website', 'CMS' => 'Administration',
             default => 'Operations',
         });
     @endphp

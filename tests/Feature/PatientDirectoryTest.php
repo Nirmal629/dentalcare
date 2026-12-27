@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AppointmentRequest;
 use App\Models\Consultation;
+use App\Models\IntegrationConfiguration;
 use App\Models\Organization;
 use App\Models\Patient;
 use App\Models\Permission;
@@ -207,7 +208,7 @@ class PatientDirectoryTest extends TestCase
         $this->assertDatabaseHas('security_audit_logs',['action' => 'patient.portal_revoked']);
     }
 
-    public function test_sandbox_checkout_is_scoped_signed_and_never_clears_real_balances(): void
+    public function test_simulated_checkout_is_patient_scoped_and_never_records_real_payment(): void
     {
         [$org, $clinic, $staff] = $this->tenant();
         $profile = $this->profile($org, $clinic);
@@ -216,46 +217,96 @@ class PatientDirectoryTest extends TestCase
         $role = Role::create(['organization_id'=>$org->id,'key'=>'patient','name'=>'Patient']);
         $owner = User::factory()->create();
         $org->users()->attach($owner,['role_id'=>$role->id,'clinic_id'=>$clinic->id,'is_active'=>true]);
-        config(["razorpay.clinics.$clinic->id"=>['key'=>'rzp_test_example','secret'=>'example','account'=>'acc_example','webhook'=>'synthetic']]);
         \Illuminate\Support\Facades\Http::preventStrayRequests();
-        \Illuminate\Support\Facades\Http::fake(['https://api.razorpay.com/v1/payment_links'=>fn ($request) =>
-            \Illuminate\Support\Facades\Http::response([
-                'id'=>'plink_example','status'=>'created','currency'=>'INR','amount'=>80001,
-                'reference_id'=>$request['reference_id'],'short_url'=>'https://rzp.io/i/example',
-            ])]);
         $url = route('patient.checkout',$visit->id);
         $this->actingAs($owner)->post($url)->assertNotFound();
         $profile->forceFill(['portal_user_id'=>$owner->id])->save();
-        $this->post($url,['amount'=>1])->assertRedirect('https://rzp.io/i/example');
-        $this->post($url)->assertRedirect('https://rzp.io/i/example');
-        \Illuminate\Support\Facades\Http::assertSentCount(1);
+        $this->post($url,['amount'=>1])->assertRedirect();
+        $this->post($url)->assertRedirect();
         $link = \Illuminate\Support\Facades\DB::table('gateway_links')->first();
         $this->assertSame(80001,$link->amount_paise);
+        $this->assertSame('simulation', $link->mode);
+        $this->assertTrue((bool) $link->is_simulated);
+        $this->assertSame('simulation', $link->account);
+        $checkout = route('patient.checkout.simulation.show', $link->reference);
+        $this->get($checkout)->assertOk()->assertSee('SIMULATION ONLY')->assertSee('no money will be collected');
+        $this->assertDatabaseCount('integration_executions', 1);
+        $this->post(route('patient.checkout.simulation', $link->reference), ['outcome' => 'success'])
+            ->assertRedirect($checkout);
+        $this->assertDatabaseHas('simulated_payment_transactions', [
+            'gateway_link_id' => $link->id, 'amount_paise' => 80001, 'status' => 'simulated_success',
+        ]);
+        $this->assertDatabaseCount('visit_payments', 0);
+        $this->actingAs($owner)->get('/patient')->assertOk()
+            ->assertSee('Due at the clinic')->assertSee('Simulation only. No payment is collected');
+        $this->get($checkout)->assertOk()->assertSee('Simulation receipt reference only');
+        \Illuminate\Support\Facades\Http::assertNothingSent();
+
         $cashierRole = Role::where('key', 'front-desk')->firstOrFail();
         $cashierRole->permissions()->attach(Permission::whereIn('key', ['payments.view', 'payments.collect'])->pluck('id'));
+        $this->actingAs($staff)->get(route('payments.index', $org->slug))
+            ->assertOk()->assertSee('Simulated checkout activity')->assertSee('not payments, collections')
+            ->assertSee('INR 0.00');
         $this->actingAs($staff)->post(route('payments.store', [$org->slug, $visit->id]), [
             'amount' => '800.01', 'received' => 1,
-        ])->assertConflict();
-        $this->assertDatabaseCount('visit_payments', 0);
-        $hook = route('gateway.webhook',$clinic->id);
-        $payload = ['account_id'=>'acc_example','event'=>'payment_link.paid','payload'=>[
-            'payment_link'=>['entity'=>['id'=>'plink_example','reference_id'=>$link->reference,'currency'=>'INR','amount'=>80001,'status'=>'paid']],
-            'payment'=>['entity'=>['id'=>'pay_example','currency'=>'INR','amount'=>80001,'status'=>'captured']],
-        ]];
-        $this->postJson($hook,$payload)->assertForbidden();
-        $headers = ['X-Razorpay-Signature'=>hash_hmac('sha256',json_encode($payload),'synthetic')];
-        $this->postJson($hook,$payload,$headers)->assertNoContent();
-        $this->postJson($hook,$payload,$headers)->assertNoContent();
-        $this->assertDatabaseHas('gateway_links',['payment_id'=>'pay_example','status'=>'paid']);
+        ])->assertRedirect();
         $this->assertDatabaseCount('visit_payments',1);
-        $this->actingAs($staff)->post(route('payments.store', [$org->slug, $visit->id]), [
-            'amount' => '800.01', 'received' => 1,
-        ])->assertConflict();
-        $this->assertDatabaseCount('visit_payments', 1);
-        $this->actingAs($owner)->get('/patient')->assertDontSee('Due at the clinic');
+        $this->assertDatabaseCount('simulated_payment_transactions', 1);
+        $this->actingAs($owner)->get('/patient')->assertOk()->assertSee('Paid in cash');
     }
 
-    public function test_gateway_confirmed_expiry_releases_cash_collection(): void
+    public function test_simulated_payment_retries_are_idempotent_and_explicitly_disabled_mode_blocks_checkout(): void
+    {
+        [$org, $clinic, $staff] = $this->tenant();
+        $profile = $this->profile($org, $clinic);
+        $visit = $this->appointment($org, $clinic, ['patient_id' => $profile->id, 'status' => 'completed']);
+        $visit->forceFill(['charge_paise' => 5000])->save();
+        $role = Role::create(['organization_id' => $org->id, 'key' => 'patient', 'name' => 'Patient']);
+        $owner = User::factory()->create();
+        $org->users()->attach($owner, ['role_id' => $role->id, 'clinic_id' => $clinic->id, 'is_active' => true]);
+        $profile->forceFill(['portal_user_id' => $owner->id])->save();
+        $this->actingAs($owner)->post(route('patient.checkout', $visit->id))->assertRedirect();
+        $link = \Illuminate\Support\Facades\DB::table('gateway_links')->firstOrFail();
+        $checkout = route('patient.checkout.simulation', $link->reference);
+        $this->post($checkout, ['outcome' => 'pending'])->assertRedirect();
+        $this->post($checkout, ['outcome' => 'failure'])->assertRedirect();
+        $this->post($checkout, ['outcome' => 'success'])->assertRedirect();
+        $this->assertDatabaseCount('simulated_payment_transactions', 1);
+        $this->assertDatabaseCount('integration_executions', 4);
+        $this->assertDatabaseHas('simulated_payment_transactions', [
+            'gateway_link_id' => $link->id, 'status' => 'simulated_success',
+        ]);
+        $this->post($checkout, ['outcome' => 'success'])->assertRedirect();
+        $this->assertDatabaseCount('integration_executions', 4);
+        $this->assertDatabaseCount('visit_payments', 0);
+        IntegrationConfiguration::create([
+            'organization_id' => $org->id, 'scope_key' => 'organization', 'integration_key' => 'razorpay',
+            'mode' => 'disabled', 'enabled' => false, 'settings' => ['credentials' => []],
+            'created_by' => $staff->id, 'updated_by' => $staff->id,
+        ]);
+        $this->get(route('patient.checkout.simulation.show', $link->reference))->assertServiceUnavailable();
+
+        $disabledOrg = Organization::create(['name' => 'Disabled Group', 'slug' => 'disabled-group']);
+        $disabledClinic = $disabledOrg->clinics()->create(['name' => 'Disabled Clinic', 'slug' => 'disabled-clinic']);
+        $disabledProfile = $this->profile($disabledOrg, $disabledClinic, ['patient_number' => 'PT-DISABLED01']);
+        $disabledVisit = $this->appointment($disabledOrg, $disabledClinic, [
+            'patient_id' => $disabledProfile->id, 'status' => 'completed', 'reference' => 'AR-DISABLED0001',
+        ]);
+        $disabledVisit->forceFill(['charge_paise' => 5000])->save();
+        $disabledRole = Role::create(['organization_id' => $disabledOrg->id, 'key' => 'patient', 'name' => 'Patient']);
+        $disabledOwner = User::factory()->create();
+        $disabledOrg->users()->attach($disabledOwner, ['role_id' => $disabledRole->id, 'clinic_id' => $disabledClinic->id, 'is_active' => true]);
+        $disabledProfile->forceFill(['portal_user_id' => $disabledOwner->id])->save();
+        IntegrationConfiguration::create([
+            'organization_id' => $disabledOrg->id, 'scope_key' => 'organization', 'integration_key' => 'razorpay',
+            'mode' => 'disabled', 'enabled' => false, 'settings' => ['credentials' => []],
+            'created_by' => $disabledOwner->id, 'updated_by' => $disabledOwner->id,
+        ]);
+        $this->actingAs($disabledOwner)->post(route('patient.checkout', $disabledVisit->id))->assertServiceUnavailable();
+        $this->assertDatabaseMissing('gateway_links', ['appointment_request_id' => $disabledVisit->id]);
+    }
+
+    public function test_legacy_live_gateway_paths_fail_closed_without_outbound_requests(): void
     {
         [$org, $clinic, $staff] = $this->tenant();
         $profile = $this->profile($org, $clinic);
@@ -264,33 +315,26 @@ class PatientDirectoryTest extends TestCase
         Role::where('key', 'front-desk')->firstOrFail()->permissions()->attach(
             Permission::whereIn('key', ['payments.view', 'payments.collect'])->pluck('id')
         );
-        config(["razorpay.clinics.$clinic->id" => [
-            'key' => 'rzp_test_example', 'secret' => 'example', 'account' => 'acc_example', 'webhook' => 'synthetic',
-        ]]);
         \Illuminate\Support\Facades\DB::table('gateway_links')->insert([
             'organization_id' => $org->id, 'clinic_id' => $clinic->id, 'patient_id' => $profile->id,
             'appointment_request_id' => $visit->id, 'initiator_id' => $staff->id,
-            'amount_paise' => 5000, 'account' => 'acc_example', 'reference' => (string) \Illuminate\Support\Str::uuid(),
-            'link_id' => 'plink_expired', 'url' => encrypt('https://rzp.io/i/example'), 'status' => 'open',
+            'amount_paise' => 5000, 'account' => 'legacy-account', 'reference' => (string) \Illuminate\Support\Str::uuid(),
+            'link_id' => 'legacy-link', 'url' => encrypt('https://rzp.io/i/example'), 'status' => 'open',
             'created_at' => now(), 'updated_at' => now(),
         ]);
-        $link = \Illuminate\Support\Facades\DB::table('gateway_links')->first();
         \Illuminate\Support\Facades\Http::preventStrayRequests();
-        \Illuminate\Support\Facades\Http::fake(['https://api.razorpay.com/v1/payment_links/plink_expired' =>
-            \Illuminate\Support\Facades\Http::response([
-                'id' => $link->link_id, 'reference_id' => $link->reference, 'amount' => 5000,
-                'amount_paid' => 0, 'currency' => 'INR', 'status' => 'expired',
-            ])]);
+        \Illuminate\Support\Facades\Http::fake();
         $route = route('payments.reconcile', [$org->slug, $visit->id]);
         $this->post($route)->assertRedirect(route('login'));
         $this->actingAs($staff)->get(route('payments.index', $org->slug))->assertSee('Open online checkouts');
-        $this->post($route)->assertRedirect();
-        $this->assertDatabaseHas('gateway_links', ['id' => $link->id, 'status' => 'expired']);
-        $this->assertDatabaseHas('security_audit_logs', ['action' => 'gateway.reconciled_expired']);
+        $this->post($route)->assertServiceUnavailable();
+        $this->assertDatabaseHas('gateway_links', ['link_id' => 'legacy-link', 'status' => 'open']);
+        $this->postJson(route('gateway.webhook', $clinic->id), [])->assertServiceUnavailable();
+        \Illuminate\Support\Facades\Http::assertNothingSent();
         $this->post(route('payments.store', [$org->slug, $visit->id]), [
             'amount' => '50.00', 'received' => 1,
-        ])->assertRedirect();
-        $this->assertDatabaseCount('visit_payments', 1);
+        ])->assertConflict();
+        $this->assertDatabaseCount('visit_payments', 0);
     }
 
     public function test_accountant_export_requires_permission_and_scopes_clinic_receipts(): void

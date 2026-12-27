@@ -29,11 +29,11 @@
                 <td>{{ intdiv($amount,100) }}.{{ sprintf('%02d',$amount%100) }}</td>
                 <td>@if($visit->payment){{ $visit->payment->channel === 'cash' ? 'Paid in cash' : 'Paid online' }}<small>Receipt {{ $visit->payment->receipt }}</small>
                     @else Due at the clinic
-                        @if(!app()->isProduction() && config('razorpay.clinics.'.$visit->clinic_id.'.key'))
+                        @if($visit->simulation_checkout_enabled)
                             <form method="post" action="{{ route('patient.checkout',$visit->id) }}">
                                 @csrf
-                                <button class="button button-small">Test checkout</button>
-                                <small>Sandbox only. Your balance will stay unchanged.</small>
+                                <button class="button button-small">Open simulated checkout</button>
+                                <small>Simulation only. No payment is collected; your balance stays due.</small>
                             </form>
                         @endif
                     @endif</td>

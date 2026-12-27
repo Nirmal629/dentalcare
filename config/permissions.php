@@ -19,5 +19,6 @@ return [
         ['key' => 'loyalty.manage', 'description' => 'Manage loyalty settings'],
         ['key' => 'leads.view', 'description' => 'View organization lead enquiries'],
         ['key' => 'leads.manage', 'description' => 'Assign leads and record follow-up calls'],
+        ['key' => 'integrations.manage', 'description' => 'Configure organization integrations and view their execution history'],
     ],
 ];

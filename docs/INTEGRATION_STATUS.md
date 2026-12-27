@@ -1,10 +1,19 @@
 ﻿# Integration Status
 
+## Central management foundation — 2026-12-27
+
+- Super Admins can configure ten integration categories under `/workspace/{organization}/settings/integrations`, with organization defaults and clinic-specific overrides.
+- Provider settings are stored using encrypted Laravel casts. Configuration updates and connection checks are security-audited; execution logs retain only operation/scope/status/reference metadata, not credential values or payloads.
+- Local/testing uses explicitly labeled simulation by default when no saved configuration exists; an explicitly saved Disabled configuration remains disabled. Production defaults to Disabled.
+- Synthetic checks support success, pending, failure and one safe retry. Patient visit checkout also uses the central mode and offers success/pending/failure scenarios in a non-payable page. Separate simulation records and logs are never posted to `visit_payments`, cash totals, day close or actual balance.
+- Live activation is fail-closed because provider-specific live adapters are not available. No real credentials were used; all earlier synthetic values were cleared.
+- Campaign messages, consultation summaries and follow-up reminders now use central Disabled/Simulation controls. Campaign queue access respects clinic scope and opt-out state; no external message is sent. Commerce and publishing are not yet wired. `GatewayController` no longer makes Razorpay HTTP requests; legacy non-simulated links are left open and block cash collection. Reconciliation and webhooks fail closed with 503 until a reviewed live adapter exists.
+
 - MySQL: configured local connection; migrations applied. Automated tests use isolated SQLite memory.
 - Database notifications: Laravel database channel implemented for doctor patient check-in.
-- Email delivery: follow-up reminders use a queued Laravel mailable. Eligibility, scheduling, idempotency, signed actions and delivery state are covered by isolated tests. The local mail transport was not used to send patient messages; production SMTP/provider configuration and live delivery are not verified. Password reset continues to use Laravel broker configuration.
+- Email delivery: follow-up reminders and consultation summaries are queued but central mode currently records simulation-only results in local/testing and suppresses them when Disabled or outside simulation. Campaign email/SMS/WhatsApp uses the same mode gate and synthetic execution history. No patient email or campaign is actually sent; live delivery requires reviewed provider adapters, configuration and explicit authorization. Password reset continues to use Laravel broker configuration.
 - Website leads: consented enquiries and team alerts use the application database. No email, SMS, WhatsApp or external CRM alert is configured; dashboard notifications are the current delivery path.
-- Razorpay, WhatsApp, Instagram, YouTube, analytics and commerce: not implemented; no live credentials or external actions used.
-Provider adapter layer added for Razorpay, Meta messaging, YouTube and Instagram. Adapters remain disabled and fail closed until deployment configuration is supplied. No credentials were added and no external requests are made by these adapters.
+- Razorpay live checkout, signed webhook settlement and reconciliation are unavailable. WhatsApp, Instagram, YouTube, analytics and commerce live workflows are not implemented. No live credentials or external actions were used.
+- No provider adapter is currently available. Live mode remains blocked; simulation workflows make no provider request.
 
 CMS integration status: organization/clinic content, media metadata, revisions, theme publication, public branding, reviews, visibility, robots, and sitemap are implemented and automated-tested. Browser UAT and live external provider verification remain pending.

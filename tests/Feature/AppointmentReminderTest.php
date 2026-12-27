@@ -3,9 +3,10 @@
 namespace Tests\Feature;
 
 use App\Jobs\SendFollowUpReminder;
-use App\Mail\FollowUpReminderMail;
 use App\Models\AppointmentReminderDelivery;
 use App\Models\AppointmentRequest;
+use App\Models\IntegrationConfiguration;
+use App\Models\IntegrationExecution;
 use App\Models\Organization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
@@ -42,7 +43,7 @@ class AppointmentReminderTest extends TestCase
         Queue::assertPushed(SendFollowUpReminder::class, 1);
     }
 
-    public function test_reminder_job_sends_minimal_email_and_records_delivery(): void
+    public function test_reminder_job_records_simulation_without_sending_email(): void
     {
         Mail::fake();
         [$organization, $clinic] = $this->tenant();
@@ -53,19 +54,54 @@ class AppointmentReminderTest extends TestCase
             'status' => 'queued', 'queued_at' => now(),
         ]);
 
-        (new SendFollowUpReminder($delivery->id))->handle();
+        app()->call([new SendFollowUpReminder($delivery->id), 'handle']);
 
-        Mail::assertSent(FollowUpReminderMail::class, function (FollowUpReminderMail $mail) use ($followUp): bool {
-            $this->assertTrue($mail->hasTo($followUp->patient_email));
-            $body = $mail->render();
-            $this->assertStringContainsString('Review appointment', $body);
-            $this->assertStringNotContainsString('diagnosis', strtolower($body));
-            $this->assertMatchesRegularExpression('/href="https?:\/\//', $body);
-            preg_match('/href="([^"]+)"/', $body, $matches);
-            $this->get(html_entity_decode($matches[1]))->assertOk();
-            return true;
-        });
-        $this->assertDatabaseHas('appointment_reminder_deliveries', ['id' => $delivery->id, 'status' => 'sent', 'attempts' => 1]);
+        Mail::assertNothingSent();
+        $this->assertDatabaseHas('appointment_reminder_deliveries', [
+            'id' => $delivery->id,
+            'status' => 'simulated',
+            'attempts' => 1,
+            'sent_at' => null,
+            'last_error_code' => 'simulation_only_not_sent',
+        ]);
+        $this->assertDatabaseHas('integration_executions', [
+            'organization_id' => $organization->id,
+            'integration_key' => 'email',
+            'operation' => 'follow_up_reminder_delivery',
+            'status' => 'simulated',
+            'is_simulated' => true,
+        ]);
+    }
+
+    public function test_reminder_job_respects_disabled_email_integration(): void
+    {
+        Mail::fake();
+        [$organization, $clinic] = $this->tenant();
+        IntegrationConfiguration::create([
+            'organization_id' => $organization->id,
+            'clinic_id' => $clinic->id,
+            'scope_key' => 'clinic:'.$clinic->id,
+            'integration_key' => 'email',
+            'mode' => 'disabled',
+            'enabled' => false,
+            'settings' => ['credentials' => []],
+        ]);
+        $followUp = $this->followUp($organization, $clinic, ['preferred_date' => today()->addDays(5)]);
+        $delivery = AppointmentReminderDelivery::create([
+            'organization_id' => $organization->id, 'appointment_request_id' => $followUp->id,
+            'reminder_type' => 'follow_up_five_day', 'channel' => 'email', 'scheduled_for' => $followUp->preferred_date,
+            'status' => 'queued', 'queued_at' => now(),
+        ]);
+
+        app()->call([new SendFollowUpReminder($delivery->id), 'handle']);
+
+        Mail::assertNothingSent();
+        $this->assertDatabaseHas('appointment_reminder_deliveries', [
+            'id' => $delivery->id,
+            'status' => 'disabled',
+            'last_error_code' => 'integration_disabled',
+        ]);
+        $this->assertSame(0, IntegrationExecution::count());
     }
 
     public function test_job_suppresses_followup_that_changed_after_queueing(): void
@@ -80,7 +116,7 @@ class AppointmentReminderTest extends TestCase
         ]);
         $followUp->update(['status' => 'cancelled']);
 
-        (new SendFollowUpReminder($delivery->id))->handle();
+        app()->call([new SendFollowUpReminder($delivery->id), 'handle']);
 
         Mail::assertNothingSent();
         $this->assertDatabaseHas('appointment_reminder_deliveries', ['id' => $delivery->id, 'status' => 'suppressed']);

@@ -4,11 +4,13 @@
 |---|---|---|---|---|---|---|---|---|
 | Tenant provisioning | CLI only, no platform UI | No | No | No | No | No | No | No |
 | Organization/clinic settings | Not implemented | `clinics.manage` for own org | No | No | No | No | No | No |
+| Integration configuration and execution history | No | `integrations.manage`, organization Super Admin only | No | No | No | No | No | No |
 | Role and permission management | No UI | No UI | No | No | No | No | No | No |
 | Appointment requests | No module | `appointments.view`; may confirm/cancel and assign active same-clinic doctor | Assigned waiting queue only | `appointments.view`; clinic-scoped queue; check-in requires `appointments.checkin` | No | No | No | Public request submission |
 | Consultations/patient records | No | `patients.view/manage` for clinic profiles and appointment history; clinical notes are not shown | `consultations.manage`; prior linked visits assigned to self only | `patients.view/manage` for profiles in assigned clinic; no clinical notes | No | No | No | No patient self-service history yet |
-| Payments/ledger/exports | No module | No module | No module | No module | No | No | No module | No module |
+| Payments/ledger/exports | No module | `payments.view`, `payments.collect`; export if granted | No | `payments.view`, `payments.collect` | No | No | `payments.view`, `payments.export` when granted | Own linked visit charges; local/testing simulation only, never actual collection |
 | Leads | No | `leads.view/manage`, organization-wide | No | No | `leads.view/manage`; unassigned and own assigned leads, call logging for own leads | No | No | Consent-based public enquiry submission only |
+| Messages and campaigns | No | `messages.view/manage`, organization scope | No | `messages.view/manage`; recipient list and queue restricted to assigned clinic | No | No | No | No |
 | Website/SEO/blog | Public site only | No admin UI | No draft UI | No | No | No SEO UI | No | Public only |
 | Product sales | No module | No module | No | No | No | No | No | No module |
 

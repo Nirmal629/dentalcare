@@ -2,16 +2,19 @@
 
 ## Open
 
+- Patient payment checkout and campaign/transactional messaging now resolve central integration controls and use separate simulation history. Commerce and publishing remain unwired. Email/SMS/WhatsApp delivery is not live and production/Disabled paths do not send.
+- No live provider adapters are available; production stays disabled and cannot activate Live mode. Payment reconciliation/webhooks fail closed. Legacy non-simulated open gateway links continue to block cash collection pending a safe reconciliation workflow.
 - The mapped local website currently has zero active clinics. Online appointment requests require an authorized clinic administrator to activate the correct clinic and configure its real availability; this was not changed automatically.
-- Patient accounts are provisioned by clinic staff and linked to patient records; public self-registration is not implemented. Synthetic patient portal navigation passed, but UAT with an authorized real patient account is still needed.
+- Patient accounts are provisioned by clinic staff and linked to patient records; public self-registration is not implemented. Synthetic portal/payment-simulation UAT passed; no real patient account was used.
 - CMS edit/publish and media upload/delete browser UAT passed with a synthetic Super Admin in the isolated SQLite database; the temporary synthetic image was removed. Product ordering/payment and production acceptance remain open.
 - Payment export fixtures previously failed near the UTC/Asia-Kolkata date boundary; the latest full suite passed at the current date. Recheck at the boundary or make the fixtures timezone-stable before relying on date-sensitive CI.
-- Cash collection/product invoice UI was inspected, but no transaction was recorded because the form asserts cash was actually received and no authorized business charge was supplied.
+- Cash collection/product invoice UI was inspected; no cash transaction was recorded during browser UAT. Automated synthetic tests cover cash ledger behavior.
 - Public product catalogue currently presents product information and clinic contact/cart links; patient checkout/order submission was not verified in browser UAT.
 - Production domains must be mapped to the intended organization via `organizations.settings.website_domains`.
 - Live Razorpay/email/SMS/WhatsApp/social/e-commerce/ranking verification requires external credentials and authorization.
+- Campaign and transactional messages are simulation-only until provider adapters, production consent/template policies, delivery monitoring and authorized credentials are implemented. Browser UAT verified only a synthetic recipient and no external delivery.
 - Current local database backfill has moved the website's bundled images into organization-scoped media records; the public storage symlink is present. Production storage permissions, CDN/storage configuration and domain mapping still need deployment verification.
-- Latest complete test run: 98 passed / 805 assertions / 0 failures using in-memory SQLite; final `git diff --check` passed.
+- Latest complete test run: 114 passed / 914 assertions / 0 failures using in-memory SQLite; changed PHP syntax checks, Blade cache and `git diff --check` passed.
 - Broader requirement-by-requirement UAT, production deployment checks, and live provider verification remain open.
 
 ## 2026-12-26 audit
@@ -30,5 +33,5 @@
 - Payment export date boundaries excluded same-day receipts; corrected visit and product date filtering.
 - Public website homepage, page data, menu navigation, logo and favicon paths are now sourced from organization-scoped CMS records after the non-destructive `cms:backfill-static` initialization.
 - The localhost website host is mapped to the confirmed `endocare` organization; the demo tenant remains separate.
-- CMS successful mutations return to a validated CMS section instead of relying on the browser Referer. The stale-referrer failure mode is regression-tested, and Super Admin homepage save/restore passed synthetic browser UAT; media browser UAT remains open.
+- CMS successful mutations return to a validated CMS section instead of relying on the browser Referer. The stale-referrer failure mode is regression-tested, and Super Admin homepage save/restore plus media upload/delete passed synthetic browser UAT.
 - Public patient login and appointment-request entry points are now visible. When no active clinic is configured, the site intentionally presents clinic contact options instead of a broken online-booking action.

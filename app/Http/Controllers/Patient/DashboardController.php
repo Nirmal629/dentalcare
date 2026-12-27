@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AppointmentRequest;
 use App\Models\Consultation;
 use App\Models\Organization;
+use App\Services\IntegrationManager;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -62,6 +63,11 @@ class DashboardController extends Controller
             $data['billing'] = $this->visits($organization)->where('status', 'completed')
                 ->where(fn ($q) => $q->whereNotNull('charge_paise')->orWhereHas('payment'))
                 ->with(['clinic', 'payment'])->latest('id')->paginate(10);
+            $integrations = app(IntegrationManager::class);
+            $data['billing']->getCollection()->each(function (AppointmentRequest $visit) use ($integrations, $organization): void {
+                $visit->setAttribute('simulation_checkout_enabled',
+                    $integrations->simulationEnabledFor($organization, 'razorpay', $visit->clinic));
+            });
         }
         if ($section === 'invoices') {
             $data['invoices'] = DB::table('product_invoices')->where('organization_id', $organization->id)

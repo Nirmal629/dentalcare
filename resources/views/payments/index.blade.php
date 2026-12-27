@@ -35,6 +35,23 @@
     @endforeach
 </section>
 @endif
+@if($simulations->isNotEmpty())
+<section class="dashboard-card admin-section" aria-labelledby="simulation-activity-heading">
+    <div class="dashboard-card-heading"><h2 id="simulation-activity-heading">Simulated checkout activity</h2></div>
+    <p role="note">Demonstration records only. These amounts are not payments, collections, receipts or day-close totals.</p>
+    <div class="audit-table-wrap"><table class="audit-table admin-table">
+        <thead><tr><th>Reference</th><th>Amount</th><th>Outcome</th><th>Recorded</th></tr></thead>
+        <tbody>
+        @foreach($simulations as $simulation)
+            <tr><td>{{ $simulation->reference }}</td>
+                <td>INR {{ intdiv($simulation->amount_paise, 100) }}.{{ sprintf('%02d', $simulation->amount_paise % 100) }}</td>
+                <td>Simulation · {{ str_replace('_', ' ', $simulation->status) }}</td>
+                <td>{{ \Carbon\Carbon::parse($simulation->created_at, 'UTC')->setTimezone($zone)->format('H:i') }}</td></tr>
+        @endforeach
+        </tbody>
+    </table></div>
+</section>
+@endif
 <section class="dashboard-card admin-section">
     <div class="dashboard-card-heading">
         <div><p class="eyebrow">Cash received &middot; {{ $day->format('d M Y') }}</p>

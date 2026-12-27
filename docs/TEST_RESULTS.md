@@ -2,6 +2,33 @@
 
 Date: 2026-12-25 (Asia/Calcutta)
 
+Current results are recorded first. Older sections are checkpoint history; the former direct Razorpay sandbox checkout/reconciliation behavior was removed on 2026-12-27 and is not current.
+
+## Centralized messaging simulation — 2026-12-27
+
+- `php artisan test --filter="MessageManagementTest|SandboxCampaignTest|AppointmentReminderTest|ConsultationSummaryDeliveryTest"` — **12 passed, 60 assertions, 0 failures**.
+- Cases cover clinic-scoped recipient listing/queueing, simulated campaign success, transient retry, disabled campaign mode, simulated and disabled consultation summaries/reminders, and zero mail sends.
+- Authenticated browser UAT used a synthetic Front Desk account and synthetic patient in a new isolated SQLite database. The Messages menu showed only the member's clinic recipient, the queue action stored one row, and `messages:simulate` changed it to Simulated. Database inspection found one `campaign_message_delivery` execution and `sent_at = null`. No external message was sent.
+- Full `php artisan test` after the messaging changes — **114 passed, 914 assertions, 0 failures**. Changed PHP `php -l`, `php artisan view:cache` and `git diff --check` passed. The synthetic login was invalidated and the isolated server was stopped.
+- The temporary isolated UAT database was outside the application database and was removed after testing. Live email/SMS/WhatsApp delivery and production configuration were not tested.
+
+## Patient payment simulation and gateway fail-closed — 2026-12-27
+
+- `php artisan test --filter="PatientDirectoryTest|IntegrationManagementTest"` — **22 passed, 202 assertions**.
+- Full `php artisan test` — **109 passed, 893 assertions, 0 failures**.
+- Changed PHP `php -l` checks, `php artisan view:cache`, `php artisan route:list --name=patient.checkout` and `git diff --check` passed.
+- Browser UAT on isolated SQLite: synthetic patient login opened a visit checkout, selected pending/failure/success, saw a persistent due balance, and received 403 at staff Payments. No external request or real payment occurred.
+- Automated checks confirmed simulations do not create `visit_payments`, do not block cash collection, remain idempotent on replay, and are excluded from actual collection totals. Legacy real gateway reconciliation/webhook paths returned 503 without an outbound request.
+- UAT configuration was returned to Disabled, synthetic credentials were cleared, temporary patient login was invalidated, and the isolated server on port 8199 was stopped. Migration 000004 was applied only to the isolated SQLite database, not configured MySQL.
+
+## Central integration configuration and simulation — 2026-12-27
+
+- `php artisan test --filter=IntegrationManagementTest` with in-memory SQLite — **10 passed, 63 assertions**.
+- Full `php artisan test` with in-memory SQLite — **108 passed, 868 assertions, 0 failures**.
+- `php artisan view:cache`, `php artisan route:list --name=organization.integrations`, changed PHP `php -l` checks and `git diff --check` passed.
+- Browser UAT on the isolated SQLite database verified Super Admin access/navigation, masked configuration save, a synthetic Razorpay connection retry, and clearing credentials/disabling the configuration afterward. Simulation explicitly reported no external request or business transaction.
+- No live provider adapter, outbound provider call, payment, message, publication or settlement was tested. Central configuration is not yet wired to existing business workflows.
+
 ## Authenticated browser UAT and regression fixes — 2026-12-27
 
 - `php artisan test` with `APP_ENV=testing`, SQLite `:memory:`, and empty `DB_URL` — **98 passed, 805 assertions, 0 failures**.
