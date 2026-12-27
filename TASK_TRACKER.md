@@ -3,8 +3,9 @@
 | Task | Status | Evidence |
 |---|---|---|
 | Centralized integration configuration and simulation foundation | VERIFIED | Super Admin settings screen, encrypted organization/clinic configuration, audited activity, disabled/simulation/live controls, local simulation outcomes and one-time safe retry; 10 feature tests / 63 assertions and browser UAT passed |
-| Connect central integration controls to payment, messaging, commerce and publishing workflows | IN PROGRESS | Patient checkout and campaign/transactional messaging use central Disabled/Simulation controls; payments and messages are never represented as settled/delivered by simulation. Commerce, publishing and live payment reconciliation remain unfinished |
+| Connect central integration controls to payment, messaging, commerce and publishing workflows | IN PROGRESS | Patient visit checkout and campaign/transactional messaging use central Disabled/Simulation controls. Patient product orders now log simulated e-commerce sync and use central Razorpay simulation for payment/refund; simulated states never settle a ledger. Publishing and live reconciliation remain unfinished |
 | Connect campaign and transactional messaging to central integration controls | VERIFIED | Clinic-scoped opted-in campaigns and consultation/follow-up email jobs record synthetic executions only in local/testing; Disabled/production paths do not send. 12 focused tests / 60 assertions and isolated authenticated browser UAT passed |
+| Document third-party credential activation and validation workflow | COMPLETED | `docs/INTEGRATION_CONFIGURATION.md` now defines secret handling, adapter and webhook requirements, sandbox/UAT checks, post-implementation fixes, approvals and Live-mode release gates |
 | CMS content/revisions/media foundation | COMPLETED | Migrations, CMS routes, tests |
 | CMS dashboard UX foundation | VERIFIED | Accessible section tabs, human-readable controls, repeatable cards, grouped save actions; CMS tests and Blade cache |
 | Dynamic public branding/theme/reviews | COMPLETED | ContentPageTest 4/83; fallback behavior |
@@ -27,7 +28,8 @@
 | Synthetic browser UAT for lead enquiry and caller workflow | VERIFIED | Consent form, in-app alert, Lead Executive assignment, callback outcome and clinic choice completed with synthetic data |
 | Synthetic browser UAT for SEO pipeline | VERIFIED | Keyword and competitor signal saved; signal marked reviewed; no ranking provider contacted |
 | Organization-wide Super Admin seed/access scope | VERIFIED | Seeded Super Admin is organization-scoped; repeat seeding repairs a clinic-limited demo membership, and user creation rejects clinic-limited Super Admin assignment |
-| Full regression suite after UAT fixes | VERIFIED | `php artisan test` with in-memory SQLite: 98 passed, 805 assertions, 0 failed |
+| Full regression suite after UAT fixes | VERIFIED | Latest `php artisan test` with in-memory SQLite: 117 passed, 953 assertions, 0 failed |
 | Counter cash and product invoice browser transaction | NOT STARTED | No cash transaction was recorded; charge/configuration and actual cash receipt were not asserted for UAT |
-| Patient online product ordering | NOT STARTED | Public catalogue is informational and no checkout/order submission was exercised |
+| Patient online product ordering and safe simulation | VERIFIED | Patient browser UAT exercised cart, tenant order reservation, simulated payment/refund and order history; disabled payment is denied, simulated timestamps remain null and no visit-payment ledger entry is created. Live settlement/reconciliation remains blocked |
+| REQ-029/030 approved video publishing workflow | VERIFIED | `SocialPublishingTest`: 4 passed / 62 assertions; full suite: 121 passed / 1,015 assertions. Authenticated isolated-SQLite browser UAT verified private draft, separate reviewer approval, simulated YouTube/Instagram, actual website publication and public video HTTP 200. Automated tests cover idempotency. Playable encoded media and live social APIs remain unverified/blocked |
 | Live third-party integrations | BLOCKED | Credentials/configuration required |

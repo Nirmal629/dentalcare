@@ -4,6 +4,24 @@ Date: 2026-12-25 (Asia/Calcutta)
 
 Current results are recorded first. Older sections are checkpoint history; the former direct Razorpay sandbox checkout/reconciliation behavior was removed on 2026-12-27 and is not current.
 
+## REQ-029/030 approved video publishing — 2026-12-27
+
+- `php artisan test --filter=SocialPublishingTest` — **4 passed / 62 assertions / 0 failures**.
+- Full `php artisan test` — **121 passed / 1,015 assertions / 0 failures** using the in-memory SQLite database.
+- `vendor/bin/pint --test` on changed PHP files, `php artisan view:cache`, `npm.cmd run build`, `php artisan route:list --name=organization.publishing`, and `git diff --check` passed.
+- Authenticated browser UAT on a temporary isolated SQLite database: synthetic creator logged in, opened Publishing from the menu, uploaded a synthetic MP4, reviewed the private draft, submitted it for approval, and was shown that another authorized reviewer was required. A separate synthetic reviewer approved and published it. YouTube and Instagram showed “Simulated”; website showed “Published.” The public blog listing/detail rendered the reel and the video URL returned HTTP 200 with `video/mp4`. The synthetic asset only had an MP4 container signature, not encoded frames, so actual media playback was not verified.
+- UAT database inspection confirmed one `published_simulated` post, exactly three target rows (YouTube/Instagram simulated, website published), two simulated provider executions with `external_request_made=false`, and social workflow audit entries. The creator/reviewer session was signed out; the local server was stopped; only the exact synthetic SQLite and media files were removed. Configured MySQL was not used, and no external post/API call occurred.
+- A first targeted run failed only because the framework reordered `Cache-Control` directives; the assertion was corrected to the emitted equivalent `no-store, private`, and the complete focused suite then passed.
+- Requirement status remains PARTIALLY IMPLEMENTED for REQ-029/030: YouTube/Instagram live adapters, channel credentials and provider delivery receipts are not implemented; actual encoded-video playback and provider-specific duration/codec policy need acceptance; migration 000006 was not applied to configured MySQL.
+
+## Patient product-order simulation — 2026-12-27
+
+- `php artisan test --filter=PatientCartTest` — **5 passed / 60 assertions**. Covers checkout reservation, central payment mode, local ordering with external commerce Disabled, retry behavior, simulated refund, stock restoration and duplicate-action rejection.
+- Full `php artisan test` — **117 passed / 953 assertions / 0 failures** using the in-memory SQLite database forced by `phpunit.xml`.
+- Changed PHP files passed `vendor/bin/pint --test`; `git diff --check` passed.
+- Authenticated browser UAT used a temporary isolated SQLite database and synthetic patient: login, Products, Cart, order review/reservation, simulated payment, simulated refund and Orders history all worked. Patient access to Integration Settings returned 403. Database inspection confirmed all five integration executions were marked simulated, `paid_at`/`refunded_at` were null and `visit_payments` count was zero.
+- Signed out, stopped the local test server and removed the temporary SQLite database. Configured MySQL was not used or modified; no real payment, refund, e-commerce sync or external request occurred.
+
 ## Centralized messaging simulation — 2026-12-27
 
 - `php artisan test --filter="MessageManagementTest|SandboxCampaignTest|AppointmentReminderTest|ConsultationSummaryDeliveryTest"` — **12 passed, 60 assertions, 0 failures**.

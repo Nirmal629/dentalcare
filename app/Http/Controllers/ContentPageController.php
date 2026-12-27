@@ -7,8 +7,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use App\Models\Organization;
 use App\Models\ClinicContent;
+use App\Models\SocialPost;
 use App\Services\CmsResolver;
 use Throwable;
+use Illuminate\Support\Facades\Storage;
 
 class ContentPageController extends Controller
 {
@@ -52,7 +54,36 @@ class ContentPageController extends Controller
 
     public function blog(): View
     {
-        return $this->render('blog', $this->websitePages()['blog_page'] ?? []);
+        $organization = Organization::forWebsite(request()->getHost());
+        $reels = $organization
+            ? SocialPost::query()
+                ->where('organization_id', $organization->id)
+                ->whereHas('websiteTarget')
+                ->with(['clinic', 'websiteTarget'])
+                ->latest('published_at')
+                ->get()
+            : collect();
+
+        return $this->render('blog', $this->websitePages()['blog_page'] ?? [], compact('reels'));
+    }
+
+    public function reel(string $slug): View
+    {
+        $organization = Organization::forWebsite(request()->getHost());
+        abort_unless($organization, 404);
+
+        $reel = SocialPost::query()
+            ->where('organization_id', $organization->id)
+            ->where('slug', $slug)
+            ->whereHas('websiteTarget')
+            ->with(['clinic', 'websiteTarget'])
+            ->firstOrFail();
+
+        return $this->render('blog', $this->websitePages()['blog_page'] ?? [], [
+            'reel' => $reel,
+            'reelVideoUrl' => Storage::disk('public')->url($reel->websiteTarget->published_path),
+            'reels' => collect(),
+        ]);
     }
 
     public function contact(Request $request): View

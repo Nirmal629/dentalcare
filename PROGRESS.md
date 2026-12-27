@@ -1,5 +1,26 @@
 # Progress
 
+## 2026-12-27 — REQ-029/030 approved video publishing workflow
+
+- Added tenant/clinic-scoped reel drafts, private MP4/WebM storage, rights confirmation, a non-self approval step and audited publishing outcomes. The Publishing screen is permission-gated and linked from organization navigation.
+- Approved content fans out once to YouTube, Instagram and the website. YouTube/Instagram use central simulation mode only, with explicit `simulated`/`disabled` states and no external request. The website target copies the video to public storage; only published website targets appear on the tenant blog list/detail. Target-level retry, attempt history and transaction row locks protect retries and duplicate submission.
+- `SocialPublishingTest`: **4 passed / 62 assertions**. Full `php artisan test`: **121 passed / 1,015 assertions / 0 failures**. Pint, Blade cache, production Vite build, route registration and `git diff --check` passed.
+- Authenticated browser UAT on an isolated SQLite database verified creator login/menu, draft upload and private review, submission, refusal to self-approve, reviewer login/approval, simulation-only YouTube/Instagram outcomes, actual website publication, public listing/detail and an HTTP 200 `video/mp4` response. DB inspection verified exactly three targets and two simulated provider executions with `external_request_made=false`. Browser was signed out; server stopped; only the named synthetic database/media files were removed.
+- Requirement status remains **PARTIALLY IMPLEMENTED** for both REQ-029/030: no live social adapter, credentials, provider delivery receipt or MySQL migration/UAT is available. The browser asset had only an MP4 signature; actual encoded-video playback and provider-specific duration/codec policy remain unverified. No external publication occurred.
+
+## 2026-12-27 — Patient product-order simulation
+
+- Connected patient order creation/status changes to the central e-commerce simulation log and payment/refund transitions to central Razorpay mode. Disabled payment simulation blocks the action; disabling external e-commerce sync leaves local ordering available without a simulated provider execution.
+- Product payments/refunds now persist as `simulated_paid` / `simulated_refunded`; actual `paid_at` and `refunded_at` remain null, and the order never enters `visit_payments`. Synthetic transient failures can be retried by the patient order action; order/refund attempt counts are persisted.
+- Added migration `2026_12_27_000005_add_patient_order_simulation_attempts.php` and focused tests for disabled mode, local-only order behavior, one-time retry and stock restoration.
+- `php artisan test --filter=PatientCartTest`: **5 passed / 60 assertions**. Full `php artisan test`: **117 passed / 953 assertions / 0 failures**. Changed PHP files passed Pint and `git diff --check`.
+- Authenticated browser UAT on a temporary isolated SQLite database: patient logged in, opened Products and Cart, reserved a synthetic order, simulated payment and refund, then saw it in Orders. Patient access to Integrations returned 403. Database inspection confirmed only simulated execution rows, null settlement timestamps and zero `visit_payments`. Signed out, stopped the local server and deleted the temporary SQLite database. No configured MySQL or external provider was used.
+- Remaining: actual payment/e-commerce provider adapters and reconciliation remain blocked; social publishing is simulation-only until reviewed live adapters and authorized provider configuration exist.
+
+## 2026-12-27 — Third-party live credential activation runbook
+
+Added a provider activation and post-implementation checklist to `docs/INTEGRATION_CONFIGURATION.md`. It covers sandbox-first credential handling, secure secret storage, adapter/webhook requirements, provider-specific tests, role/tenant and browser UAT, operational readiness, defect remediation, explicit production authorization and the requirement to keep Live disabled until the release gates pass. Documentation-only change; no credentials were added and no integration was activated.
+
 ## 2026-12-27 — Centralized campaign and transactional messaging simulation
 
 - Campaign recipient listing and queueing now honor the staff membership's clinic scope, consent/opt-out state, active patient/clinic, and organization/clinic integration configuration. Fixed the template queue route to use its route-bound template ID rather than requiring an absent form field.

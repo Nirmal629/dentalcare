@@ -11,10 +11,13 @@
 | Payments/ledger/exports | No module | `payments.view`, `payments.collect`; export if granted | No | `payments.view`, `payments.collect` | No | No | `payments.view`, `payments.export` when granted | Own linked visit charges; local/testing simulation only, never actual collection |
 | Leads | No | `leads.view/manage`, organization-wide | No | No | `leads.view/manage`; unassigned and own assigned leads, call logging for own leads | No | No | Consent-based public enquiry submission only |
 | Messages and campaigns | No | `messages.view/manage`, organization scope | No | `messages.view/manage`; recipient list and queue restricted to assigned clinic | No | No | No | No |
-| Website/SEO/blog | Public site only | No admin UI | No draft UI | No | No | No SEO UI | No | Public only |
-| Product sales | No module | No module | No | No | No | No | No | No module |
+| Website/SEO/blog | Public site only | CMS and reel workflow via `clinics.manage` | No draft UI | No | No | SEO pipeline permissions | No | Public only |
+| Video reel author/review/publish | No | `clinics.manage` within active organization/clinic scope; creator cannot approve own draft | No | No | No | No | No | Published website reels only |
+| Product catalogue and online orders | No module | Product catalogue controls depend on `products.view/manage`; no online-order management UI | No | Product catalogue permissions as granted; no online-order management UI | No | No | No | Own linked patient profile and assigned clinic only; cart/orders and local payment/refund simulation, never actual settlement |
 
 Authentication is available to provisioned users. Organization workspaces require active membership. Clinic settings require `clinics.manage`, enforced by middleware. Role/permission storage and lookup exist, but no role management UI or module-level grants beyond clinic settings exist. Matrix entries marked â€œNo moduleâ€ are unimplemented, not denied after a completed authorization design.
+
+REQ-029/030 publishing screens and mutations require authenticated active organization membership and `clinics.manage`. Clinic-scoped memberships can access only their clinic's drafts and media; public pages resolve the organization from the configured website host and show only published website targets. Approval is a separate transition and the draft author is denied self-approval. Automated tests cover an unauthorized role, clinic scope, private media, reviewer separation, and public visibility.
 
 
 Appointment request routes require ppointments.view; check-in additionally requires ppointments.checkin. Role and user management screens exist. Organization and clinic scoping applies to request lists, updates, doctor assignment and check-in. Other matrix entries marked ‘No module’ remain unimplemented.

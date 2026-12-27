@@ -494,6 +494,34 @@
                         </div>
                     </aside>
                     <div class="page-blog-results">
+                        @if (isset($reel))
+                            <article class="dashboard-card admin-section">
+                                <p class="eyebrow">{{ $reel->clinic->name }}</p>
+                                <h2>{{ $reel->title }}</h2>
+                                <video controls preload="metadata" aria-label="{{ $reel->accessibility_description }}">
+                                    <source src="{{ $reelVideoUrl }}" type="{{ $reel->video_mime_type }}">
+                                </video>
+                                <p>{{ $reel->accessibility_description }}</p>
+                                <p>{{ $reel->caption }}</p>
+                                <a href="{{ route('blog') }}">Back to stories</a>
+                            </article>
+                        @elseif (isset($reels) && $reels->isNotEmpty())
+                            <section class="dashboard-card admin-section">
+                                <h2>Clinic reels</h2>
+                                <div class="page-blog-grid">
+                                    @foreach ($reels as $reelPost)
+                                        <article class="page-blog-card">
+                                            <video controls preload="none" aria-label="{{ $reelPost->accessibility_description }}">
+                                                <source src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($reelPost->websiteTarget->published_path) }}" type="{{ $reelPost->video_mime_type }}">
+                                            </video>
+                                            <h3><a href="{{ route('reels.show', $reelPost->slug) }}">{{ $reelPost->title }}</a></h3>
+                                            <p>{{ $reelPost->caption }}</p>
+                                            <small>{{ $reelPost->clinic->name }}</small>
+                                        </article>
+                                    @endforeach
+                                </div>
+                            </section>
+                        @endif
                         <div class="page-blog-heading">
                             <h2>{{ data_get($pageCopy, 'blog.latest') }}</h2>
                             <p>{{ str_replace('{count}', count($homepage['guides']), data_get($pageCopy, 'blog.article_count')) }}</p>

@@ -2,6 +2,10 @@
 
 Status: NOT READY FOR PRODUCTION.
 
+## REQ-029/030 social video publication update — 2026-12-27
+
+The local workflow now enforces private drafts, rights confirmation, a different reviewer, tenant/clinic authorization and audited per-target state. Website publication uses the configured public storage disk. YouTube and Instagram remain simulation-only; no live adapter, account/channel mapping, provider response or external publication exists. The upload checks MIME and a 50 MB limit but not media codec/duration; browser UAT used a synthetic container signature, not playable frames. Production release requires valid-media playback testing, provider-specific adapters/credentials and policy validation, delivery receipt handling, security review, authorized live acceptance and configured storage/domain validation. Migration 000006 has only been tested on isolated SQLite and has not been applied to configured MySQL.
+
 ## Messaging integration update — 2026-12-27
 
 Campaign queue/simulation, consultation-summary jobs and follow-up reminder jobs use the central integration control. Local/testing is synthetic only; Disabled or non-simulation operation sends no message. Clinic scope and consent/opt-out checks are enforced and automated/browser-tested. Production email/SMS/WhatsApp delivery remains unavailable pending reviewed provider adapters, credentials/authorization, provider template/frequency approval, monitoring, retention and operational failure handling. No external message was sent.
@@ -9,6 +13,8 @@ Campaign queue/simulation, consultation-summary jobs and follow-up reminder jobs
 ## Payment integration update — 2026-12-27
 
 Patient treatment-payment checkout now uses centralized Disabled/Simulation controls. Local/testing simulation outcomes are stored separately from actual visit payments and do not clear balances or enter collections. All Razorpay HTTP checkout, reconciliation and webhook handling is disabled; legacy non-simulated links block cash collection. A reviewed live adapter, signed webhook handling, reconciliation policy and authorized credentials are required before online payments can be activated. Migration 000004 is applied only to isolated SQLite UAT/test databases and has not been applied to configured MySQL. No real payment or external request was made.
+
+Patient product orders now have a separately labeled local simulation path for payment/refund and synthetic e-commerce sync. Simulated order statuses keep real settlement timestamps null and are excluded from the visit-payment ledger. This does not implement live e-commerce sync or payment settlement; provider adapters, webhook/reconciliation behavior and production authorization remain release blockers. Migration 000005 was tested only on isolated SQLite.
 
 ## Current CMS release audit — 2026-12-26
 

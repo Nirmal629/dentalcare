@@ -124,6 +124,22 @@ Route::middleware([
     Route::post('/{integrationKey}/executions/{execution}/retry', [\App\Http\Controllers\IntegrationManagementController::class, 'retry'])->whereNumber('execution')->name('retry');
     Route::post('/{integrationKey}/test', [\App\Http\Controllers\IntegrationManagementController::class, 'testConnection'])->name('test');
 });
+Route::middleware([
+    'auth',
+    'auth.session',
+    \App\Http\Middleware\RequirePasswordChange::class,
+    EnsureOrganizationMembership::class,
+    'organization.permission:clinics.manage',
+])->prefix('/workspace/{organization:slug}/publishing')->name('organization.publishing.')->group(function (): void {
+    Route::get('/', [\App\Http\Controllers\SocialPublishingController::class, 'index'])->name('index');
+    Route::post('/', [\App\Http\Controllers\SocialPublishingController::class, 'store'])->name('store');
+    Route::get('/{post}/video', [\App\Http\Controllers\SocialPublishingController::class, 'video'])->whereNumber('post')->name('video');
+    Route::post('/{post}/submit', [\App\Http\Controllers\SocialPublishingController::class, 'submit'])->whereNumber('post')->name('submit');
+    Route::post('/{post}/approve', [\App\Http\Controllers\SocialPublishingController::class, 'approve'])->whereNumber('post')->name('approve');
+    Route::post('/{post}/publish', [\App\Http\Controllers\SocialPublishingController::class, 'publish'])->whereNumber('post')->name('publish');
+    Route::post('/{post}/targets/{target}/retry', [\App\Http\Controllers\SocialPublishingController::class, 'retry'])
+        ->whereNumber('post')->whereIn('target', ['youtube', 'instagram', 'website'])->name('retry');
+});
 Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordChange::class, EnsureOrganizationMembership::class, 'organization.permission:appointments.view'])
     ->prefix('/workspace/{organization:slug}/appointments')->name('organization.appointments.')
     ->group(function (): void {
@@ -165,6 +181,7 @@ Route::get('/gallery/', [ContentPageController::class, 'gallery'])->name('galler
 Route::get('/locations/', [ContentPageController::class, 'locations'])->name('locations');
 Route::get('/location/{slug}/', [ContentPageController::class, 'location'])->name('location.show');
 Route::get('/blog/', [ContentPageController::class, 'blog'])->name('blog');
+Route::get('/blog/reels/{slug}', [ContentPageController::class, 'reel'])->name('reels.show');
 Route::get('/our-products/', \App\Http\Controllers\PublicProductController::class)->name('products.public');
 Route::get('/contact/', [ContentPageController::class, 'contact'])->name('contact');
 Route::get('/robots.txt', [\App\Http\Controllers\PublicSeoController::class, 'robots'])->name('robots');

@@ -52,3 +52,18 @@ Laravel auth.session validates protected sessions after password changes. Worksp
 
 vendor/bin/phpunit passed 52 tests and 414 assertions with zero failures or skips. composer audit --locked --format=summary and npm.cmd audit --audit-level=high reported zero advisories. php artisan deployment:check correctly returned 1 on local XAMPP with seven configuration failures covering environment, debug, HTTPS, cookie security, session encryption, MySQL password and mail transport. No production deployment or live provider validation. Production remains blocked pending the release checklist and outstanding product requirements.
 REQ-021 ProductCatalogueTest checks tenant totals, unavailable SKU search, second-page ordering with equal names, query preservation and invalid filters. Demo seeding twice must preserve seven memberships and the patient link, deny patient catalogue access and deny front desk role management.
+
+## Patient product-order simulation — 2026-12-27
+
+- Patient cart validates current availability, price, stock and clinic; duplicate checkout submission with the same key does not reserve stock twice.
+- A local product order reserves stock and records a tenant-scoped order; simulated payment/refund use the central Razorpay mode and e-commerce simulation log without creating a `visit_payments` entry or setting actual settlement timestamps.
+- Disabled Razorpay simulation hides the payment action and rejects a direct payment request; disabled e-commerce sync leaves the internal order available without provider execution.
+- Transient payment/refund simulation fails once and succeeds on a later patient action; refund restores stock once, duplicate refund is rejected, and attempt counters persist.
+- `PatientCartTest`: **5 passed / 60 assertions**. Browser UAT with an isolated SQLite DB verified patient login, Products, Cart, order review/reservation, simulated payment/refund, order history, and a 403 when the patient attempted to open Integration Settings. No external provider was contacted.
+
+## REQ-029/030 approved video publishing — 2026-12-27
+
+- `SocialPublishingTest` verifies authenticated, permission-gated draft upload, private source storage, separate non-self approval, no publication before approval, fan-out to YouTube/Instagram/website, per-target states, public website visibility, and security audit records.
+- It also verifies one target failure can be retried without re-running completed targets, duplicate publish requests do not create additional provider executions, disabled targets make no execution/provider call, unauthorized roles and clinic-scoped cross-clinic access are denied, and unpublished reels remain private.
+- YouTube and Instagram tests assert `is_simulated=true` and `external_request_made=false`; website video is public only after reviewer approval.
+- Browser UAT uses synthetic media and isolated SQLite; no external publishing is permitted in this workflow.

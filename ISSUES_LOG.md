@@ -2,19 +2,19 @@
 
 ## Open
 
-- Patient payment checkout and campaign/transactional messaging now resolve central integration controls and use separate simulation history. Commerce and publishing remain unwired. Email/SMS/WhatsApp delivery is not live and production/Disabled paths do not send.
+- Patient visit and product-order checkout, campaign/transactional messaging, and REQ-029/030 video publication now resolve central integration controls and use separate simulation history. Product orders record synthetic e-commerce operations. YouTube/Instagram outcomes are simulation-only; the website target publishes locally after separate approval. Email/SMS/WhatsApp and social delivery are not live; production/Disabled paths make no external requests.
 - No live provider adapters are available; production stays disabled and cannot activate Live mode. Payment reconciliation/webhooks fail closed. Legacy non-simulated open gateway links continue to block cash collection pending a safe reconciliation workflow.
 - The mapped local website currently has zero active clinics. Online appointment requests require an authorized clinic administrator to activate the correct clinic and configure its real availability; this was not changed automatically.
 - Patient accounts are provisioned by clinic staff and linked to patient records; public self-registration is not implemented. Synthetic portal/payment-simulation UAT passed; no real patient account was used.
 - CMS edit/publish and media upload/delete browser UAT passed with a synthetic Super Admin in the isolated SQLite database; the temporary synthetic image was removed. Product ordering/payment and production acceptance remain open.
 - Payment export fixtures previously failed near the UTC/Asia-Kolkata date boundary; the latest full suite passed at the current date. Recheck at the boundary or make the fixtures timezone-stable before relying on date-sensitive CI.
 - Cash collection/product invoice UI was inspected; no cash transaction was recorded during browser UAT. Automated synthetic tests cover cash ledger behavior.
-- Public product catalogue currently presents product information and clinic contact/cart links; patient checkout/order submission was not verified in browser UAT.
+- Authenticated patient product ordering, simulated payment/refund and order-history browser UAT passed on isolated SQLite. Live payment/e-commerce settlement, external reconciliation and the separate in-clinic cash-sale workflow remain unverified.
 - Production domains must be mapped to the intended organization via `organizations.settings.website_domains`.
 - Live Razorpay/email/SMS/WhatsApp/social/e-commerce/ranking verification requires external credentials and authorization.
 - Campaign and transactional messages are simulation-only until provider adapters, production consent/template policies, delivery monitoring and authorized credentials are implemented. Browser UAT verified only a synthetic recipient and no external delivery.
 - Current local database backfill has moved the website's bundled images into organization-scoped media records; the public storage symlink is present. Production storage permissions, CDN/storage configuration and domain mapping still need deployment verification.
-- Latest complete test run: 114 passed / 914 assertions / 0 failures using in-memory SQLite; changed PHP syntax checks, Blade cache and `git diff --check` passed.
+- Latest complete test run: 121 passed / 1,015 assertions / 0 failures using in-memory SQLite; social publishing focused tests: 4 passed / 62 assertions. Blade cache, Vite production build, Pint and `git diff --check` passed.
 - Broader requirement-by-requirement UAT, production deployment checks, and live provider verification remain open.
 
 ## 2026-12-26 audit
@@ -25,6 +25,7 @@
 
 ## Resolved
 
+- Patient product order checkout now uses central Disabled/Simulation controls. Simulated payment/refund does not populate actual settlement timestamps or the visit-payment ledger; retry and stock-restoration cases pass. Browser UAT verified the patient flow and denied patient access to integration settings.
 - Demo Super Admin memberships are organization-wide, and user management rejects clinic-limited Super Admin assignments. Regression test confirms organization-level CMS saves work.
 - SEO competitor signal listing now selects all expected columns, and review actions look up/update by the signal ID within the organization. Browser UAT and a focused regression test cover record, list and review.
 - Synthetic browser UAT verified contact lead creation/assignment/call outcome, patient portal sections, homepage CMS save/restore, SEO workflow and 390px contact-page layout.

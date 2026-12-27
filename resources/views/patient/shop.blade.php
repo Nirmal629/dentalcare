@@ -26,17 +26,18 @@
 @endif
 @endisset
 @isset($orders)
-@forelse($orders as $entry)<p><a href="{{ route('patient.orders.show',$entry->reference) }}">{{ $entry->reference }}</a> · {{ ucfirst($entry->status) }} · INR {{ number_format($entry->total_paise/100,2) }}</p>@empty<p>No product orders yet.</p>@endforelse
+@forelse($orders as $entry)<p><a href="{{ route('patient.orders.show',$entry->reference) }}">{{ $entry->reference }}</a> · {{ ucwords(str_replace('_',' ',$entry->status)) }} · INR {{ number_format($entry->total_paise/100,2) }}</p>@empty<p>No product orders yet.</p>@endforelse
 {{ $orders->links() }}
 @endisset
 @isset($order)
-<h2>Order {{ $order->reference }}</h2><p>{{ ucfirst($order->status) }}</p>
+<h2>Order {{ $order->reference }}</h2><p>{{ ucwords(str_replace('_',' ',$order->status)) }}</p>
+<p>Payment status: {{ ucwords(str_replace('_',' ',$order->payment_status)) }}</p>
 @foreach($order->items as $item)<p>{{ $item->product_name }} × {{ $item->quantity }} · INR {{ number_format($item->total_paise/100,2) }}</p>@endforeach
 <p>Total including tax · INR {{ number_format($order->total_paise/100,2) }}</p>
-@if($order->invoice_number)<p>Sandbox invoice {{ $order->invoice_number }}</p>@endif
-@if($order->credit_number)<p>Sandbox credit note {{ $order->credit_number }}</p>@endif
+@if($order->invoice_number)<p>Simulated invoice {{ $order->invoice_number }} · no payment was settled</p>@endif
+@if($order->credit_number)<p>Simulated credit note {{ $order->credit_number }} · no refund was settled</p>@endif
 @foreach(['cancel'=>'Cancel order','pay'=>'Simulate payment','refund'=>'Simulate refund'] as $action=>$label)
-@if(($action==='cancel' && $order->status==='pending') || ($sandbox && (($action==='pay' && $order->status==='pending') || ($action==='refund' && $order->status==='paid'))))
+@if(($action==='cancel' && $order->status==='pending') || ($sandbox && (($action==='pay' && $order->status==='pending') || ($action==='refund' && in_array($order->status,['paid','simulated_paid'],true)))))
 <form method="post" action="{{ route('patient.orders.change',[$order->reference,$action]) }}">@csrf<button class="button button-small">{{ $label }}</button></form>
 @endif
 @endforeach

@@ -22,7 +22,17 @@ Migration `2026_12_27_000004_add_payment_simulation_records.php` adds `mode` and
 
 Messaging outboxes remain separate from provider execution. `message_outbox` retains consented campaign queue state, attempt/retry information and a synthetic outcome; `consultation_message_outbox` tracks transactional summary status; `appointment_reminder_deliveries` records reminder attempts and status. Simulation updates these statuses and creates `integration_executions` without setting an actual sent timestamp or writing a payment/collection record. Recipient and consent eligibility is rechecked before campaign simulation.
 
-All four integration/payment-simulation migrations were applied to the isolated SQLite UAT database and are exercised by the in-memory suite. They have not been applied to configured local MySQL.
+The four integration-management/payment-simulation migrations were applied to isolated SQLite UAT databases and are exercised by the in-memory suite. The patient-order-attempt migration is also covered by those isolated databases and tests. None of these migrations were applied to configured local MySQL.
+
+## Patient product orders and simulation attempts
+
+`patient_orders` and `patient_order_items` persist tenant-, clinic- and patient-scoped product orders with integer-paise amount snapshots, a checkout idempotency key, stock reservation expiry, invoice/credit references and sandbox payment reference. The order service records stock movements and audit events transactionally. Migration `2026_12_27_000005_add_patient_order_simulation_attempts.php` adds independent payment/refund attempt counters for synthetic retries. Synthetic statuses are `simulated_paid` / `simulated_refunded`; actual `paid_at` and `refunded_at` remain null, and product orders are not inserted into `visit_payments`. The UAT browser database and automated test databases were isolated SQLite; this migration has not been applied to configured MySQL.
+
+## REQ-029/030 social video publishing
+
+Migration `2026_12_27_000006_create_social_publishing_workflow.php` adds `social_posts` and `social_publication_targets`. Posts retain organization/clinic ownership, creator, separate approver, consent confirmation, descriptive content, a private video path, lifecycle timestamps and a unique tenant slug. Composite foreign keys constrain both tenant and clinic ownership. Target rows are unique by post/target and retain per-target status, attempt count, simulation marker, provider reference, public destination/path, sanitized error and attempt/completion timestamps. Row locks and the unique target constraint make repeated publication requests idempotent; authorized retry operates on one unfinished target.
+
+Uploaded source video is kept on Laravel's private `local` disk. Only an approved website target copies the video to the public disk, and the public blog queries only completed website targets for the current mapped website organization. `youtube` and `instagram` target rows are connected to `IntegrationManager` in simulation mode only and record `external_request_made=false`; no live adapters or provider credentials are available. The migration and browser workflow have been exercised on isolated SQLite only, not configured MySQL.
 
 ## Consultation records
 
