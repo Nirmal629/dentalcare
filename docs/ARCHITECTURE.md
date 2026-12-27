@@ -84,3 +84,6 @@ Automated tests cover database edits rendering on public routes, backfill preser
 ## Visitor reviews — 2026-12-27
 
 PublicReviewController persists validated guest reviews to existing cms_reviews as pending/draft with affirmative publication consent. The host determines the organization; client organization, clinic, author and publication fields are discarded. Organization row locking serializes identical submission checks within a transaction. Review moderation locks the scoped record and persists status changes and security_audit_logs together. The homepage resolves approved/published tenant reviews, displays their actual name/rating/source, and retains the pre-existing CMS fallback. Blade escapes visitor text. No external review provider is contacted. No framework/dependency change.
+
+## Local website guides
+`HomeController` and `ContentPageController` pass configured/tenant guide datasets through `WebsiteGuideResolver`. Guide slugs resolve at `/blog/{slug}/`; old absolute guide URLs are mapped to tenant-local routes. The CMS homepage guides collection is a repeatable dataset. `NormalizeWebsiteGuides` updates an explicitly selected organization to fill article defaults and local paths without replacing unrelated homepage fields. Video publication uses the separate social workflow.

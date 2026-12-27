@@ -21,3 +21,6 @@ CMS integration status: organization/clinic content, media metadata, revisions, 
 ## Visitor reviews — integration status, 2026-12-27
 
 Visitor submissions and admin moderation are local database workflows; no external provider or credentials are required or contacted. Existing Google review links remain external links only. No import/synchronization is claimed.
+
+## Website blog and social publishing — 2026-12-27
+Local article pages are tenant-backed and served from the application base URL. No external blog provider is used. Video drafts/review/local website publication are in Workspace → Publishing; YouTube and Instagram target executions remain simulation-only and have no live adapter/provider receipt. Blog authoring is static CMS guide editing, not the full REQ-027 doctor draft and Super Admin editorial approval lifecycle.

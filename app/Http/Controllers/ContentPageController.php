@@ -2,15 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Organization;
+use App\Models\SocialPost;
+use App\Services\CmsResolver;
+use App\Services\WebsiteGuideResolver;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
-use App\Models\Organization;
-use App\Models\ClinicContent;
-use App\Models\SocialPost;
-use App\Services\CmsResolver;
-use Throwable;
 use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 class ContentPageController extends Controller
 {
@@ -55,7 +55,7 @@ class ContentPageController extends Controller
     public function blog(): View
     {
         $organization = Organization::forWebsite(request()->getHost());
-        $reels = $organization
+        $reels = $organization && Schema::hasTable('social_posts') && Schema::hasTable('social_publication_targets')
             ? SocialPost::query()
                 ->where('organization_id', $organization->id)
                 ->whereHas('websiteTarget')
@@ -67,11 +67,24 @@ class ContentPageController extends Controller
         return $this->render('blog', $this->websitePages()['blog_page'] ?? [], compact('reels'));
     }
 
+    public function guide(string $slug): View
+    {
+        $organization = Organization::forWebsite(request()->getHost());
+        $guide = collect($this->resolvedGuides($organization))->firstWhere('slug', $slug);
+        abort_unless(is_array($guide), 404);
+
+        return $this->render('blog', $this->websitePages()['blog_page'] ?? [], [
+            'guide' => $guide,
+            'reels' => collect(),
+        ]);
+    }
+
     public function reel(string $slug): View
     {
         $organization = Organization::forWebsite(request()->getHost());
         abort_unless($organization, 404);
 
+        abort_unless(Schema::hasTable('social_posts') && Schema::hasTable('social_publication_targets'), 404);
         $reel = SocialPost::query()
             ->where('organization_id', $organization->id)
             ->where('slug', $slug)
@@ -91,7 +104,7 @@ class ContentPageController extends Controller
         $leadClinics = collect();
         try {
             if (Schema::hasTable('organizations') && Schema::hasTable('clinics')) {
-                $leadClinics = Organization::forWebsite($request->getHost())?->clinics()->where("status", "active")->orderBy("name")->get() ?? collect();
+                $leadClinics = Organization::forWebsite($request->getHost())?->clinics()->where('status', 'active')->orderBy('name')->get() ?? collect();
             }
         } catch (Throwable) {
             $leadClinics = collect();
@@ -122,6 +135,7 @@ class ContentPageController extends Controller
             : route('contact').'#appointment';
         $pages = CmsResolver::merge(config('pages', []), $resolved['site_data']['pages'] ?? []);
         $homepage = CmsResolver::merge(config('homepage', []), $resolved['site_data']['homepage'] ?? []);
+        $homepage['guides'] = $this->resolvedGuides($siteOrganization, $homepage['guides'] ?? []);
         $clinic = CmsResolver::merge(config('clinic', []), $resolved['site_data']['clinic'] ?? []);
         $navigation = CmsResolver::merge(config('site.navigation', []), $resolved['site_data']['navigation'] ?? []);
         $siteCopy = CmsResolver::merge(config('sitecopy', []), $resolved['site_data']['copy'] ?? []);
@@ -184,5 +198,15 @@ class ContentPageController extends Controller
             'cmsVisibility' => $resolved['visibility'] ?? [],
         ], $extra));
     }
-}
 
+    private function resolvedGuides(?Organization $organization, ?array $guides = null): array
+    {
+        if ($guides === null) {
+            $resolved = app(CmsResolver::class)->resolve($organization);
+            $homepage = CmsResolver::merge(config('homepage', []), $resolved['site_data']['homepage'] ?? []);
+            $guides = $homepage['guides'] ?? [];
+        }
+
+        return app(WebsiteGuideResolver::class)->resolve($guides);
+    }
+}

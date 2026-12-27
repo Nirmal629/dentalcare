@@ -38,3 +38,8 @@
 | Visitor reviews with admin approval implementation (explicit owner request) | COMPLETED | Guest form, pending storage, admin publish/hide/reject, scoped audit; no migration |
 | Visitor review automated acceptance | VERIFIED | 10 focused tests / 69 assertions; full suite 131 passed / 1,082 assertions; Blade cache, Pint, Vite build and diff check passed |
 | Visitor review browser acceptance | BLOCKED | No browser tool in this session; guest/admin/mobile UAT remains pending; MySQL concurrent-load validation also unverified |
+
+| Local /blog database migration repair | VERIFIED | Applied ten pending additive migrations; social workflow migration Ran, no pending migrations; direct HTTP returned 200; ContentPageTest 5 passed / 94 assertions |
+| Local blog routes and tenant guide editing | COMPLETED | Added local article routes, guide repeater editor, canonical local links and targeted legacy tenant-data normalization command |
+| Local blog automated acceptance | VERIFIED | `php artisan test --filter='CmsContentTest|ContentPageTest|SocialPublishingTest'`: 24 passed / 246 assertions; direct HTTP homepage, listing and both article pages returned 200; Blade cache passed |
+| Full editorial workflow under REQ-027 | PARTIALLY IMPLEMENTED | Static tenant guides and CMS editing work; doctor draft, Super Admin approval, author/status/publication history and dedicated editorial records remain unimplemented |

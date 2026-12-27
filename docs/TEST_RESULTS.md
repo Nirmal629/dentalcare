@@ -250,3 +250,11 @@ Browser acceptance, MySQL contention, production scheduler execution, live deliv
 - `git -c safe.directory=C:/xampp/htdocs/dental diff --check`: passed. Git was invoked with a per-command safe-directory override because the sandbox account differs from repository ownership; no global Git configuration was changed.
 - Database tests forced isolated SQLite `:memory:` in phpunit.xml. No migration, seed or direct mutation was run against the application database. No external provider requests or production deployment.
 - Browser/mobile UAT: not executed; no browser tool available. Real MySQL concurrent-load validation and product-owner acceptance remain pending. No critical defect remains known in the automated visitor workflow.
+
+Direct HTTP check after the migration: PowerShell `Invoke-WebRequest http://127.0.0.1:8000/blog` returned HTTP 200 and rendered the blog latest-content section. Regression command `php artisan test --filter=ContentPageTest`: 5 passed / 94 assertions / 0 failed. `php artisan view:cache` passed. Migration status showed no pending migrations. The local reported endpoint is restored.
+
+## Local blog route repair — 2026-12-27
+- `php artisan test --filter='CmsContentTest|ContentPageTest|SocialPublishingTest'`: **24 passed / 246 assertions / 0 failures**.
+- Direct local HTTP checks: `/`, `/blog/`, `/blog/how-to-fix-gap-between-teeth/`, `/blog/how-to-choose-the-best-dental-clinic-in-lucknow/`: all **200**.
+- `php artisan view:cache`: passed. Changed-file Pint: passed. `git diff --check`: passed.
+- Full test suite and authenticated CMS browser UAT were not run for this change. REQ-027 editorial lifecycle remains partial; live YouTube/Instagram adapters remain unavailable.

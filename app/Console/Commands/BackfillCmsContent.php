@@ -34,53 +34,53 @@ class BackfillCmsContent extends Command
             $storedPaths = [];
             try {
                 DB::transaction(function () use ($organization, $blocks, &$storedPaths): void {
-                foreach ($blocks as $key => $value) {
-                    $record = ClinicContent::firstOrCreate(
-                        ['organization_id' => $organization->id, 'clinic_id' => null, 'content_key' => $key],
-                        ['content' => ['value' => $value], 'status' => 'published'],
-                    );
-                    if ($key === 'site.copy' && ! $record->wasRecentlyCreated) {
-                        $current = data_get($record->content, 'value');
-                        if (is_array($current)) {
-                            $merged = CmsResolver::merge($value, $current);
-                            if ($merged !== $current) {
-                                $record->update(['content' => ['value' => $merged]]);
+                    foreach ($blocks as $key => $value) {
+                        $record = ClinicContent::firstOrCreate(
+                            ['organization_id' => $organization->id, 'clinic_id' => null, 'content_key' => $key],
+                            ['content' => ['value' => $value], 'status' => 'published'],
+                        );
+                        if ($key === 'site.copy' && ! $record->wasRecentlyCreated) {
+                            $current = data_get($record->content, 'value');
+                            if (is_array($current)) {
+                                $merged = CmsResolver::merge($value, $current);
+                                if ($merged !== $current) {
+                                    $record->update(['content' => ['value' => $merged]]);
+                                }
                             }
                         }
                     }
-                }
 
-                foreach ([
-                    'site.logo' => 'images/endocare-logo.svg',
-                    'site.favicon' => 'favicon-32.png',
-                    'site.icon_192' => 'favicon-192.png',
-                    'site.apple_touch_icon' => 'apple-touch-icon.png',
-                    'site.shortcut_icon' => 'favicon.ico',
-                ] as $key => $path) {
-                    ClinicContent::firstOrCreate(
-                        ['organization_id' => $organization->id, 'clinic_id' => null, 'content_key' => $key],
-                        ['content' => ['title' => '', 'body' => $path], 'status' => 'published'],
-                    );
-                }
+                    foreach ([
+                        'site.logo' => 'images/endocare-logo.svg',
+                        'site.favicon' => 'favicon-32.png',
+                        'site.icon_192' => 'favicon-192.png',
+                        'site.apple_touch_icon' => 'apple-touch-icon.png',
+                        'site.shortcut_icon' => 'favicon.ico',
+                    ] as $key => $path) {
+                        ClinicContent::firstOrCreate(
+                            ['organization_id' => $organization->id, 'clinic_id' => null, 'content_key' => $key],
+                            ['content' => ['title' => '', 'body' => $path], 'status' => 'published'],
+                        );
+                    }
 
-                $home = config('homepage', []);
-                $pages = config('pages', []);
-                $legacyBlocks = [
-                    'home.hero_title' => ['title' => data_get($home, 'hero.title', ''), 'body' => ''],
-                    'home.hero_description' => ['title' => '', 'body' => data_get($home, 'hero.description', '')],
-                    'about.hero_title' => ['title' => data_get($pages, 'about.hero_title', ''), 'body' => ''],
-                    'about.hero_description' => ['title' => '', 'body' => data_get($pages, 'about.hero_description', '')],
-                ];
-                foreach (data_get($pages, 'services', []) as $slug => $service) {
-                    $legacyBlocks['services.'.$slug.'.title'] = ['title' => $service['title'] ?? $service['nav_title'] ?? $slug, 'body' => ''];
-                    $legacyBlocks['services.'.$slug.'.description'] = ['title' => '', 'body' => $service['hero_description'] ?? $service['intro'] ?? ''];
-                }
-                foreach ($legacyBlocks as $key => $content) {
-                    ClinicContent::firstOrCreate(
-                        ['organization_id' => $organization->id, 'clinic_id' => null, 'content_key' => $key],
-                        ['content' => $content, 'status' => 'published'],
-                    );
-                }
+                    $home = config('homepage', []);
+                    $pages = config('pages', []);
+                    $legacyBlocks = [
+                        'home.hero_title' => ['title' => data_get($home, 'hero.title', ''), 'body' => ''],
+                        'home.hero_description' => ['title' => '', 'body' => data_get($home, 'hero.description', '')],
+                        'about.hero_title' => ['title' => data_get($pages, 'about.hero_title', ''), 'body' => ''],
+                        'about.hero_description' => ['title' => '', 'body' => data_get($pages, 'about.hero_description', '')],
+                    ];
+                    foreach (data_get($pages, 'services', []) as $slug => $service) {
+                        $legacyBlocks['services.'.$slug.'.title'] = ['title' => $service['title'] ?? $service['nav_title'] ?? $slug, 'body' => ''];
+                        $legacyBlocks['services.'.$slug.'.description'] = ['title' => '', 'body' => $service['hero_description'] ?? $service['intro'] ?? ''];
+                    }
+                    foreach ($legacyBlocks as $key => $content) {
+                        ClinicContent::firstOrCreate(
+                            ['organization_id' => $organization->id, 'clinic_id' => null, 'content_key' => $key],
+                            ['content' => $content, 'status' => 'published'],
+                        );
+                    }
                     $this->importWebsiteAssets($organization, $blocks, $storedPaths);
                 });
             } catch (Throwable $exception) {

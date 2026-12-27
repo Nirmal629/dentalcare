@@ -522,6 +522,19 @@
                                 </div>
                             </section>
                         @endif
+                        @if (isset($guide))
+                            <article class="page-blog-article">
+                                <p class="guide-category">{{ $guide['category'] }}</p>
+                                <h1>{{ $guide['title'] }}</h1>
+                                <p class="page-blog-meta">{{ $guide['author'] ?? data_get($pageCopy, 'blog.author_fallback') }} <span>{{ $guide['published_at'] ?? '' }} · {{ $guide['read_time'] }}</span></p>
+                                <img class="page-blog-article-image" src="{{ asset($guide['image']) }}" alt="{{ $guide['image_alt'] }}" width="900" height="600">
+                                <p>{{ $guide['description'] }}</p>
+                                @foreach (preg_split('/\R\s*\R/', $guide['body']) as $paragraph)
+                                    <p>{{ $paragraph }}</p>
+                                @endforeach
+                                <a href="{{ route('blog') }}">Back to all articles</a>
+                            </article>
+                        @else
                         <div class="page-blog-heading">
                             <h2>{{ data_get($pageCopy, 'blog.latest') }}</h2>
                             <p>{{ str_replace('{count}', count($homepage['guides']), data_get($pageCopy, 'blog.article_count')) }}</p>
@@ -529,19 +542,20 @@
                         <div class="page-blog-grid">
                     @foreach ($homepage['guides'] as $article)
                         <article class="guide-card page-blog-card" data-blog-card data-category="{{ strtolower($article['category']) }}" data-search-text="{{ strtolower($article['title'].' '.$article['description']) }}">
-                            <a class="guide-image" href="{{ $article['url'] }}" target="_blank" rel="noopener noreferrer">
+                            <a class="guide-image" href="{{ $article['url'] }}">
                                 <img src="{{ asset($article['image']) }}" alt="{{ $article['image_alt'] }}" width="800" height="500" loading="lazy">
                             </a>
                             <div class="guide-content">
                                 <p class="guide-category">{{ strtoupper($article['category']) }}</p>
-                                <h2><a href="{{ $article['url'] }}" target="_blank" rel="noopener noreferrer">{{ $article['title'] }}</a></h2>
+                                <h2><a href="{{ $article['url'] }}">{{ $article['title'] }}</a></h2>
                                 <p class="page-blog-meta">{{ $article['author'] ?? data_get($pageCopy, 'blog.author_fallback') }} <span>{{ $article['published_at'] ?? '' }}</span></p>
-                                <a class="card-link" href="{{ $article['url'] }}" target="_blank" rel="noopener noreferrer">{{ data_get($pageCopy, 'blog.read') }} <svg class="icon"><use href="#icon-arrow"/></svg></a>
+                                <a class="card-link" href="{{ $article['url'] }}">{{ data_get($pageCopy, 'blog.read') }} <svg class="icon"><use href="#icon-arrow"/></svg></a>
                             </div>
                         </article>
                     @endforeach
                         </div>
                         <p class="page-blog-empty" data-blog-empty hidden>{{ data_get($pageCopy, 'blog.empty') }}</p>
+                        @endif
                     </div>
                 </div>
             </div>

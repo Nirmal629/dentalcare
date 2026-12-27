@@ -448,7 +448,7 @@
                                 <p class="guide-category">{{ $guide['category'] }}</p>
                                 <h3>{{ $guide['title'] }}</h3>
                                 <p>{{ $guide['description'] }}</p>
-                                <a class="card-link" href="{{ $guide['url'] }}" target="_blank" rel="noopener noreferrer" aria-label="{{ data_get($homeCopy, 'guides.read') }} {{ $guide['title'] }}">{{ data_get($homeCopy, 'guides.read') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
+                                <a class="card-link" href="{{ $guide['url'] }}" aria-label="{{ data_get($homeCopy, 'guides.read') }} {{ $guide['title'] }}">{{ data_get($homeCopy, 'guides.read') }} <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
                             </div>
                         </article>
                     @endforeach

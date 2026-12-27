@@ -47,3 +47,5 @@ PatientDirectoryTest covers duplicate and conflicting amounts, receipt access, c
 ## Visitor reviews — acceptance remaining, 2026-12-27
 
 No migration or provider integration required. Before production acceptance, exercise guest submission, admin approval/hide/reject, CSRF failures and mobile/desktop layouts in a browser. Validate MySQL concurrent identical posts and deployment rate-limiter configuration under load. Existing configured testimonials remain a public fallback when no database reviews are published. No browser automation tool was available for this task; no production deployment was performed.
+
+Blog readiness: local homepage/blog/detail routes and tenant guide editing pass focused tests and HTTP smoke checks. REQ-027 remains PARTIALLY IMPLEMENTED because article draft/review/publish history is not implemented. Complete that lifecycle and perform authenticated CMS browser UAT before claiming full blog workflow readiness. Live social providers remain blocked pending adapters and authorization.

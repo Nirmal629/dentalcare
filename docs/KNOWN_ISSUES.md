@@ -29,3 +29,6 @@ Periodic message queueing is currently a dry run. It creates outbox rows for opt
 ## Visitor reviews — known limits, 2026-12-27
 
 Browser/mobile UAT and real concurrent MySQL submissions remain unverified. Existing CMS/config testimonials remain the fallback if no approved/published database reviews exist. This workflow does not import or synchronize Google reviews. Guests submit website-wide reviews for organization-wide moderation; clinic-assigned staff cannot moderate these unassigned records. Basic rate limiting and a honeypot are present; advanced bot detection is not implemented.
+
+## Blog editorial limitations — 2026-12-27
+Local guide/article links and pages work, and staff can edit configured guide records in Website CMS → Homepage and articles. REQ-027 remains PARTIALLY IMPLEMENTED: the CMS does not provide the required Doctor draft → Super Admin review/approval → publish history workflow or dedicated article records. Website video publishing is separately managed under Workspace → Publishing; YouTube/Instagram outcomes are simulation-only. Authenticated editor browser UAT remains pending.

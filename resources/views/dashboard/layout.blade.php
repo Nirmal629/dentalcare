@@ -24,7 +24,6 @@
                 ['permission' => 'leads.view', 'label' => 'Lead queue', 'route' => 'organization.leads.index', 'active' => 'organization.leads.*'],
                 ['permission' => 'audit.view', 'label' => 'Security activity', 'route' => 'organization.access.audit', 'active' => 'organization.access.audit'],
                 ['permission' => 'integrations.manage', 'label' => 'Integrations', 'route' => 'organization.integrations.index', 'active' => 'organization.integrations.*'],
-                ['permission' => 'clinics.manage', 'label' => 'Publishing', 'route' => 'organization.publishing.index', 'active' => 'organization.publishing.*'],
                 ['permission' => 'clinics.manage', 'label' => 'CMS', 'route' => 'organization.content.index', 'active' => 'organization.content.*'],
                 ['permission' => 'clinics.manage', 'label' => 'Reviews', 'route' => 'organization.reviews.index', 'active' => 'organization.reviews.*'],
             ] as $item) {

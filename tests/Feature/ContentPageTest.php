@@ -81,4 +81,21 @@ class ContentPageTest extends TestCase
             ->assertSee('Get in touch with us.')
             ->assertSee('id="contact-form"', false);
     }
+    public function test_homepage_and_blog_guides_use_local_article_routes(): void
+    {
+        $home = $this->get('/')->assertOk();
+        $blog = $this->get('/blog/')->assertOk();
+
+        foreach (config('homepage.guides') as $guide) {
+            $url = route('blog.guides.show', ['slug' => $guide['slug']]);
+            $home->assertSee($url, false);
+            $blog->assertSee($url, false);
+
+            $this->get('/blog/'.$guide['slug'].'/')
+                ->assertOk()
+                ->assertSee($guide['title'])
+                ->assertDontSee('endocaredental.in');
+        }
+    }
+
 }

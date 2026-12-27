@@ -5,6 +5,7 @@
 @section('intro', 'Update your public website with simple forms. No code or storage paths required.')
 
 @section('content')
+    <p><a href="{{ route('organization.publishing.index', $organization->slug) }}">Manage video drafts, approvals and website publishing</a></p>
     <p><a href="{{ route('organization.reviews.index', $organization->slug) }}">Manage visitor reviews and approvals</a></p>
     @if (session('status'))
         <p role="status" class="form-success">{{ session('status') }}</p>
@@ -40,7 +41,7 @@
 
         <section id="cms-panel-home" class="cms-editor-panel" role="tabpanel" aria-labelledby="cms-tab-home" data-cms-panel="home">
             <div class="cms-section-heading">
-                <div><h2>Homepage</h2><p>Change the main banner, highlights, services, reviews, FAQs and other homepage sections.</p></div>
+                <div><h2>Homepage and articles</h2><p>Change the main banner, highlights, services, reviews, FAQs and published guide cards. Open a guide card to edit its local article content.</p></div>
             </div>
             @include('organization.partials.cms-dataset-editor', [
                 'datasetKey' => 'site.homepage',

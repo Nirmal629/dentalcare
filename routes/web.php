@@ -184,6 +184,7 @@ Route::get('/gallery/', [ContentPageController::class, 'gallery'])->name('galler
 Route::get('/locations/', [ContentPageController::class, 'locations'])->name('locations');
 Route::get('/location/{slug}/', [ContentPageController::class, 'location'])->name('location.show');
 Route::get('/blog/', [ContentPageController::class, 'blog'])->name('blog');
+Route::get('/blog/{slug}/', [ContentPageController::class, 'guide'])->where('slug', '[a-z0-9-]+')->name('blog.guides.show');
 Route::get('/blog/reels/{slug}', [ContentPageController::class, 'reel'])->name('reels.show');
 Route::get('/our-products/', \App\Http\Controllers\PublicProductController::class)->name('products.public');
 Route::get('/contact/', [ContentPageController::class, 'contact'])->name('contact');

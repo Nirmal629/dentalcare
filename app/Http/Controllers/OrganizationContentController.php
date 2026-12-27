@@ -146,12 +146,18 @@ class OrganizationContentController extends Controller
                     $schema,
                     $data['dataset_value'],
                 );
+                if ($datasetKey === 'site.homepage' && is_array($decoded['guides'] ?? null)) {
+                    $this->normalizeGuides($decoded['guides'], $errorKey);
+                }
             } else {
                 try {
                     $decoded = json_decode($data['body'] ?? '', true, 512, JSON_THROW_ON_ERROR);
                 } catch (JsonException) {
                     throw ValidationException::withMessages([$errorKey => 'Enter valid website content.']);
                 }
+            }
+            if ($datasetKey === 'site.homepage' && is_array($decoded['guides'] ?? null)) {
+                $this->normalizeGuides($decoded['guides'], $errorKey);
             }
             if (! is_array($decoded) || array_is_list($decoded)) {
                 throw ValidationException::withMessages([$errorKey => 'Website content must be an object.']);
@@ -257,7 +263,17 @@ class OrganizationContentController extends Controller
             'navigation' => config('site.navigation', []),
             'copy' => config('sitecopy', []),
         };
-        $this->assertCompatibleData($defaults, $value, $key, $errorKey);
+        $compatible = $defaults;
+        if ($key === 'site.homepage' && is_array($value['guides'] ?? null)) {
+            $compatible['guides'] = array_map(function (array $guide): array {
+                foreach (config('homepage.guides.0', []) as $field => $default) {
+                    $guide[$field] ??= $default;
+                }
+
+                return $guide;
+            }, $value['guides']);
+        }
+        $this->assertCompatibleData($compatible, $value, $key, $errorKey);
 
         if ($defaultKey === 'navigation') {
             $allowedRoutes = ['home', 'about', 'services', 'gallery', 'locations', 'blog', 'products.public', 'contact'];
@@ -278,6 +294,30 @@ class OrganizationContentController extends Controller
 
         $this->validateSafeUrls($value, $errorKey);
         $this->validateMediaReferences($value, $organization, $errorKey);
+    }
+
+    private function normalizeGuides(array &$guides, string $errorKey): void
+    {
+        $defaults = config('homepage.guides.0', []);
+        foreach ($guides as $index => $guide) {
+            if (! is_array($guide)) {
+                throw ValidationException::withMessages([$errorKey => "Guide {$index} must be an object."]);
+            }
+            foreach ($defaults as $field => $default) {
+                if (! array_key_exists($field, $guide)) {
+                    $guide[$field] = $default;
+                }
+            }
+            if (! is_string($guide['slug']) || ! preg_match('/^[a-z0-9-]+$/', $guide['slug'])) {
+                throw ValidationException::withMessages([$errorKey => "Guide {$index} needs a valid article slug."]);
+            }
+            $guide['url'] = route('blog.guides.show', $guide['slug']);
+            foreach (config('homepage.guides.0', []) as $field => $default) {
+                $guide[$field] ??= $default;
+            }
+            $guides[$index] = $guide;
+        }
+        $guides = array_values($guides);
     }
 
     private function normalizeDatasetShape(array $defaults, array $value): array
@@ -337,6 +377,7 @@ class OrganizationContentController extends Controller
                         }
                     }
                 }
+
                 continue;
             }
 
@@ -351,6 +392,7 @@ class OrganizationContentController extends Controller
         foreach ($data as $key => $value) {
             if (is_array($value)) {
                 $this->validateSafeUrls($value, $errorKey, (string) $key);
+
                 continue;
             }
 
@@ -370,6 +412,7 @@ class OrganizationContentController extends Controller
         foreach ($data as $key => $value) {
             if (is_array($value)) {
                 $this->validateMediaReferences($value, $organization, $errorKey, (string) $key);
+
                 continue;
             }
 

@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CmsReview;
+use App\Models\Organization;
+use App\Services\CmsResolver;
+use App\Services\WebsiteGuideResolver;
 use Illuminate\Contracts\View\View;
-use App\Models\Organization; use App\Models\CmsReview; use App\Services\CmsResolver;
 
 class HomeController extends Controller
 {
@@ -16,6 +19,7 @@ class HomeController extends Controller
             ? route('appointments.create', [$siteOrganization->slug, $appointmentClinics->first()->slug])
             : route('contact').'#appointment';
         $homepage = CmsResolver::merge(config('homepage', []), $resolved['site_data']['homepage'] ?? []);
+        $homepage['guides'] = app(WebsiteGuideResolver::class)->resolve($homepage['guides'] ?? []);
         $pages = CmsResolver::merge(config('pages', []), $resolved['site_data']['pages'] ?? []);
         $clinic = CmsResolver::merge(config('clinic', []), $resolved['site_data']['clinic'] ?? []);
         $navigation = CmsResolver::merge(config('site.navigation', []), $resolved['site_data']['navigation'] ?? []);

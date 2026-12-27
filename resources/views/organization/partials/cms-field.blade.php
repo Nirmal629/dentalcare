@@ -1,11 +1,15 @@
 @php
     $label = $label ?? ucwords(str_replace(['_', '-', '.'], ' ', (string) $key));
+    $label = is_string($label) ? $label : ucwords(str_replace(['_', '-', '.'], ' ', (string) $key));
     $id = 'cms-field-'.substr(sha1($name), 0, 12);
     $isObject = is_array($schema) && ! array_is_list($schema);
     $isList = is_array($schema) && array_is_list($schema);
     $isImage = preg_match('/(?:^|_)(?:image|photo|logo|favicon|icon_192|apple_touch_icon|shortcut_icon)(?:_|$)/i', (string) $key)
         && ! str_ends_with((string) $key, '_alt')
         && ! str_ends_with((string) $key, '_alt_text');
+    $isArticleList = (string) $key === 'guides' && ! empty($schema) && array_is_list($schema);
+    $isArticleField = in_array((string) $key, ['slug', 'body', 'read_time', 'author', 'published_at'], true)
+        || $isArticleList;
 @endphp
 
 @if ($isObject)
@@ -24,7 +28,7 @@
             @endforeach
         </div>
     @else
-        <details class="cms-object-section" @if ($depth === 1 && in_array((string) $key, ['seo', 'hero', 'about', 'clinic', 'contact'], true)) open @endif>
+        <details class="cms-object-section" @if ($depth === 1 && (in_array((string) $key, ['seo', 'hero', 'about', 'clinic', 'contact'], true) || $isArticleField)) open @endif>
             <summary>{{ $label }}</summary>
             <div class="cms-form-grid cms-object-fields">
                 @foreach ($schema as $childKey => $childSchema)
@@ -94,14 +98,14 @@
     </section>
 @else
     @php
-        $fieldValue = $value ?? '';
+        $fieldValue = is_array($value ?? null) ? '' : ($value ?? '');
         $fieldType = is_bool($schema) ? 'boolean' : (is_int($schema) || is_float($schema) ? 'number' : 'text');
-        $longText = in_array((string) $key, ['description', 'summary', 'answer', 'caption', 'body', 'paragraph'], true)
+        $longText = in_array((string) $key, ['description', 'summary', 'answer', 'caption', 'body', 'paragraph', 'url'], true)
             || str_ends_with((string) $key, '_description');
         $isUrl = preg_match('/(?:url|href)$/i', (string) $key);
     @endphp
     <div class="cms-field @if ($longText) cms-field-wide @endif">
-        <label for="{{ $id }}">{{ $label }}</label>
+        <label for="{{ $id }}">{{ is_string($label) ? $label : 'Article details' }}</label>
         @if ($isImage)
             @php
                 $currentMediaValue = $fieldValue === '' ? '' : (str_starts_with((string) $fieldValue, 'storage/') ? (string) $fieldValue : 'storage/'.ltrim((string) $fieldValue, '/'));
@@ -152,7 +156,11 @@
                 <option value="0" @selected(! (bool) $fieldValue)>Disabled</option>
             </select>
         @elseif ($isUrl)
-            <input id="{{ $id }}" type="url" name="{{ $name }}" value="{{ $fieldValue }}" maxlength="2000" placeholder="https://">
+            @if (str_starts_with((string) $fieldValue, '/'))
+                <input id="{{ $id }}" type="text" name="{{ $name }}" value="{{ $fieldValue }}" maxlength="2000" placeholder="/blog/my-guide/">
+            @else
+                <input id="{{ $id }}" type="url" name="{{ $name }}" value="{{ $fieldValue }}" maxlength="2000" placeholder="https://">
+            @endif
         @elseif ($fieldType === 'number')
             <input id="{{ $id }}" type="number" name="{{ $name }}" value="{{ $fieldValue }}" step="{{ is_int($schema) ? '1' : 'any' }}">
         @elseif (str_contains((string) $key, 'color') && preg_match('/^#[0-9a-f]{6}$/i', (string) $fieldValue))

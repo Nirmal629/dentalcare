@@ -43,3 +43,13 @@
 Resolved: there was no guest submission route/form, the admin UI only exposed Publish, and public cards always showed five stars/generic reviewer/Google styling. Added a pending submission workflow, explicit moderation controls, actual public name/rating/source, scoped moderation and status audit. Corrected the submission success URL to retain a slash before its fragment after focused testing exposed a redirect mismatch.
 Validation: 10 review tests / 67 assertions and 19 CMS/public-page tests / 172 assertions passed using isolated in-memory SQLite. Changed-file Pint, Blade cache and direct Vite build passed. npm run build failed with sandbox profile-directory EPERM; running the existing Vite entry directly succeeded.
 Open: browser UAT and MySQL concurrent-load verification. No browser tool is available; this is not accepted browser validation. No critical functional defect was found in the automated review workflows. Full-suite outcome recorded separately in docs/TEST_RESULTS.md.
+
+## `/blog` missing social tables — 2026-12-27
+
+Cause confirmed: local MySQL database `dental` had ten pending additive migrations, including `2026_12_27_000006_create_social_publishing_workflow`, while `ContentPageController@blog` queried both tables whenever a website organization was mapped. Applied all pending migrations with `php artisan migrate --no-interaction`, successful, batch 39. Follow-up migration status showed the social migration Ran and no pending migrations. No rollback/fresh/seed operation.
+
+Validation: route listing confirms the blog routes. ContentPageTest and Blade compile outcomes are appended below after execution. No browser tool is available; HTTP/browser verification on 127.0.0.1 remains pending. A post-migration Tinker probe was blocked by PsySH history write permissions; schema creation is established by the successful migration and status, not by that probe.
+
+## Local blog — 2026-12-27
+Resolved: public homepage and blog cards had legacy absolute endocaredental.in URLs, and article detail routes/content were absent. Added local slug routes and tenant-guide rendering, corrected existing `endocare` guide data through the targeted `cms:normalize-guides` command, and fixed the CMS guides array to render as an editable repeater. Missing social table guards remain in place for fresh schemas.
+Validation: focused CMS/content/social suite passed 24 tests / 246 assertions. Direct HTTP returned 200 for `/`, `/blog/`, and both configured guide detail routes. `php artisan view:cache`, changed-file Pint and `git diff --check` passed. No full suite or authenticated CMS browser UAT run. REQ-027 editorial draft/approval/history workflow remains partial; external video providers remain simulation-only.

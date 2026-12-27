@@ -146,3 +146,12 @@ COMPLETED: changed-file Pint, Blade cache, production Vite build. npm launcher f
 BLOCKED: browser UAT unavailable because this session has no browser automation tool; real MySQL concurrency unverified. Overall supplementary feature remains IMPLEMENTED BUT NOT VERIFIED pending browser acceptance. No further tranche started. Exact next step: browser-submit a synthetic visitor review, approve it in Reviews, verify public appearance, then hide/reject and check mobile/desktop layouts.
 
 Final regression checkpoint: php artisan test passed 131 tests / 1,082 assertions / 0 failures / 0 skips. Final focused rerun after the validation anchor and text wrapping refinements passed 10 tests / 69 assertions. Build, Blade compilation, formatting and diff checks passed. Browser UAT remains the exact next step; no further tranche began.
+
+## 2026-12-27 — restored local blog route
+
+Cause: ten additive Laravel migrations were pending in local MySQL; the last migration creates the social publishing tables queried by the blog list. Applied all ten pending migrations in batch 39. No destructive database commands were used. Verified the social migration is Ran and there are no pending migrations. `Invoke-WebRequest http://127.0.0.1:8000/blog`: HTTP 200, latest blog content rendered. `php artisan test --filter=ContentPageTest`: 5 passed / 94 assertions. Blade cache passed. No other known error in this local workflow.
+
+## Local blog repair — 2026-12-27
+COMPLETED: home and blog guide cards now point to local article routes, two article detail pages render locally, existing tenant guide records can be normalized with `cms:normalize-guides`, and the CMS homepage guides repeater renders editable title/body/author/date/slug/url fields. CMS dashboard links to Publishing for approved video management.
+VERIFIED: focused suite 24 passed / 246 assertions; direct HTTP returned 200 for homepage, blog and both local article routes; Blade cache passed; changed PHP formatting and diff check passed.
+PARTIALLY IMPLEMENTED: REQ-027 asks for Doctor drafts and Super Admin editorial approval/publication history. Current static tenant guide CMS has no dedicated editorial lifecycle or doctor-author RBAC; do not claim full REQ-027. External YouTube/Instagram publishing remains simulation-only. Authenticated CMS browser UAT is pending.
