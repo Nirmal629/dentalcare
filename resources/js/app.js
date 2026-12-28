@@ -410,9 +410,35 @@ document.querySelectorAll('[data-prescriptions]').forEach(list => {
 });
 const slotDate = document.querySelector('[data-slot-date]');
 const slotTime = document.querySelector('[data-slot-time]');
-if (slotDate && slotTime) slotDate.addEventListener('change', async () => {
-    slotTime.innerHTML = '<option value="">Loading available times…</option>';
-    try { const response = await fetch(slotDate.dataset.slotEndpoint + '?date=' + encodeURIComponent(slotDate.value), {headers:{Accept:'application/json'}}); const data = await response.json(); slotTime.innerHTML = data.slots?.length ? '<option value="">Choose a time</option>' + data.slots.map(slot => '<option value="'+slot+'">'+slot+'</option>').join('') : '<option value="">No times available</option>'; } catch { slotTime.innerHTML = '<option value="">Choose a time</option>'; }
-});
+const slotFeedback = document.querySelector('[data-slot-feedback]');
+const slotDoctor = document.querySelector('[data-slot-doctor]');
+if (slotDate && slotTime && slotFeedback && slotDoctor) {
+    let requestNumber = 0;
+    const loadSlots = async (selectedTime = '') => {
+        const currentRequest = ++requestNumber;
+        const date = slotDate.value;
+        slotFeedback.textContent = '';
+        const doctor = slotDoctor.value;
+        slotTime.replaceChildren(new Option(date && doctor ? 'Loading available times…' : 'Choose a doctor and date first', ''));
+        if (!date || !doctor) return;
+        try {
+            const response = await fetch(slotDate.dataset.slotEndpoint + '?date=' + encodeURIComponent(date) + '&doctor_user_id=' + encodeURIComponent(doctor), {headers: {Accept: 'application/json'}});
+            if (!response.ok) throw new Error('Slot request failed');
+            const data = await response.json();
+            if (!Array.isArray(data.slots) || data.slots.some(slot => typeof slot !== 'string' || !/^\d{2}:\d{2}$/.test(slot))) throw new Error('Invalid slot response');
+            if (currentRequest !== requestNumber) return;
+            slotTime.replaceChildren(new Option(data.slots.length ? 'Choose a time' : 'No times available', ''));
+            data.slots.forEach(slot => slotTime.add(new Option(slot, slot)));
+            if (data.slots.includes(selectedTime)) slotTime.value = selectedTime;
+        } catch {
+            if (currentRequest !== requestNumber) return;
+            slotTime.replaceChildren(new Option('Unable to load times', ''));
+            slotFeedback.textContent = 'Available times could not be loaded. Please choose the date again to retry.';
+        }
+    };
+    slotDate.addEventListener('change', () => loadSlots());
+    slotDoctor.addEventListener('change', () => loadSlots());
+    if (slotDate.value && slotDoctor.value) loadSlots(slotTime.dataset.selectedTime);
+}
 const calendar = document.querySelector('[data-calendar]');
 if (calendar) { let month = new Date(); const render = async () => { const start = new Date(month.getFullYear(),month.getMonth(),1).toISOString().slice(0,10); const end = new Date(month.getFullYear(),month.getMonth()+1,0).toISOString().slice(0,10); const events = await fetch(calendar.dataset.endpoint+'?start='+start+'&end='+end).then(r=>r.json()); const byDay = events.reduce((a,e)=>(a[e.start.slice(0,10)]??=[]).push(e)&&a,{}); calendar.innerHTML=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(day=>'<div class="calendar-weekday">'+day+'</div>').join(''); const offset=new Date(month.getFullYear(),month.getMonth(),1).getDay(); for(let i=0;i<offset;i++)calendar.insertAdjacentHTML('beforeend','<div class="calendar-day calendar-empty"></div>'); for(let d=1;d<=new Date(month.getFullYear(),month.getMonth()+1,0).getDate();d++){const key=month.getFullYear()+'-'+String(month.getMonth()+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'); const cell=document.createElement('div');cell.className='calendar-day';cell.innerHTML='<b>'+d+'</b>'+(byDay[key]||[]).map(e=>'<span class="'+e.className+'">'+e.title+'</span>').join('');calendar.append(cell)} document.querySelector('[data-calendar-title]').textContent=month.toLocaleString(undefined,{month:'long',year:'numeric'});}; document.querySelector('[data-calendar-prev]')?.addEventListener('click',()=>{month.setMonth(month.getMonth()-1);render()});document.querySelector('[data-calendar-next]')?.addEventListener('click',()=>{month.setMonth(month.getMonth()+1);render()});render(); }

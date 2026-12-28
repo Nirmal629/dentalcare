@@ -384,6 +384,7 @@ class PatientDirectoryTest extends TestCase
         $doctorRole->permissions()->attach($consultPermission->id);
         $doctor = User::factory()->create();
         $organization->users()->attach($doctor, ['role_id' => $doctorRole->id, 'clinic_id' => $clinic->id, 'is_active' => true]);
+        \App\Models\DoctorAvailability::create(['organization_id' => $organization->id, 'clinic_id' => $clinic->id, 'doctor_user_id' => $doctor->id, 'weekday' => now()->addDay()->dayOfWeek, 'starts_at' => '09:00', 'ends_at' => '17:00']);
         return [$organization, $clinic, $staff, $doctor];
     }
 
@@ -406,7 +407,7 @@ class PatientDirectoryTest extends TestCase
             'organization_id' => $organization->id, 'clinic_id' => $clinic->id,
             'reference' => sprintf('AR-SYNTH%08d', $number), 'patient_name' => 'Synthetic Patient',
             'patient_phone' => '+919999999999', 'patient_email' => 'patient@example.test',
-            'preferred_date' => today(), 'preferred_time' => '10:30', 'status' => 'pending', 'contact_consent_at' => now(),
+            'preferred_date' => today()->addDay(), 'preferred_time' => '10:30', 'status' => 'pending', 'contact_consent_at' => now(),
         ], $overrides));
     }
 }

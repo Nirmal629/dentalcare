@@ -9,7 +9,10 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\DoctorAvailability;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Notifications\Events\NotificationSending;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use App\Notifications\PatientCheckedIn;
 use Tests\TestCase;
@@ -41,27 +44,59 @@ class AppointmentRequestTest extends TestCase
 
     public function test_public_booking_rejects_a_held_clinic_time_slot(): void
     {
-        [$organization, $clinic] = $this->setupTenant();
+        [$organization, $clinic, , $doctor] = $this->setupTenant();
         $payload = [
             'patient_name' => 'First Patient', 'patient_phone' => '1234567890',
             'preferred_date' => now()->addDays(2)->toDateString(), 'preferred_time' => '11:00',
-            'contact_consent' => 'yes',
+            'contact_consent' => 'yes', 'doctor_user_id' => $doctor->id,
         ];
-        $this->post(route('appointments.store', [$organization->slug, $clinic->slug]), $payload)->assertRedirect();
+        $this->schedule($organization, $clinic, $doctor, $payload['preferred_date']);
+        $this->post(route('appointments.store', [$organization->slug, $clinic->slug]), $payload)->assertSessionHasNoErrors();
         $this->post(route('appointments.store', [$organization->slug, $clinic->slug]), array_merge($payload, ['patient_name' => 'Second Patient']))
             ->assertSessionHasErrors('preferred_time');
+        $this->post(route('appointments.store', [$organization->slug, $clinic->slug]), array_merge($payload, ['preferred_date' => \Carbon\CarbonImmutable::parse($payload['preferred_date'])->format('m/d/Y')]))
+            ->assertSessionHasErrors('preferred_time');
         $this->assertDatabaseCount('appointment_requests', 1);
+    }
+
+    public function test_doctor_capacity_overlaps_across_clinics_and_preserves_legacy_holds(): void
+    {
+        [$organization, $clinic, , $doctor] = $this->setupTenant();
+        $clinic->update(['settings' => ['booking_timezone' => 'UTC']]);
+        $otherClinic = $organization->clinics()->create(['name' => 'Other Clinic', 'slug' => 'other-clinic', 'settings' => ['booking_timezone' => 'Asia/Kolkata']]);
+        $organization->users()->updateExistingPivot($doctor->id, ['clinic_id' => null]);
+        $roleId = $organization->users()->whereKey($doctor->id)->firstOrFail()->pivot->role_id;
+        $otherDoctor = User::factory()->create();
+        $organization->users()->attach($otherDoctor, ['role_id' => $roleId, 'clinic_id' => $clinic->id, 'is_active' => true]);
+        $date = now()->addDays(3)->toDateString();
+        $this->schedule($organization, $clinic, $doctor, $date);
+        $this->schedule($organization, $clinic, $otherDoctor, $date);
+        DoctorAvailability::create(['organization_id' => $organization->id, 'clinic_id' => $otherClinic->id, 'doctor_user_id' => $doctor->id, 'weekday' => \Carbon\CarbonImmutable::parse($date)->dayOfWeek, 'starts_at' => '14:15', 'ends_at' => '16:15']);
+        $payload = ['patient_name' => 'Synthetic', 'patient_phone' => '1234567890', 'preferred_date' => $date, 'preferred_time' => '09:00', 'contact_consent' => 'yes', 'doctor_user_id' => $doctor->id];
+        $this->post(route('appointments.store', [$organization->slug, $clinic->slug]), $payload)->assertSessionHasNoErrors();
+        $slots = $this->getJson(route('appointments.slots', [$organization->slug, $otherClinic->slug, 'date' => $date, 'doctor_user_id' => $doctor->id]))->assertOk()->json('slots');
+        $this->assertNotContains('14:15', $slots);
+        $this->assertNotContains('14:45', $slots);
+        $this->assertContains('15:15', $slots);
+        $payload['doctor_user_id'] = $otherDoctor->id;
+        $this->post(route('appointments.store', [$organization->slug, $clinic->slug]), $payload)->assertSessionHasNoErrors();
+        $legacy = AppointmentRequest::create(['organization_id' => $organization->id, 'clinic_id' => $clinic->id, 'reference' => 'AR-LEGACY-HOLD', 'patient_name' => 'Synthetic', 'patient_phone' => '1234567890', 'preferred_date' => $date, 'preferred_time' => '10:15', 'status' => 'pending', 'contact_consent_at' => now()]);
+        $payload['preferred_time'] = '10:00';
+        $this->post(route('appointments.store', [$organization->slug, $clinic->slug]), $payload)->assertSessionHasErrors('preferred_time');
+        $legacy->update(['status' => 'cancelled']);
+        $this->post(route('appointments.store', [$organization->slug, $clinic->slug]), $payload)->assertSessionHasNoErrors();
     }
 
     public function test_doctor_cannot_be_assigned_to_two_confirmed_visits_at_same_time(): void
     {
         [$organization, $clinic, $staff, $doctor] = $this->setupTenant();
-        $base = ['patient_name' => 'Patient', 'patient_phone' => '1234567890', 'preferred_date' => now()->addDays(3)->toDateString(), 'preferred_time' => '12:00', 'contact_consent' => 'yes'];
-        $this->post(route('appointments.store', [$organization->slug, $clinic->slug]), $base);
+        $base = ['patient_name' => 'Patient', 'patient_phone' => '1234567890', 'preferred_date' => now()->addDays(3)->toDateString(), 'preferred_time' => '12:00', 'contact_consent' => 'yes', 'doctor_user_id' => $doctor->id];
+        $this->schedule($organization, $clinic, $doctor, $base['preferred_date']);
+        $this->post(route('appointments.store', [$organization->slug, $clinic->slug]), $base)->assertSessionHasNoErrors();
         $first = AppointmentRequest::firstOrFail();
-        $this->actingAs($staff)->put(route('organization.appointments.update', [$organization->slug, $first->id]), ['status' => 'confirmed', 'doctor_user_id' => $doctor->id]);
+        $this->actingAs($staff)->put(route('organization.appointments.update', [$organization->slug, $first->id]), ['status' => 'confirmed', 'doctor_user_id' => $doctor->id])->assertSessionHasNoErrors();
         $second = AppointmentRequest::create(['organization_id' => $organization->id, 'clinic_id' => $clinic->id, 'reference' => 'AR-SECOND', 'patient_name' => 'Second', 'patient_phone' => '1234567890', 'preferred_date' => $base['preferred_date'], 'preferred_time' => $base['preferred_time'], 'status' => 'pending', 'contact_consent_at' => now()]);
-        $this->actingAs($staff)->put(route('organization.appointments.update', [$organization->slug, $second->id]), ['status' => 'confirmed', 'doctor_user_id' => $doctor->id])->assertStatus(422);
+        $this->actingAs($staff)->put(route('organization.appointments.update', [$organization->slug, $second->id]), ['status' => 'confirmed', 'doctor_user_id' => $doctor->id])->assertSessionHasErrors('doctor_user_id');
         $this->assertSame('pending', $second->fresh()->status);
     }
 
@@ -71,7 +106,7 @@ class AppointmentRequestTest extends TestCase
         $date = now()->next('Monday')->toDateString();
         DoctorAvailability::create(['organization_id' => $organization->id, 'clinic_id' => $clinic->id, 'doctor_user_id' => $doctor->id, 'weekday' => 1, 'starts_at' => '09:00', 'ends_at' => '17:00']);
         $booking = AppointmentRequest::create(['organization_id' => $organization->id, 'clinic_id' => $clinic->id, 'reference' => 'AR-SCHEDULE', 'patient_name' => 'Scheduled Patient', 'patient_phone' => '1234567890', 'preferred_date' => $date, 'preferred_time' => '18:00', 'status' => 'pending', 'contact_consent_at' => now()]);
-        $this->actingAs($staff)->put(route('organization.appointments.update', [$organization->slug, $booking->id]), ['status' => 'confirmed', 'doctor_user_id' => $doctor->id])->assertStatus(422);
+        $this->actingAs($staff)->put(route('organization.appointments.update', [$organization->slug, $booking->id]), ['status' => 'confirmed', 'doctor_user_id' => $doctor->id])->assertSessionHasErrors('doctor_user_id');
         $this->assertSame('pending', $booking->fresh()->status);
     }
 
@@ -81,10 +116,10 @@ class AppointmentRequestTest extends TestCase
         $date = now()->next('Monday')->toDateString();
         DoctorAvailability::create(['organization_id'=>$organization->id,'clinic_id'=>$clinic->id,'doctor_user_id'=>$doctor->id,'weekday'=>1,'starts_at'=>'09:00','ends_at'=>'10:30']);
         AppointmentRequest::create(['organization_id'=>$organization->id,'clinic_id'=>$clinic->id,'reference'=>'AR-HELD','patient_name'=>'Held','patient_phone'=>'1234567890','preferred_date'=>$date,'preferred_time'=>'09:30','status'=>'pending','contact_consent_at'=>now()]);
-        $response = $this->getJson(route('appointments.slots', [$organization->slug, $clinic->slug, 'date'=>$date]))->assertOk();
+        $response = $this->getJson(route('appointments.slots', [$organization->slug, $clinic->slug, 'date'=>$date, 'doctor_user_id'=>$doctor->id]))->assertOk();
         $this->assertSame(['09:00','10:00'], $response->json('slots'));
         \App\Models\ClinicClosure::create(['organization_id'=>$organization->id,'clinic_id'=>$clinic->id,'closed_on'=>$date,'reason'=>'Holiday']);
-        $this->getJson(route('appointments.slots', [$organization->slug, $clinic->slug, 'date'=>$date]))->assertJson(['slots'=>[]]);
+        $this->getJson(route('appointments.slots', [$organization->slug, $clinic->slug, 'date'=>$date, 'doctor_user_id'=>$doctor->id]))->assertJson(['slots'=>[]]);
     }
 
     public function test_calendar_event_feed_contains_doctor_windows_and_booked_status_without_patient_name(): void
@@ -103,17 +138,18 @@ class AppointmentRequestTest extends TestCase
     {
         [$organization, $clinic, $staff, $doctor] = $this->setupTenant();
         $url = route('appointments.store', [$organization->slug, $clinic->slug]);
+        $this->schedule($organization, $clinic, $doctor, now()->addDays(2)->toDateString());
         $this->post($url, [
             'patient_name' => 'Synthetic Patient', 'patient_phone' => '+919999999999',
             'patient_email' => 'patient@example.test', 'service_key' => 'preventive-dentistry',
-            'preferred_date' => now()->addDays(2)->toDateString(), 'preferred_time' => '11:00', 'contact_consent' => 'yes',
-        ])->assertRedirect();
+            'preferred_date' => now()->addDays(2)->toDateString(), 'preferred_time' => '11:00', 'contact_consent' => 'yes', 'doctor_user_id' => $doctor->id,
+        ])->assertSessionHasNoErrors();
         $booking = AppointmentRequest::firstOrFail();
         $this->assertSame('pending', $booking->status);
         $this->assertNotNull($booking->contact_consent_at);
         $this->get(route('appointments.requested', [$organization->slug, $clinic->slug, $booking->reference]))->assertOk()->assertSee('not confirmed yet');
 
-        $this->actingAs($staff)->put(route('organization.appointments.update', [$organization->slug, $booking->id]), ['status' => 'confirmed', 'doctor_user_id' => $doctor->id])->assertRedirect();
+        $this->actingAs($staff)->put(route('organization.appointments.update', [$organization->slug, $booking->id]), ['status' => 'confirmed', 'doctor_user_id' => $doctor->id])->assertSessionHasNoErrors();
         $this->assertDatabaseHas('appointment_requests', ['id' => $booking->id, 'status' => 'confirmed', 'handled_by' => $staff->id, 'doctor_user_id' => $doctor->id]);
         $this->assertDatabaseHas('security_audit_logs', ['action' => 'appointment_request.confirmed']);
     }
@@ -136,7 +172,7 @@ class AppointmentRequestTest extends TestCase
         $booking = AppointmentRequest::create([
             'organization_id' => $organization->id, 'clinic_id' => $clinic->id, 'reference' => 'AR-SYNTHETIC01',
             'patient_name' => 'Synthetic Patient', 'patient_phone' => '1234567890', 'preferred_date' => now()->addDay(),
-            'preferred_time' => '10:00', 'status' => 'confirmed', 'contact_consent_at' => now(),
+            'preferred_time' => '10:00', 'status' => 'present', 'contact_consent_at' => now(),
         ]);
         $this->actingAs($staff)->put(route('organization.appointments.update', [$organization->slug, $booking->id]), ['status' => 'cancelled'])->assertStatus(409);
         $this->put(route('organization.appointments.update', [$other->slug, $booking->id]), ['status' => 'cancelled'])->assertNotFound();
@@ -202,7 +238,7 @@ class AppointmentRequestTest extends TestCase
 
         $this->actingAs($staff)->put(route('organization.appointments.update', [$organization->slug, $booking->id]), [
             'status' => 'confirmed', 'doctor_user_id' => $doctor->id,
-        ])->assertUnprocessable();
+        ])->assertSessionHasErrors('doctor_user_id');
         $this->assertDatabaseHas('appointment_requests', ['id' => $booking->id, 'status' => 'pending', 'doctor_user_id' => null]);
     }
 
@@ -221,10 +257,18 @@ class AppointmentRequestTest extends TestCase
 
         $this->actingAs($doctor)->get(route('doctor.consultations.edit', [$organization->slug, $booking->id]))->assertOk()->assertSee('Patient consultation');
         $followUpDate = now()->addWeeks(4)->toDateString();
+        $this->schedule($organization, $clinic, $doctor, $followUpDate);
         $this->post(route('doctor.consultations.store', [$organization->slug, $booking->id]), [
             'diagnosis' => 'Synthetic diagnosis', 'follow_up_date' => $followUpDate, 'follow_up_time' => '10:30',
         ])->assertSessionHasErrors('follow_up_consent');
         $this->assertDatabaseCount('consultations', 0);
+        $conflict = AppointmentRequest::create(['organization_id' => $organization->id, 'clinic_id' => $clinic->id, 'doctor_user_id' => $doctor->id, 'reference' => 'AR-FOLLOWUP-CONFLICT', 'patient_name' => 'Synthetic', 'patient_phone' => '1234567890', 'preferred_date' => $followUpDate, 'preferred_time' => '10:15', 'status' => 'pending', 'contact_consent_at' => now()]);
+        $this->post(route('doctor.consultations.store', [$organization->slug, $booking->id]), [
+            'diagnosis' => 'Synthetic diagnosis', 'follow_up_date' => $followUpDate, 'follow_up_time' => '10:30', 'follow_up_consent' => 'yes',
+        ])->assertSessionHasErrors('follow_up_time');
+        $this->assertDatabaseCount('consultations', 0);
+        $this->assertSame('present', $booking->fresh()->status);
+        $conflict->update(['status' => 'cancelled']);
         $this->post(route('doctor.consultations.store', [$organization->slug, $booking->id]), [
             'diagnosis' => 'Synthetic diagnosis', 'recommendations' => 'Synthetic care plan', 'medicines' => 'Synthetic medication',
             'follow_up_date' => $followUpDate, 'follow_up_time' => '10:30', 'follow_up_consent' => 'yes',
@@ -246,8 +290,8 @@ class AppointmentRequestTest extends TestCase
         $this->post(route('doctor.consultations.store', [$organization->slug, $booking->id]), [
             'diagnosis' => 'Updated synthetic diagnosis', 'follow_up_date' => $followUpDate,
             'follow_up_time' => '10:30', 'follow_up_consent' => 'yes',
-        ])->assertRedirect();
-        $this->assertDatabaseCount('appointment_requests', 2);
+        ])->assertSessionHasNoErrors();
+        $this->assertSame(1, AppointmentRequest::where('parent_appointment_request_id', $booking->id)->count());
         $this->actingAs($staff)->put(route('organization.appointments.update', [$organization->slug, $followUp->id]), [
             'status' => 'confirmed', 'doctor_user_id' => $doctor->id,
         ])->assertRedirect();
@@ -262,6 +306,142 @@ class AppointmentRequestTest extends TestCase
         $this->actingAs($otherDoctor)->get(route('doctor.consultations.edit', [$organization->slug, $booking->id]))->assertNotFound();
         $this->post(route('doctor.consultations.store', [$organization->slug, $booking->id]), ['diagnosis' => 'Unauthorized overwrite'])->assertNotFound();
         $this->assertDatabaseHas('consultations', ['appointment_request_id' => $booking->id, 'diagnosis' => 'Final synthetic diagnosis']);
+    }
+
+    public function test_booking_revalidates_schedule_closure_and_membership(): void
+    {
+        [$organization, $clinic, $staff, $doctor] = $this->setupTenant();
+        $date = now()->addDays(2)->toDateString();
+        $this->schedule($organization, $clinic, $doctor, $date);
+        $url = route('appointments.store', [$organization->slug, $clinic->slug]);
+        $payload = ['patient_name' => 'Synthetic Patient', 'patient_phone' => '1234567890', 'preferred_date' => $date, 'preferred_time' => '11:15', 'contact_consent' => 'yes', 'doctor_user_id' => $doctor->id];
+        $this->post($url, $payload)->assertSessionHasErrors('preferred_time');
+        $payload['preferred_time'] = '11:00';
+        $closure = \App\Models\ClinicClosure::create(['organization_id' => $organization->id, 'clinic_id' => $clinic->id, 'closed_on' => $date]);
+        $this->post($url, $payload)->assertSessionHasErrors('preferred_time');
+        $closure->delete();
+        $organization->users()->updateExistingPivot($doctor->id, ['is_active' => false]);
+        $this->getJson(route('appointments.slots', [$organization->slug, $clinic->slug, 'date' => $date, 'doctor_user_id' => $doctor->id]))->assertJson(['slots' => []]);
+        $this->post($url, $payload)->assertSessionHasErrors('preferred_time');
+        $this->assertDatabaseCount('appointment_requests', 0);
+    }
+
+    public function test_clinic_schedule_uses_the_organizations_doctor_role_and_rejects_other_staff(): void
+    {
+        $other = Organization::create(['name' => 'Other Group', 'slug' => 'other-group']);
+        Role::create(['organization_id' => $other->id, 'name' => 'Doctor', 'key' => 'doctor']);
+        [$organization, $clinic, $staff, $doctor] = $this->setupTenant();
+        $role = Role::create(['organization_id' => $organization->id, 'name' => 'Super Admin', 'key' => 'super-admin']);
+        $permission = Permission::firstOrCreate(['key' => 'clinics.manage'], ['description' => 'Manage clinics']);
+        $role->permissions()->attach($permission->id);
+        $admin = User::factory()->create();
+        $organization->users()->attach($admin, ['role_id' => $role->id, 'clinic_id' => null, 'is_active' => true]);
+        $this->actingAs($admin)->get(route('organization.clinics.index', $organization->slug))->assertOk()->assertSee($doctor->name);
+        $url = route('organization.clinics.availability', $organization->slug);
+        $data = ['clinic_id' => $clinic->id, 'doctor_user_id' => $staff->id, 'weekday' => 1, 'starts_at' => '09:00', 'ends_at' => '10:00'];
+        $this->post($url, $data)->assertSessionHasErrors('doctor_user_id');
+        $this->assertDatabaseCount('doctor_availability', 0);
+        $data['doctor_user_id'] = $doctor->id;
+        $this->post($url, $data)->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('doctor_availability', ['organization_id' => $organization->id, 'clinic_id' => $clinic->id, 'doctor_user_id' => $doctor->id]);
+    }
+
+    public function test_today_slots_exclude_times_that_have_already_started(): void
+    {
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2030-01-02 10:15:00'));
+        [$organization, $clinic, , $doctor] = $this->setupTenant();
+        $date = now()->toDateString();
+        $this->schedule($organization, $clinic, $doctor, $date);
+        $slots = $this->getJson(route('appointments.slots', [$organization->slug, $clinic->slug, 'date' => $date, 'doctor_user_id' => $doctor->id]))->assertOk()->json('slots');
+        $this->assertNotContains('10:00', $slots);
+        $this->assertContains('10:30', $slots);
+        $this->post(route('appointments.store', [$organization->slug, $clinic->slug]), [
+            'patient_name' => 'Synthetic', 'patient_phone' => '1234567890', 'preferred_date' => $date,
+            'preferred_time' => '10:00', 'contact_consent' => 'yes', 'doctor_user_id' => $doctor->id,
+        ])->assertSessionHasErrors('preferred_time');
+    }
+
+    public function test_confirmation_rechecks_closure_and_requires_a_full_scheduled_slot(): void
+    {
+        [$organization, $clinic, $staff, $doctor] = $this->setupTenant();
+        $date = now()->addDays(2)->toDateString();
+        $booking = AppointmentRequest::create(['organization_id' => $organization->id, 'clinic_id' => $clinic->id, 'reference' => 'AR-RECHECK', 'patient_name' => 'Synthetic', 'patient_phone' => '1234567890', 'preferred_date' => $date, 'preferred_time' => '11:00', 'status' => 'pending', 'contact_consent_at' => now()]);
+        $url = route('organization.appointments.update', [$organization->slug, $booking->id]);
+        $payload = ['status' => 'confirmed', 'doctor_user_id' => $doctor->id];
+        $this->actingAs($staff)->put($url, $payload)->assertSessionHasErrors('doctor_user_id');
+        $this->schedule($organization, $clinic, $doctor, $date);
+        $schedule = DoctorAvailability::firstOrFail();
+        $schedule->update(['ends_at' => '11:15']);
+        $this->put($url, $payload)->assertSessionHasErrors('doctor_user_id');
+        $schedule->update(['ends_at' => '17:00']);
+        $closure = \App\Models\ClinicClosure::create(['organization_id' => $organization->id, 'clinic_id' => $clinic->id, 'closed_on' => $date]);
+        $this->put($url, $payload)->assertSessionHasErrors('doctor_user_id');
+        $this->assertSame('pending', $booking->fresh()->status);
+        $closure->delete();
+        $this->put($url, $payload)->assertSessionHasNoErrors();
+        $this->assertSame('confirmed', $booking->fresh()->status);
+    }
+
+    public function test_checkin_notification_failure_rolls_back_and_retry_creates_one_notification(): void
+    {
+        [$organization, $clinic, $staff, $doctor] = $this->setupTenant();
+        $booking = AppointmentRequest::create(['organization_id' => $organization->id, 'clinic_id' => $clinic->id, 'doctor_user_id' => $doctor->id, 'reference' => 'AR-RETRY', 'patient_name' => 'Synthetic', 'patient_phone' => '1234567890', 'preferred_date' => now()->toDateString(), 'preferred_time' => '10:00', 'status' => 'confirmed', 'contact_consent_at' => now()]);
+        $url = route('frontdesk.appointments.checkin', [$organization->slug, $booking->id]);
+        Event::listen(NotificationSending::class, function () {
+            throw new QueryException('sqlite', 'synthetic notification failure', [], new \PDOException('synthetic failure'));
+        });
+        $this->actingAs($staff)->post($url)->assertSessionHasErrors('check_in');
+        $this->assertSame('confirmed', $booking->fresh()->status);
+        $this->assertDatabaseCount('notifications', 0);
+        $this->assertDatabaseMissing('security_audit_logs', ['action' => 'appointment.patient_checked_in', 'subject_id' => (string) $booking->id]);
+        Event::forget(NotificationSending::class);
+        $this->post($url)->assertSessionHasNoErrors();
+        $this->assertSame('present', $booking->fresh()->status);
+        $this->assertDatabaseCount('notifications', 1);
+        $this->assertDatabaseHas('security_audit_logs', ['action' => 'appointment.patient_checked_in', 'subject_id' => (string) $booking->id]);
+        $this->post($url)->assertConflict();
+        $this->assertDatabaseCount('notifications', 1);
+    }
+
+    public function test_checkin_rejects_future_dates_and_accepts_overdue_in_clinic_timezone(): void
+    {
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2030-01-02 18:31:00', 'UTC'));
+        [$organization, $clinic, $staff, $doctor] = $this->setupTenant();
+        $clinic->update(['settings' => ['booking_timezone' => 'Asia/Kolkata']]);
+        Notification::fake();
+        $booking = AppointmentRequest::create(['organization_id' => $organization->id, 'clinic_id' => $clinic->id, 'doctor_user_id' => $doctor->id, 'reference' => 'AR-ARRIVAL-POLICY', 'patient_name' => 'Synthetic', 'patient_phone' => '1234567890', 'preferred_date' => '2030-01-04', 'preferred_time' => '10:00', 'status' => 'confirmed', 'contact_consent_at' => now()]);
+        $url = route('frontdesk.appointments.checkin', [$organization->slug, $booking->id]);
+        $this->actingAs($staff)->post($url)->assertSessionHasErrors('check_in');
+        $this->assertSame('confirmed', $booking->fresh()->status);
+        Notification::assertNothingSent();
+        $booking->update(['preferred_date' => '2030-01-02']);
+        $this->post($url)->assertSessionHasNoErrors();
+        $this->assertSame('present', $booking->fresh()->status);
+        Notification::assertSentTo($doctor, PatientCheckedIn::class);
+    }
+
+    public function test_staff_can_cancel_confirmed_or_mark_no_show_only_after_start(): void
+    {
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2030-01-02 10:00:00', 'UTC'));
+        [$organization, $clinic, $staff, $doctor] = $this->setupTenant();
+        $booking = AppointmentRequest::create(['organization_id' => $organization->id, 'clinic_id' => $clinic->id, 'doctor_user_id' => $doctor->id, 'reference' => 'AR-NOSHOW-POLICY', 'patient_name' => 'Synthetic', 'patient_phone' => '1234567890', 'preferred_date' => '2030-01-02', 'preferred_time' => '10:00', 'status' => 'confirmed', 'confirmed_at' => now(), 'contact_consent_at' => now()]);
+        $url = route('organization.appointments.update', [$organization->slug, $booking->id]);
+        $this->actingAs($staff)->put($url, ['status' => 'no_show'])->assertSessionHasErrors('status');
+        $this->assertSame('confirmed', $booking->fresh()->status);
+        $this->travel(1)->seconds();
+        $this->put($url, ['status' => 'no_show'])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('appointment_requests', ['id' => $booking->id, 'status' => 'no_show', 'doctor_user_id' => $doctor->id]);
+        $this->assertDatabaseHas('security_audit_logs', ['action' => 'appointment_request.no_show', 'subject_id' => (string) $booking->id]);
+        $this->put($url, ['status' => 'cancelled'])->assertConflict();
+        $second = AppointmentRequest::create(['organization_id' => $organization->id, 'clinic_id' => $clinic->id, 'doctor_user_id' => $doctor->id, 'reference' => 'AR-CANCEL-POLICY', 'patient_name' => 'Synthetic', 'patient_phone' => '1234567890', 'preferred_date' => '2030-01-03', 'preferred_time' => '10:00', 'status' => 'confirmed', 'confirmed_at' => now(), 'contact_consent_at' => now()]);
+        $this->put(route('organization.appointments.update', [$organization->slug, $second->id]), ['status' => 'cancelled'])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('appointment_requests', ['id' => $second->id, 'status' => 'cancelled', 'doctor_user_id' => $doctor->id]);
+        $this->assertNotNull($second->fresh()->confirmed_at);
+    }
+
+    private function schedule(Organization $organization, $clinic, User $doctor, string $date): void
+    {
+        DoctorAvailability::create(['organization_id' => $organization->id, 'clinic_id' => $clinic->id, 'doctor_user_id' => $doctor->id, 'weekday' => \Carbon\CarbonImmutable::parse($date)->dayOfWeek, 'starts_at' => '09:00', 'ends_at' => '17:00']);
     }
 
     private function setupTenant(): array

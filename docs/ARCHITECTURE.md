@@ -1,5 +1,9 @@
 # Architecture Assessment — Tranche 01
 
+## Booking update — 2026-12-28
+
+The original assessment below is historical. `BookingSlots` serves and revalidates per-doctor 30-minute availability, including pending and overlapping cross-clinic holds; unassigned legacy holds block the same clinic conservatively. Public creation, confirmation, schedule/closure changes and follow-up mutations acquire the organization row, then the clinic row before appointment writes; confirmation requires a current active doctor schedule. Membership and role-permission writers also acquire the organization lock. Check-in commits the database notification and audit atomically; storage errors show retry guidance. InnoDB tests establish targeted public-booking and synthetic doctor-deactivation-before-booking behavior, not comprehensive membership/follow-up race proof.
+
 ## Current stack
 
 - Laravel Framework 12.78.0, PHP 8.2.12, Composer 2.10.2.

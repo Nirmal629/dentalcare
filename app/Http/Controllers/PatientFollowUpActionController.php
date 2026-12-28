@@ -5,9 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\AppointmentRequest;
 use App\Models\Organization;
 use App\Models\SecurityAuditLog;
+use App\Services\BookingSlots;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class PatientFollowUpActionController extends Controller
@@ -22,6 +25,8 @@ class PatientFollowUpActionController extends Controller
     public function cancel(Request $request, Organization $organization, AppointmentRequest $appointmentRequest): RedirectResponse
     {
         DB::transaction(function () use ($request, $organization, $appointmentRequest): void {
+            Organization::whereKey($organization->id)->lockForUpdate()->firstOrFail();
+            $organization->clinics()->lockForUpdate()->findOrFail($appointmentRequest->clinic_id);
             $locked = AppointmentRequest::whereKey($appointmentRequest->id)->lockForUpdate()->firstOrFail();
             $this->authorizeLink($request, $organization, $locked);
             $locked->update(['status' => 'cancelled', 'reminder_action' => 'cancelled', 'reminder_action_at' => now()]);
@@ -31,18 +36,25 @@ class PatientFollowUpActionController extends Controller
         return redirect()->route('appointments.followups.result')->with('followup_organization_id', $organization->id)->with('followup_result', 'Your follow-up request was cancelled.');
     }
 
-    public function reschedule(Request $request, Organization $organization, AppointmentRequest $appointmentRequest): RedirectResponse
+    public function reschedule(Request $request, Organization $organization, AppointmentRequest $appointmentRequest, BookingSlots $slots): RedirectResponse
     {
         $data = $request->validate([
             'preferred_date' => ['required', 'date', 'after_or_equal:today', 'before_or_equal:+12 months'],
             'preferred_time' => ['required', 'date_format:H:i'],
         ]);
+        $data['preferred_date'] = CarbonImmutable::parse($data['preferred_date'])->toDateString();
 
-        DB::transaction(function () use ($request, $organization, $appointmentRequest, $data): void {
+        DB::transaction(function () use ($request, $organization, $appointmentRequest, $data, $slots): void {
+            Organization::whereKey($organization->id)->lockForUpdate()->firstOrFail();
+            $clinic = $organization->clinics()->lockForUpdate()->findOrFail($appointmentRequest->clinic_id);
             $locked = AppointmentRequest::whereKey($appointmentRequest->id)->lockForUpdate()->firstOrFail();
             $this->authorizeLink($request, $organization, $locked);
-            $collision = AppointmentRequest::where('organization_id', $organization->id)->where('clinic_id', $locked->clinic_id)->where('doctor_user_id', $locked->doctor_user_id)->whereDate('preferred_date', $data['preferred_date'])->where('preferred_time', $data['preferred_time'])->whereIn('status', ['confirmed', 'present'])->where('id', '!=', $locked->id)->exists();
-            abort_if($collision, 422, 'That doctor is unavailable at the requested time.');
+            $available = $locked->doctor_user_id
+                ? $slots->available($organization, $clinic, $data['preferred_date'], $locked->doctor_user_id, $locked->id)
+                : [];
+            if ($clinic->status !== 'active' || ! in_array($data['preferred_time'], $available, true)) {
+                throw ValidationException::withMessages(['preferred_time' => 'That doctor is unavailable at the requested time.']);
+            }
             $previousDate = $locked->preferred_date->toDateString();
             $previousTime = substr($locked->preferred_time, 0, 5);
             $locked->update([

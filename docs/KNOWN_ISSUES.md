@@ -1,7 +1,7 @@
 ﻿# Known Issues and Incomplete Work
 
-- Appointment requests do not reserve slots or detect schedule conflicts; availability configuration and concurrency-safe booking are absent.
-- Public patient self-registration, historical patient identity reconciliation, structured prescriptions, financial corrections/refunds/split payments, live online settlement, configurable lead alert fallback, messaging delivery and several external integrations remain unimplemented. Patient login/history, cash ledger and payment simulation exist.
+- Public and follow-up requests share per-doctor holds and availability; future check-in and early no-show are rejected, and confirmed visits can be cancelled before check-in. Current isolated InnoDB tests cover public-booking contention and a synthetic SQL doctor-deactivation-before-booking case, not actual membership-controller or follow-up races. Configurable slot/horizon/timezone policies, full follow-up UAT and clinic-owner acceptance remain open.
+- Public patient self-registration and structured prescription fields exist. Historical identity reconciliation, some financial corrections/refunds/split payments, live settlement, message delivery and several external integrations remain incomplete.
 - Privileged-account MFA is implemented; administrative session revocation beyond password/session invalidation remains incomplete.
 - Local migration state is applied, but MySQL-specific migration behavior has not been exercised by the isolated automated suite.
 - Full requirement-by-requirement browser UAT remains open. Authenticated CMS, portal navigation and a synthetic patient payment-simulation journey have been tested; real-account UAT and production acceptance remain outstanding.
@@ -12,7 +12,7 @@
 - `composer audit` network access was unavailable in the earlier baseline; dependency vulnerability status is unknown.
 - Current code is not production-ready until remaining requirements, deployment hardening, security and acceptance workflows are complete.
 
-Follow-up appointment requests require Front Desk confirmation and do not check provider availability or appointment conflicts. Five-day reminders and signed patient cancellation/reschedule links are implemented, but real mail transport delivery is not verified. Rescheduling returns the request to pending for Front Desk confirmation.
+Follow-up requests remain pending until Front Desk confirmation. Creation and signed rescheduling check the shared active-doctor schedule and pending/confirmed/present overlaps; comprehensive race validation remains open. Five-day reminders and signed patient cancellation/reschedule links exist, but real mail delivery is not verified.
 
 Local environment note: the configured MySQL database has one active organization but no active clinic. The public contact page therefore shows the call/WhatsApp fallback and does not accept leads until an active clinic is configured. The production readiness process must confirm a website-domain mapping for multi-tenant hosting.
 Legacy non-simulated gateway links block cash collection. Reconciliation and webhooks fail closed with 503 because no reviewed live adapter exists; do not clear an open link based only on elapsed time because a late payment may still arrive.

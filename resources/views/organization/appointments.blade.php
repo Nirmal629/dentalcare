@@ -35,10 +35,11 @@
                             <label class="sr-only" for="patient-number-{{ $item->id }}">Existing patient number</label>
                             <input id="patient-number-{{ $item->id }}" name="patient_number" placeholder="{{ $item->patient_id ? 'Keep linked profile' : 'Existing patient no. (optional)' }}" maxlength="24" autocomplete="off">
                         @endif
-                        <div><button class="button button-small button-primary" name="status" value="confirmed" type="submit" @disabled($doctors->isEmpty())>Confirm</button><button class="button button-small button-quiet" name="status" value="cancelled" type="submit">Decline</button></div>
+                        <div><button class="button button-small button-primary" name="status" value="confirmed" type="submit" @disabled($doctors->isEmpty())>Confirm</button><button class="button button-small button-quiet" name="status" value="cancelled" type="submit" formnovalidate>Decline</button></div>
                     </form>
                 @elseif($item->status === 'confirmed' && $canCheckIn)
                     <form method="post" action="{{ route('frontdesk.appointments.checkin', [$organization->slug, $item->id]) }}">@csrf<button class="button button-small button-secondary" type="submit">Check in</button></form>
+                    <form method="post" action="{{ route('organization.appointments.update', [$organization->slug, $item->id]) }}">@csrf @method('put')<button class="button button-small button-quiet" name="status" value="cancelled" type="submit">Cancel</button><button class="button button-small button-quiet" name="status" value="no_show" type="submit">Mark no-show</button></form>
                 @elseif($item->status === 'present')<small>Checked in {{ $item->checked_in_at?->format('H:i') }}</small>@endif
             </td>
         </tr>

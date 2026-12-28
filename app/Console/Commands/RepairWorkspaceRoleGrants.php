@@ -27,6 +27,7 @@ class RepairWorkspaceRoleGrants extends Command
             'chartered-accountant' => ['payments.view', 'payments.export'],
         ];
         DB::transaction(function () use ($organization, $grants) {
+            Organization::whereKey($organization->id)->lockForUpdate()->firstOrFail();
             foreach (Role::where('organization_id', $organization->id)->where('is_system', true)->whereIn('key', array_keys($grants))->lockForUpdate()->get() as $role) {
                 $before = $role->permissions()->pluck('permissions.key')->all();
                 $ids = Permission::whereIn('key', $grants[$role->key])->pluck('id');

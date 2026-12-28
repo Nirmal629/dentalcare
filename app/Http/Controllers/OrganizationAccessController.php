@@ -42,6 +42,9 @@ class OrganizationAccessController extends Controller
         ]);
 
         DB::transaction(function () use ($request, $organization, $data): void {
+            Organization::whereKey($organization->id)->lockForUpdate()->firstOrFail();
+            abort_unless($request->user()->isOrganizationSuperAdmin($organization->id)
+                && $request->user()->hasPermissionInOrganization('roles.manage', $organization->id), 403);
             $role = Role::create(['organization_id' => $organization->id, 'name' => $data['name'], 'key' => $data['key']]);
             $role->permissions()->sync($data['permissions'] ?? []);
             $this->audit($request, $organization, 'role.created', Role::class, $role->id, ['key' => $role->key]);
@@ -61,6 +64,9 @@ class OrganizationAccessController extends Controller
         ]);
 
         DB::transaction(function () use ($request, $organization, $role, $data): void {
+            Organization::whereKey($organization->id)->lockForUpdate()->firstOrFail();
+            abort_unless($request->user()->isOrganizationSuperAdmin($organization->id)
+                && $request->user()->hasPermissionInOrganization('roles.manage', $organization->id), 403);
             $role->update(['name' => $data['name']]);
             $role->permissions()->sync($data['permissions'] ?? []);
             $this->audit($request, $organization, 'role.permissions_updated', Role::class, $role->id, ['permission_ids' => $data['permissions'] ?? []]);
@@ -100,6 +106,8 @@ class OrganizationAccessController extends Controller
 
         DB::transaction(function () use ($request, $organization, $data, $role, $clinicId): void {
             Organization::whereKey($organization->id)->lockForUpdate()->firstOrFail();
+            abort_unless($request->user()->isOrganizationSuperAdmin($organization->id)
+                && $request->user()->hasPermissionInOrganization('users.manage', $organization->id), 403);
             if ($role->key === 'doctor' && $clinicId) {
                 $clinic = $organization->clinics()->whereKey($clinicId)->lockForUpdate()->firstOrFail();
                 $limit = (int) data_get($clinic->settings, 'doctor_limit', 2);
@@ -174,6 +182,8 @@ class OrganizationAccessController extends Controller
 
         DB::transaction(function () use ($request, $organization, $user, $role, $clinicId, $data): void {
             Organization::whereKey($organization->id)->lockForUpdate()->firstOrFail();
+            abort_unless($request->user()->isOrganizationSuperAdmin($organization->id)
+                && $request->user()->hasPermissionInOrganization('users.manage', $organization->id), 403);
             $lockedUser = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
             $membership = $organization->users()->whereKey($user->id)->lockForUpdate()->firstOrFail()->pivot;
             $previousRole = Role::whereKey($membership->role_id)
@@ -254,6 +264,8 @@ class OrganizationAccessController extends Controller
 
         DB::transaction(function () use ($request, $organization, $user, $data): void {
             Organization::whereKey($organization->id)->lockForUpdate()->firstOrFail();
+            abort_unless($request->user()->isOrganizationSuperAdmin($organization->id)
+                && $request->user()->hasPermissionInOrganization('users.manage', $organization->id), 403);
             $membership = $organization->users()->whereKey($user->id)->lockForUpdate()->firstOrFail();
             $role = Role::whereKey($membership->pivot->role_id)
                 ->where('organization_id', $organization->id)

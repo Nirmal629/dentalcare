@@ -1,5 +1,13 @@
 ﻿# Current Workflow Test Cases
 
+## Booking, check-in and concurrency — 2026-12-28
+
+- Public submission accepts only a currently open 30-minute schedule slot for an active same-clinic doctor; held, closed, stale, past and off-grid times are rejected. A validation return restores still-available date/time, and a slot-fetch failure is visible and recoverable.
+- Confirmation requires a currently active clinic, assigned doctor, full schedule slot and no confirmed/present conflict; no schedule is no longer treated as unlimited availability. Schedule administration lists doctors from the correct organization and rejects other staff.
+- Two simultaneous public requests for one slot and two simultaneous confirmations for one doctor/time serialize against the clinic row on isolated InnoDB.
+- Failed database notification storage rolls back the check-in and its audit, displays a retry message, and allows one successful retry; subsequent check-in does not duplicate notification. Browser UAT shows the assigned doctor queue and denies unauthorized clinic settings.
+- Follow-up pending-hold behavior, membership-change races, configurable duration/horizon, no-show/cancellation policy, arrival-date policy and comprehensive RBAC/owner acceptance remain open.
+
 ## 403 and access-control UX — 2026-12-27
 
 - A forbidden workspace page retains HTTP 403, provides generic help and dashboard return, and does not expose protected content. JSON clients retain a 403 JSON response.

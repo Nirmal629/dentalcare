@@ -365,6 +365,26 @@ class AuthenticationAndTenantRoutesTest extends TestCase
         $this->assertDatabaseHas('security_audit_logs', ['organization_id' => $organization->id, 'action' => 'user.created']);
     }
 
+    public function test_role_creation_rechecks_admin_access_after_the_organization_lock(): void
+    {
+        [$organization, $admin] = $this->makeMember();
+        $staffRole = Role::create(['organization_id' => $organization->id, 'name' => 'Synthetic Staff', 'key' => 'synthetic-staff']);
+        $changed = false;
+        DB::listen(function ($query) use ($organization, $admin, $staffRole, &$changed): void {
+            if (! $changed && DB::transactionLevel() > 1 && str_contains($query->sql, 'from "organizations"')) {
+                $changed = true;
+                $organization->users()->updateExistingPivot($admin->id, ['role_id' => $staffRole->id]);
+            }
+        });
+
+        $this->actingAs($admin)->post(route('organization.access.roles.store', $organization->slug), [
+            'name' => 'Must Not Exist', 'key' => 'must-not-exist', 'permissions' => [],
+        ])->assertForbidden();
+
+        $this->assertTrue($changed);
+        $this->assertDatabaseMissing('roles', ['organization_id' => $organization->id, 'key' => 'must-not-exist']);
+    }
+
     public function test_user_management_rejects_a_role_from_another_organization(): void
     {
         [$organization, $admin] = $this->makeMember();

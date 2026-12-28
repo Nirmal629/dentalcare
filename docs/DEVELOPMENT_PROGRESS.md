@@ -1,5 +1,15 @@
 # Development Progress
 
+## Per-doctor booking continuation — 2026-12-28
+
+Per-doctor public booking, shared follow-up collision checks, arrival/cancellation/no-show rules and organization-first authorization coordination are implemented. Synthetic SQLite browser UAT and targeted isolated InnoDB contention checks passed; see `TEST_RESULTS.md` for exact scenarios and limitations. Full isolated SQLite suite: **158 passed / 1,372 assertions**. Configurable policy, actual membership-controller and follow-up race tests, broader follow-up/RBAC browser acceptance and real clinic setup remain open. No real clinic schedules or providers were changed.
+
+## Booking, check-in and notification — 2026-12-28
+
+Implemented transactionally revalidated public slots and scheduled-doctor confirmation, consistent clinic locks for schedule/closure and follow-up writes, and atomic check-in/database-notification/audit with visible storage-failure retry. Schedule administration now resolves doctors by organization and rejects non-doctor or wrong-clinic assignments. Confirmation requires a configured active schedule; this intentionally replaces the previous no-schedule fallback. No schema migration was added.
+
+Isolated SQLite focused tests passed **27 / 158** and the full suite passed **154 / 1,335** after the tenant-doctor and date-normalization fixes. Isolated MariaDB races passed for simultaneous public requests and same-doctor confirmation before those last fixes; synthetic browser UAT passed schedule → booking → confirmation → check-in → doctor queue, forbidden Front Desk settings, notification failure/retry, and slot-error recovery. See `TEST_RESULTS.md` for exact scope and remaining gaps. REQ-001–003 remain PARTIALLY IMPLEMENTED pending clinic policy and broader acceptance; no real provider or configured database was touched.
+
 ## Reported 403 and access-control UX — 2026-12-27
 
 The user identified Front Desk as the role in the screenshot and did not know the navigation path. The temporary server was no longer running; default/repaired Front Desk grants do not allow Users & Roles. Fixed confirmed navigation/control mismatches against existing RBAC checks, added a clear 403 page without changing status or permissions, and restored mobile dashboard sign-out/account security. Affected SQLite tests: **43 passed / 332 assertions**. Isolated browser UAT covered Front Desk denial and dashboard return, Super Admin Users & Roles access, custom-reader read-only controls, and 390px denial/sign-out. No configured database/provider was used. Full suite was not rerun.

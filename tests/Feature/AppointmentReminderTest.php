@@ -140,9 +140,19 @@ class AppointmentReminderTest extends TestCase
     {
         [$organization, $clinic] = $this->tenant();
         $followUp = $this->followUp($organization, $clinic, ['preferred_date' => today()->addDays(5)]);
-        $url = $this->manageUrl($organization, $followUp, 'appointments.followups.reschedule');
         $newDate = today()->addDays(12)->toDateString();
+        $role = \App\Models\Role::create(['organization_id' => $organization->id, 'name' => 'Doctor', 'key' => 'doctor']);
+        $doctor = \App\Models\User::factory()->create();
+        $organization->users()->attach($doctor, ['role_id' => $role->id, 'clinic_id' => $clinic->id, 'is_active' => true]);
+        $followUp->update(['doctor_user_id' => $doctor->id]);
+        \App\Models\DoctorAvailability::create(['organization_id' => $organization->id, 'clinic_id' => $clinic->id, 'doctor_user_id' => $doctor->id, 'weekday' => \Carbon\CarbonImmutable::parse($newDate)->dayOfWeek, 'starts_at' => '09:00', 'ends_at' => '17:00']);
+        $url = $this->manageUrl($organization, $followUp, 'appointments.followups.reschedule');
 
+        $conflict = $this->followUp($organization, $clinic, ['reference' => 'AR-RESCHEDULE-CONFLICT', 'doctor_user_id' => $doctor->id, 'preferred_date' => $newDate, 'preferred_time' => '14:15', 'status' => 'pending']);
+        $this->post($url, ['preferred_date' => $newDate, 'preferred_time' => '14:30'])->assertSessionHasErrors('preferred_time');
+        $this->assertSame('confirmed', $followUp->fresh()->status);
+        $this->assertSame(0, $followUp->fresh()->reminder_token_version);
+        $conflict->update(['status' => 'cancelled']);
         $this->post($url, ['preferred_date' => $newDate, 'preferred_time' => '14:30'])->assertRedirect(route('appointments.followups.result'));
         $followUp->refresh();
         $this->assertSame($newDate, $followUp->preferred_date->toDateString());

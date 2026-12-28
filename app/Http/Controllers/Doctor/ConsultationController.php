@@ -7,12 +7,15 @@ use App\Http\Controllers\Controller;
 use App\Models\AppointmentRequest;
 use App\Models\Consultation;
 use App\Models\Organization;
+use App\Models\Role;
 use App\Models\SecurityAuditLog;
+use App\Services\BookingSlots;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ConsultationController extends Controller
@@ -35,7 +38,7 @@ class ConsultationController extends Controller
         ]);
     }
 
-    public function store(Request $request, Organization $organization, AppointmentRequest $appointmentRequest): RedirectResponse
+    public function store(Request $request, Organization $organization, AppointmentRequest $appointmentRequest, BookingSlots $slots): RedirectResponse
     {
         $this->authorizeAppointment($organization, $appointmentRequest);
         $data = $request->validate([
@@ -54,13 +57,22 @@ class ConsultationController extends Controller
             'follow_up_time' => ['nullable', 'date_format:H:i', 'required_with:follow_up_date'],
             'follow_up_consent' => ['nullable', 'accepted'],
         ]);
+        if (! empty($data['follow_up_date'])) {
+            $data['follow_up_date'] = \Carbon\CarbonImmutable::parse($data['follow_up_date'])->toDateString();
+        }
         if (! empty($data['follow_up_date']) && ! $request->boolean('follow_up_consent')) {
             return back()->withErrors(['follow_up_consent' => 'Record the patientâ€™s agreement before creating a follow-up request.'])->withInput();
         }
 
-        DB::transaction(function () use ($request, $organization, $appointmentRequest, $data): void {
+        DB::transaction(function () use ($request, $organization, $appointmentRequest, $data, $slots): void {
+            Organization::whereKey($organization->id)->lockForUpdate()->firstOrFail();
+            $clinic = $organization->clinics()->lockForUpdate()->findOrFail($appointmentRequest->clinic_id);
             $lockedAppointment = AppointmentRequest::whereKey($appointmentRequest->id)->lockForUpdate()->firstOrFail();
             $this->authorizeAppointment($organization, $lockedAppointment);
+            $membership = $organization->users()->whereKey($request->user()->id)->wherePivot('is_active', true)->firstOrFail()->pivot;
+            abort_unless((! $membership->clinic_id || (int) $membership->clinic_id === (int) $clinic->id)
+                && Role::whereKey($membership->role_id)->where('organization_id', $organization->id)->where('key', 'doctor')->exists()
+                && $request->user()->hasPermissionInOrganization('consultations.manage', $organization->id), 403);
             $visit = Consultation::where('appointment_request_id', $appointmentRequest->id)->lockForUpdate()->first();
             abort_if($visit && $visit->doctor_user_id !== $request->user()->id, 404);
             $visit ??= new Consultation([
@@ -88,15 +100,12 @@ class ConsultationController extends Controller
                     || $followUp->preferred_date->toDateString() !== $data['follow_up_date']
                     || substr($followUp->preferred_time, 0, 5) !== $data['follow_up_time'];
                 abort_if($followUp && $followUp->status !== 'pending' && $followUpDateChanged, 409, 'This follow-up has already been confirmed or handled. Ask Front Desk to arrange a change.');
-                $collision = AppointmentRequest::where('organization_id', $organization->id)
-                    ->where('clinic_id', $lockedAppointment->clinic_id)
-                    ->where('doctor_user_id', $request->user()->id)
-                    ->whereDate('preferred_date', $data['follow_up_date'])
-                    ->where('preferred_time', $data['follow_up_time'])
-                    ->whereIn('status', ['confirmed', 'present'])
-                    ->when($followUp, fn ($query) => $query->where('id', '!=', $followUp->id))
-                    ->exists();
-                abort_if($collision, 422, 'The doctor already has a visit at that follow-up time.');
+                if (! $followUp || $followUp->status === 'pending') {
+                    $available = $slots->available($organization, $clinic, $data['follow_up_date'], $request->user()->id, $followUp?->id);
+                    if ($clinic->status !== 'active' || ! in_array($data['follow_up_time'], $available, true)) {
+                        throw ValidationException::withMessages(['follow_up_time' => 'The doctor is not available at that follow-up time.']);
+                    }
+                }
 
                 if (! $followUp || $followUp->status === 'pending') {
                     $followUp ??= new AppointmentRequest([

@@ -8,12 +8,15 @@ use App\Models\SecurityAuditLog;
 use App\Models\Patient;
 use App\Models\Role;
 use App\Notifications\PatientCheckedIn;
-use App\Models\DoctorAvailability;
+use App\Services\BookingSlots;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class OrganizationAppointmentRequestController extends Controller
@@ -21,8 +24,10 @@ class OrganizationAppointmentRequestController extends Controller
     public function index(Organization $organization): View
     {
         $membership = $organization->users()->whereKey(auth()->id())->firstOrFail()->pivot;
-        $doctors = $organization->users()->join('roles', 'roles.id', '=', 'organization_user.role_id')->where('roles.key', 'doctor')->where('organization_user.is_active', true)->select('users.id', 'users.name')->orderBy('users.name')->get();
-        if ($membership->clinic_id) $doctors = $doctors->filter(fn ($doctor) => $organization->users()->whereKey($doctor->id)->wherePivot('clinic_id', $membership->clinic_id)->exists())->values();
+        $doctors = $organization->users()->join('roles', 'roles.id', '=', 'organization_user.role_id')
+            ->where('roles.organization_id', $organization->id)->where('roles.key', 'doctor')->where('organization_user.is_active', true)
+            ->when($membership->clinic_id, fn ($query) => $query->where(fn ($scope) => $scope->whereNull('organization_user.clinic_id')->orWhere('organization_user.clinic_id', $membership->clinic_id)))
+            ->select('users.id', 'users.name')->orderBy('users.name')->get();
         $requests = AppointmentRequest::where('organization_id', $organization->id);
         if ($membership->clinic_id) $requests->where('clinic_id', $membership->clinic_id);
         $counts = [
@@ -42,43 +47,53 @@ class OrganizationAppointmentRequestController extends Controller
         ]);
     }
 
-    public function update(Request $request, Organization $organization, AppointmentRequest $appointmentRequest): RedirectResponse
+    public function update(Request $request, Organization $organization, AppointmentRequest $appointmentRequest, BookingSlots $slots): RedirectResponse
     {
         abort_unless($appointmentRequest->organization_id === $organization->id, 404);
         $membership = $organization->users()->whereKey($request->user()->id)->firstOrFail()->pivot;
         abort_unless(! $membership->clinic_id || (int) $membership->clinic_id === (int) $appointmentRequest->clinic_id, 404);
         $data = $request->validate([
-            'status' => ['required', 'in:confirmed,cancelled'],
+            'status' => ['required', 'in:confirmed,cancelled,no_show'],
             'doctor_user_id' => ['required_if:status,confirmed', 'nullable', 'integer'],
             'patient_number' => ['nullable', 'string', 'max:24'],
         ]);
-        if ($data['status'] === 'confirmed') {
-            $doctorRoleId = Role::where('organization_id', $organization->id)->where('key', 'doctor')->value('id');
-            $doctorMembership = $doctorRoleId
-                ? $organization->users()->whereKey($data['doctor_user_id'])->wherePivot('is_active', true)->wherePivot('role_id', $doctorRoleId)->first()
-                : null;
-            abort_unless($doctorMembership, 422, 'Select an active doctor in this organization.');
-            abort_unless(! $doctorMembership->pivot->clinic_id || (int) $doctorMembership->pivot->clinic_id === (int) $appointmentRequest->clinic_id, 422, 'Select a doctor assigned to this clinic.');
-            $hasSchedule = DoctorAvailability::where('organization_id', $organization->id)->where('clinic_id', $appointmentRequest->clinic_id)->where('doctor_user_id', $data['doctor_user_id'])->exists();
-            if ($hasSchedule) {
-                $slot = CarbonImmutable::parse($appointmentRequest->preferred_date->toDateString().' '.substr($appointmentRequest->preferred_time, 0, 5));
-                $available = DoctorAvailability::where('organization_id', $organization->id)->where('clinic_id', $appointmentRequest->clinic_id)->where('doctor_user_id', $data['doctor_user_id'])->where('weekday', $slot->dayOfWeek)->where('is_active', true)->where('starts_at', '<=', $slot->format('H:i:s'))->where('ends_at', '>', $slot->format('H:i:s'))->exists();
-                abort_unless($available, 422, 'The doctor is not available at that time.');
-            }
-            $doctorBusy = AppointmentRequest::where('organization_id', $organization->id)
-                ->where('clinic_id', $appointmentRequest->clinic_id)
-                ->where('doctor_user_id', $data['doctor_user_id'])
-                ->whereDate('preferred_date', $appointmentRequest->preferred_date)
-                ->where('preferred_time', $appointmentRequest->preferred_time)
-                ->whereIn('status', ['confirmed', 'present'])
-                ->where('id', '!=', $appointmentRequest->id)
-                ->exists();
-            abort_unless(! $doctorBusy, 422, 'That doctor already has a visit at this time.');
-        }
         if (! empty($data['patient_number'])) abort_unless($request->user()->hasPermissionInOrganization('patients.manage', $organization->id), 403);
-        DB::transaction(function () use ($request, $organization, $appointmentRequest, $data): void {
+        DB::transaction(function () use ($request, $organization, $appointmentRequest, $data, $slots): void {
+            Organization::whereKey($organization->id)->lockForUpdate()->firstOrFail();
+            $clinic = $organization->clinics()->lockForUpdate()->findOrFail($appointmentRequest->clinic_id);
             $locked = AppointmentRequest::whereKey($appointmentRequest->id)->lockForUpdate()->firstOrFail();
-            abort_unless((int) $locked->organization_id === (int) $organization->id && $locked->status === 'pending', 409, 'Only pending requests can be confirmed or cancelled.');
+            $membership = $organization->users()->whereKey($request->user()->id)->wherePivot('is_active', true)->firstOrFail()->pivot;
+            abort_unless(! $membership->clinic_id || (int) $membership->clinic_id === (int) $locked->clinic_id, 404);
+            abort_unless((int) $locked->organization_id === (int) $organization->id, 404);
+            abort_unless($request->user()->hasPermissionInOrganization('appointments.view', $organization->id), 403);
+            if (! empty($data['patient_number'])) {
+                abort_unless($request->user()->hasPermissionInOrganization('patients.manage', $organization->id), 403);
+            }
+            if ($data['status'] === 'confirmed') {
+                abort_unless($locked->status === 'pending', 409, 'Only pending requests can be confirmed.');
+            } elseif ($data['status'] === 'cancelled') {
+                abort_unless(in_array($locked->status, ['pending', 'confirmed'], true), 409, 'Only pending or confirmed appointments can be cancelled.');
+            } else {
+                abort_unless($locked->status === 'confirmed', 409, 'Only confirmed appointments can be marked as no-show.');
+                $timezone = data_get($clinic->settings, 'booking_timezone', config('app.timezone'));
+                $scheduled = CarbonImmutable::parse($locked->preferred_date->toDateString().' '.substr($locked->preferred_time, 0, 5), $timezone);
+                if (now($timezone)->lessThanOrEqualTo($scheduled)) {
+                    throw ValidationException::withMessages(['status' => 'An appointment can only be marked as no-show after its scheduled time.']);
+                }
+            }
+            if ($data['status'] === 'confirmed') {
+                $doctorRoleId = Role::where('organization_id', $organization->id)->where('key', 'doctor')->value('id');
+                $doctorMembership = $doctorRoleId
+                    ? $organization->users()->whereKey($data['doctor_user_id'])->wherePivot('is_active', true)->wherePivot('role_id', $doctorRoleId)->first()
+                    : null;
+                if (! $doctorMembership || ($doctorMembership->pivot->clinic_id && (int) $doctorMembership->pivot->clinic_id !== (int) $clinic->id)) {
+                    throw ValidationException::withMessages(['doctor_user_id' => 'Select an active doctor assigned to this clinic.']);
+                }
+                $available = $slots->available($organization, $clinic, $locked->preferred_date->toDateString(), (int) $data['doctor_user_id'], $locked->id);
+                if ($clinic->status !== 'active' || ! in_array(substr($locked->preferred_time, 0, 5), $available, true)) {
+                    throw ValidationException::withMessages(['doctor_user_id' => 'The doctor or clinic is not available at that time.']);
+                }
+            }
             $patientId = $locked->patient_id;
 
             if ($data['status'] === 'confirmed' && ! empty($data['patient_number'])) {
@@ -115,8 +130,8 @@ class OrganizationAppointmentRequestController extends Controller
             $locked->update([
                 'patient_id' => $patientId,
                 'status' => $data['status'],
-                'confirmed_at' => $data['status'] === 'confirmed' ? now() : null,
-                'doctor_user_id' => $data['status'] === 'confirmed' ? $data['doctor_user_id'] : null,
+                'confirmed_at' => $data['status'] === 'confirmed' ? now() : $locked->confirmed_at,
+                'doctor_user_id' => $data['status'] === 'confirmed' ? $data['doctor_user_id'] : $locked->doctor_user_id,
                 'handled_by' => $request->user()->id,
                 'reminder_action' => $locked->request_type === 'follow_up' ? null : $locked->reminder_action,
                 'reminder_action_at' => $locked->request_type === 'follow_up' ? null : $locked->reminder_action_at,
@@ -130,9 +145,11 @@ class OrganizationAppointmentRequestController extends Controller
                 'metadata' => ['reference' => $locked->reference, 'patient_id' => $patientId],
                 'ip_address' => $request->ip(),
             ]);
-        });
+        }, 3);
 
-        return back()->with('status', 'Appointment request updated. Contact the patient with the confirmed details.');
+        return back()->with('status', $data['status'] === 'confirmed'
+            ? 'Appointment request updated. Contact the patient with the confirmed details.'
+            : 'Appointment status updated.');
     }
 
     public function checkIn(Request $request, Organization $organization, AppointmentRequest $appointmentRequest): RedirectResponse
@@ -140,21 +157,38 @@ class OrganizationAppointmentRequestController extends Controller
         abort_unless($appointmentRequest->organization_id === $organization->id, 404);
         $membership = $organization->users()->whereKey($request->user()->id)->firstOrFail()->pivot;
         abort_unless(! $membership->clinic_id || (int) $membership->clinic_id === (int) $appointmentRequest->clinic_id, 404);
-        \Illuminate\Support\Facades\DB::transaction(function () use ($appointmentRequest, $request): void {
+        DB::transaction(function () use ($appointmentRequest, $request, $organization): void {
+            Organization::whereKey($organization->id)->lockForUpdate()->firstOrFail();
+            $clinic = $organization->clinics()->lockForUpdate()->findOrFail($appointmentRequest->clinic_id);
             $lockedRequest = AppointmentRequest::whereKey($appointmentRequest->id)->lockForUpdate()->firstOrFail();
+            $membership = $organization->users()->whereKey($request->user()->id)->wherePivot('is_active', true)->firstOrFail()->pivot;
+            abort_unless(! $membership->clinic_id || (int) $membership->clinic_id === (int) $lockedRequest->clinic_id, 404);
+            abort_unless(Role::whereKey($membership->role_id)->where('organization_id', $organization->id)->whereIn('key', ['front-desk', 'super-admin'])->exists()
+                && $request->user()->hasPermissionInOrganization('appointments.checkin', $organization->id), 403);
             abort_unless($lockedRequest->status === 'confirmed' && $lockedRequest->doctor_user_id, 409, 'Only a confirmed appointment assigned to a doctor can be checked in.');
+            $timezone = data_get($clinic->settings, 'booking_timezone', config('app.timezone'));
+            if ($lockedRequest->preferred_date->toDateString() > now($timezone)->toDateString()) {
+                throw ValidationException::withMessages(['check_in' => 'Check-in is available on or after the appointment date.']);
+            }
+            $doctor = $lockedRequest->doctor;
+            abort_unless($doctor, 409, 'The assigned doctor is unavailable. Contact an administrator.');
             $lockedRequest->update(['status' => 'present', 'checked_in_at' => now(), 'handled_by' => $request->user()->id]);
-            $lockedRequest->doctor?->notify(new PatientCheckedIn($lockedRequest));
-        });
-        SecurityAuditLog::create([
-            'organization_id' => $organization->id,
-            'actor_user_id' => $request->user()->id,
-            'action' => 'appointment.patient_checked_in',
-            'subject_type' => 'AppointmentRequest',
-            'subject_id' => (string) $appointmentRequest->id,
-            'metadata' => ['reference' => $appointmentRequest->reference, 'doctor_user_id' => $appointmentRequest->doctor_user_id],
-            'ip_address' => $request->ip(),
-        ]);
+            try {
+                $doctor->notify(new PatientCheckedIn($lockedRequest));
+            } catch (QueryException $exception) {
+                Log::error('Check-in notification could not be stored.', ['appointment_id' => $lockedRequest->id, 'organization_id' => $lockedRequest->organization_id]);
+                throw ValidationException::withMessages(['check_in' => 'Check-in was not saved because the doctor notification could not be stored. Please retry or contact an administrator.']);
+            }
+            SecurityAuditLog::create([
+                'organization_id' => $lockedRequest->organization_id,
+                'actor_user_id' => $request->user()->id,
+                'action' => 'appointment.patient_checked_in',
+                'subject_type' => 'AppointmentRequest',
+                'subject_id' => (string) $lockedRequest->id,
+                'metadata' => ['reference' => $lockedRequest->reference, 'doctor_user_id' => $lockedRequest->doctor_user_id],
+                'ip_address' => $request->ip(),
+            ]);
+        }, 3);
 
         return back()->with('status', 'Patient checked in. The assigned doctor was notified.');
     }
