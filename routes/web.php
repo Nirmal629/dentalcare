@@ -207,6 +207,10 @@ Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordC
         Route::get('/receipts/{receipt}', 'receipt')->whereUuid('receipt')->name('receipt');
         Route::post('/day-close', [\App\Http\Controllers\PaymentClosingController::class, 'close'])->middleware('organization.permission:payments.collect')->name('day-close');
     });
+Route::post('/workspace/{organization:slug}/payments/visits/{visit}/simulate-counter', [\App\Http\Controllers\CounterPaymentSimulationController::class, 'store'])
+    ->whereNumber('visit')->middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordChange::class,
+        EnsureOrganizationMembership::class, 'organization.permission:payments.view',
+        'organization.permission:payments.collect', 'throttle:10,1'])->name('payments.simulate-counter');
 Route::post('/patient/visits/{visit}/checkout', [\App\Http\Controllers\GatewayController::class, 'checkout'])
     ->whereNumber('visit')->middleware(['auth','auth.session',\App\Http\Middleware\RequirePasswordChange::class,
         EnsureWorkspaceRole::class.':patient','throttle:8,1'])->name('patient.checkout');

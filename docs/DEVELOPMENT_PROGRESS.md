@@ -1,5 +1,9 @@
 # Development Progress
 
+## Counter payment simulation — 2026-12-29
+
+Local/testing Front Desk simulation records success separately from actual receipts and leaves the visit unpaid. It rechecks active membership and payment permissions under the organization lock, scopes the clinic/visit, prevents live-checkout and paid-visit conflicts, and rolls back on storage failure. Four focused tests and synthetic Front Desk browser replay passed; the full SQLite suite passed 169 tests / 1,492 assertions. The additive migration was applied locally. This is not a QR, real payment or settlement; concurrent InnoDB testing and full REQ-010 acceptance remain open.
+
 ## Per-doctor booking continuation — 2026-12-28
 
 Per-doctor public booking, shared follow-up collision checks, arrival/cancellation/no-show rules and organization-first authorization coordination are implemented. Synthetic SQLite browser UAT and targeted isolated InnoDB contention checks passed; see `TEST_RESULTS.md` for exact scenarios and limitations. Full isolated SQLite suite: **158 passed / 1,372 assertions**. Configurable policy, actual membership-controller and follow-up race tests, broader follow-up/RBAC browser acceptance and real clinic setup remain open. No real clinic schedules or providers were changed.

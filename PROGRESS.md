@@ -1,5 +1,11 @@
 # Progress
 
+## 2026-12-29 — Counter payment simulation
+
+- Implemented local/testing-only Front Desk simulated success for a charged completed visit, scoped by organization/clinic and payment permissions. Idempotent simulation records and audit are separate from receipts, balances and financial totals; failures show retry guidance and roll back.
+- Isolated SQLite focused tests: 4 passed / 43 assertions. Full `php artisan test`: 169 passed / 1,492 assertions. Synthetic browser: Front Desk signed in, simulated and repeated success; one simulation, one execution and zero real payments, with unpaid balance and zero cash total displayed. UAT server and synthetic database removed.
+- Applied only the additive counter simulation migration to confirmed local MariaDB `dental`; appointments stayed at one and no simulation was created there. No provider request or real payment was made. Actual QR/provider settlement, InnoDB counter-simulation concurrency and broader requirement acceptance remain open.
+
 ## 2026-12-29 — Consultation and regression continuation
 
 - Applied only `2026_12_28_000001_add_booking_policy_snapshots_to_appointment_requests.php` to the configured local MariaDB `dental` database; before/after count remained one appointment and both snapshot columns and migration record were verified. No schedules or clinical data were changed.

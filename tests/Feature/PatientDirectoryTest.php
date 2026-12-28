@@ -208,6 +208,124 @@ class PatientDirectoryTest extends TestCase
         $this->assertDatabaseHas('security_audit_logs',['action' => 'patient.portal_revoked']);
     }
 
+    public function test_counter_simulation_is_scoped_idempotent_and_does_not_settle_the_visit(): void
+    {
+        [$org, $clinic, $staff] = $this->tenant();
+        $profile = $this->profile($org, $clinic);
+        $visit = $this->appointment($org, $clinic, ['patient_id' => $profile->id, 'status' => 'completed']);
+        $visit->forceFill(['charge_paise' => 40307])->save();
+        $url = route('payments.simulate-counter', [$org->slug, $visit->id]);
+        $this->actingAs($staff)->post($url)->assertForbidden();
+        Role::where('key', 'front-desk')->firstOrFail()->permissions()
+            ->attach(Permission::whereIn('key', ['payments.view', 'payments.collect'])->pluck('id'));
+        \Illuminate\Support\Facades\Http::preventStrayRequests();
+        $this->get(route('payments.index', $org->slug))->assertOk()
+            ->assertSee('Simulate successful counter payment')->assertSee('no money is collected');
+        $this->post($url)->assertRedirect()->assertSessionHas('status');
+        $this->post($url)->assertRedirect();
+        $this->assertDatabaseCount('counter_payment_simulations', 1);
+        $this->assertDatabaseHas('counter_payment_simulations', ['appointment_request_id' => $visit->id, 'amount_paise' => 40307]);
+        $this->assertDatabaseCount('integration_executions', 1);
+        $this->assertDatabaseHas('security_audit_logs', ['action' => 'payment.counter_simulated_success']);
+        $this->assertDatabaseCount('visit_payments', 0);
+        $this->get(route('payments.index', $org->slug))->assertOk()
+            ->assertSee('Counter simulation')->assertSee('403.07')->assertSee('INR 0.00');
+        \Illuminate\Support\Facades\Http::assertNothingSent();
+        $this->post(route('payments.store', [$org->slug, $visit->id]), ['amount' => '403.07', 'received' => 1])->assertRedirect();
+        $this->post($url)->assertConflict();
+        $this->assertDatabaseCount('counter_payment_simulations', 1);
+        $otherClinic = $org->clinics()->create(['name' => 'Other Clinic', 'slug' => 'other']);
+        $org->users()->updateExistingPivot($staff->id, ['clinic_id' => $otherClinic->id]);
+        $this->post($url)->assertNotFound();
+        $this->get(route('payments.index', $org->slug))->assertDontSee('403.07');
+    }
+
+    public function test_counter_simulation_fails_closed_for_disabled_or_ineligible_visits(): void
+    {
+        [$org, $clinic, $staff] = $this->tenant();
+        Role::where('key', 'front-desk')->firstOrFail()->permissions()
+            ->attach(Permission::whereIn('key', ['payments.view', 'payments.collect'])->pluck('id'));
+        $profile = $this->profile($org, $clinic);
+        $visit = $this->appointment($org, $clinic, ['patient_id' => $profile->id, 'status' => 'completed']);
+        $url = route('payments.simulate-counter', [$org->slug, $visit->id]);
+        $this->actingAs($staff)->post($url)->assertNotFound();
+        $visit->forceFill(['charge_paise' => 100])->save();
+        IntegrationConfiguration::create([
+            'organization_id' => $org->id, 'scope_key' => 'organization', 'integration_key' => 'razorpay',
+            'mode' => 'disabled', 'enabled' => false, 'settings' => ['credentials' => []],
+            'created_by' => $staff->id, 'updated_by' => $staff->id,
+        ]);
+        $this->post($url)->assertServiceUnavailable();
+        $this->get(route('payments.index', $org->slug))->assertDontSee('Simulate successful counter payment');
+        $this->assertDatabaseCount('counter_payment_simulations', 0);
+        $this->assertDatabaseCount('visit_payments', 0);
+    }
+
+    public function test_counter_simulation_refuses_real_payment_conflicts_and_production(): void
+    {
+        [$org, $clinic, $staff] = $this->tenant();
+        Role::where('key', 'front-desk')->firstOrFail()->permissions()
+            ->attach(Permission::whereIn('key', ['payments.view', 'payments.collect'])->pluck('id'));
+        $profile = $this->profile($org, $clinic);
+        $visit = $this->appointment($org, $clinic, ['patient_id' => $profile->id, 'status' => 'completed']);
+        $visit->forceFill(['charge_paise' => 5000])->save();
+        $url = route('payments.simulate-counter', [$org->slug, $visit->id]);
+        \Illuminate\Support\Facades\DB::table('gateway_links')->insert([
+            'organization_id' => $org->id, 'clinic_id' => $clinic->id, 'patient_id' => $profile->id,
+            'appointment_request_id' => $visit->id, 'initiator_id' => $staff->id,
+            'amount_paise' => 5000, 'account' => 'legacy-account', 'reference' => (string) \Illuminate\Support\Str::uuid(),
+            'link_id' => 'legacy-counter-test', 'url' => encrypt('https://rzp.io/i/example'), 'status' => 'open',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->actingAs($staff)->post($url)->assertConflict();
+        \Illuminate\Support\Facades\DB::table('gateway_links')->where('link_id', 'legacy-counter-test')->update(['status' => 'cancelled']);
+        $this->post(route('payments.store', [$org->slug, $visit->id]), ['amount' => '50.00', 'received' => 1])->assertRedirect();
+        $this->post($url)->assertConflict();
+        $environment = app()['env'];
+        try {
+            app()['env'] = 'production';
+            $request = \Illuminate\Http\Request::create($url, 'POST');
+            $request->setUserResolver(fn () => $staff);
+            try {
+                app(\App\Http\Controllers\CounterPaymentSimulationController::class)->store(
+                    $request, $org, $visit->id, app(\App\Services\IntegrationManager::class)
+                );
+                $this->fail('Production must refuse counter simulation.');
+            } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
+                $this->assertSame(503, $exception->getStatusCode());
+            }
+        } finally {
+            app()['env'] = $environment;
+        }
+        $this->assertDatabaseCount('counter_payment_simulations', 0);
+        $this->assertDatabaseCount('integration_executions', 0);
+    }
+
+    public function test_counter_simulation_write_failure_rolls_back_and_can_be_retried(): void
+    {
+        [$org, $clinic, $staff] = $this->tenant();
+        Role::where('key', 'front-desk')->firstOrFail()->permissions()
+            ->attach(Permission::whereIn('key', ['payments.view', 'payments.collect'])->pluck('id'));
+        $profile = $this->profile($org, $clinic);
+        $visit = $this->appointment($org, $clinic, ['patient_id' => $profile->id, 'status' => 'completed']);
+        $visit->forceFill(['charge_paise' => 100])->save();
+        $url = route('payments.simulate-counter', [$org->slug, $visit->id]);
+        \Illuminate\Support\Facades\DB::statement("CREATE TRIGGER counter_test_failure BEFORE INSERT ON counter_payment_simulations BEGIN SELECT RAISE(FAIL, 'synthetic write failure'); END");
+        $this->actingAs($staff);
+        try {
+            $this->post($url)->assertRedirect()->assertSessionHasErrors('simulation');
+        } finally {
+            \Illuminate\Support\Facades\DB::statement('DROP TRIGGER counter_test_failure');
+        }
+        $this->assertDatabaseCount('counter_payment_simulations', 0);
+        $this->assertDatabaseCount('integration_executions', 0);
+        $this->assertDatabaseMissing('security_audit_logs', ['action' => 'integration.operation_simulated']);
+        $this->post($url)->assertRedirect();
+        $this->assertDatabaseCount('counter_payment_simulations', 1);
+        $this->assertDatabaseCount('integration_executions', 1);
+        $this->assertDatabaseCount('visit_payments', 0);
+    }
+
     public function test_simulated_checkout_is_patient_scoped_and_never_records_real_payment(): void
     {
         [$org, $clinic, $staff] = $this->tenant();
@@ -334,6 +452,7 @@ class PatientDirectoryTest extends TestCase
         $this->post(route('payments.store', [$org->slug, $visit->id]), [
             'amount' => '50.00', 'received' => 1,
         ])->assertConflict();
+        $this->post(route('payments.simulate-counter', [$org->slug, $visit->id]))->assertConflict();
         $this->assertDatabaseCount('visit_payments', 0);
     }
 

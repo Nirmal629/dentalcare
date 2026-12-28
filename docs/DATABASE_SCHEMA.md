@@ -2,6 +2,7 @@
 
 ## Applied schema
 
+- `counter_payment_simulations`: local/testing simulated counter outcomes with one row per visit, unique synthetic reference, amount in paise, integration execution and tenant/clinic/patient/visit composite foreign key. It is separate from `visit_payments` and financial totals. The additive migration was applied to the confirmed local MariaDB database on 2026-12-29.
 - `users`: authenticated accounts, password reset fields, `must_change_password`.
 - `organizations`, `clinics`: tenant hierarchy; clinic slug unique within organization.
 - `roles`, `permissions`, `permission_role`, `organization_user`: organization roles, permission catalog/grants and active membership with optional clinic scope. Composite foreign key protects organization/clinic consistency.
@@ -12,7 +13,7 @@
 - `notifications`: Laravel database notifications; doctor receives check-in event.
 - Existing Laravel cache, jobs and sessions tables remain configured.
 
-`php artisan migrate:status` on configured MySQL reports all sixteen migration entries as applied. No destructive schema operation was run during this work. Appointment availability/overlap constraints, invoices and ledger tables do not exist yet.
+The original Tranche 01 snapshot reported sixteen migrations and predates the later booking, invoice and ledger tables. Current migration status must be checked against the configured database; the counter simulation migration is applied locally. No destructive schema operation was run for it.
 
 ## Integration management — 2026-12-27
 

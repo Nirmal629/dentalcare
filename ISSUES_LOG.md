@@ -2,6 +2,7 @@
 
 ## Open
 
+- REQ-010: Front Desk can record a local/testing-only simulated success but this generates no QR and does not settle a visit. Real QR, provider reconciliation/webhooks and actual settlement remain unavailable. Counter simulation's duplicate handling is tested sequentially on SQLite, not under concurrent InnoDB requests.
 - Booking-policy continuation: the additive snapshot migration is now applied to the configured local database; appointment count stayed one. Synthetic InnoDB signed-follow-up contention and membership-controller deactivation-before-cancellation races passed; reverse-order, staff-role/scope and other writer combinations remain untested. Configurable policy and sampled follow-up/RBAC browser UAT were exercised, but full acceptance and owner UAT remain open. Real clinic schedules require authorized configuration.
 - Consultation input and atomic outbox changes passed focused tests, synthetic browser checks and full isolated regression. Broader REQ-004–009 acceptance and actual patient email remain outstanding.
 - Reported port-8204 Users & Roles 403: the user identified the role as Front Desk, but did not know the navigation path. Default and repaired Front Desk grants do not allow Users & Roles; the historical session's exact grants cannot be inspected. If an authorized user still sees a denial, capture their role and navigation path without collecting credentials. The fix does not bypass RBAC.
@@ -18,7 +19,7 @@
 - Live Razorpay/email/SMS/WhatsApp/social/e-commerce/ranking verification requires external credentials and authorization.
 - Campaign and transactional messages are simulation-only until provider adapters, production consent/template policies, delivery monitoring and authorized credentials are implemented. Browser UAT verified only a synthetic recipient and no external delivery.
 - Current local database backfill has moved the website's bundled images into organization-scoped media records; the public storage symlink is present. Production storage permissions, CDN/storage configuration and domain mapping still need deployment verification.
-- Latest complete test run: 165 passed / 1,448 assertions using in-memory SQLite. Booking/consultation suites passed 39 tests / 272 assertions. Blade compilation, frontend build and `git diff --check` passed; prior Pint reported formatting issues in the existing test files.
+- Latest complete test run: 169 passed / 1,492 assertions using in-memory SQLite. Counter simulation focused tests passed 4 / 43; booking/consultation suites previously passed 39 / 272. Blade compilation and `git diff --check` passed; prior Pint reported formatting issues in the existing test files.
 - Broader requirement-by-requirement UAT, production deployment checks, and live provider verification remain open.
 
 ## 2026-12-26 audit

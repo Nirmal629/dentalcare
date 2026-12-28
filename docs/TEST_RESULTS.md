@@ -4,6 +4,13 @@ Date: 2026-12-25 (Asia/Calcutta)
 
 Current results are recorded first. Older sections are checkpoint history; the former direct Razorpay sandbox checkout/reconciliation behavior was removed on 2026-12-27 and is not current.
 
+## Counter payment simulation — 2026-12-29
+
+- `php artisan test tests\Feature\PatientDirectoryTest.php --filter=counter_simulation`: **4 passed / 43 assertions**. Covers permissions, clinic scope, idempotent replay, no real ledger entry, disabled and production guards, paid/live-checkout conflict, a cash payment after simulation and write-failure rollback/retry. Production environment guard was exercised directly in the controller; it was not a complete production HTTP deployment test.
+- `php artisan test`: **169 passed / 1,492 assertions / 0 failed**, using isolated in-memory SQLite. `php artisan view:cache`, new-file Pint and `git diff --check` passed. The first production HTTP test attempt failed due to test session/CSRF behavior after changing environments; it was replaced with a direct production-mode controller check, then rerun successfully.
+- Synthetic browser UAT on a separate SQLite database: signed in as Front Desk, opened Payments and the charged visit, simulated success twice, and saw the same synthetic reference, unpaid visit and zero cash receipts/totals. Database counts were one simulation, one execution and zero visit payments. Test server was stopped and its named fixture/database removed.
+- Additive `2026_12_29_000001_create_counter_payment_simulations` migration applied to confirmed local MariaDB `dental`; appointment count remained one and the new table contained zero rows. No real payment, QR, provider request or settlement was performed. SQLite replay is not proof of concurrent InnoDB correctness; full REQ-010 acceptance and owner UAT remain open.
+
 ## Consultation continuation and local migration — 2026-12-29
 
 - `C:\xampp\php\php.exe artisan test`: **165 passed / 1,448 assertions / 0 failed** with isolated SQLite `:memory:`. Booking/consultation suites: **39 passed / 272 assertions**. The previously failing payment-export fixtures now freeze an instant crossing UTC/local midnight and assert Asia/Kolkata's date and time.

@@ -1,5 +1,11 @@
 ﻿# Current Workflow Test Cases
 
+## Counter payment simulation — 2026-12-29
+
+- A permitted clinic-scoped Front Desk user simulates success on an issued charge; repeated submission returns the same reference without another execution or real payment.
+- Disabled or production integration mode, missing permissions, wrong clinic, no charge, existing payment and open live checkout prevent a new simulation. A storage failure rolls back the simulation, execution and audit and permits retry.
+- The counter shows a separate simulation history and an unpaid balance, with no simulation included in cash receipts or totals. Browser replay was exercised on synthetic SQLite; concurrent InnoDB and actual QR payment remain untested.
+
 ## Booking, check-in and concurrency — 2026-12-28
 
 - Public submission accepts only a currently open 30-minute schedule slot for an active same-clinic doctor; held, closed, stale, past and off-grid times are rejected. A validation return restores still-available date/time, and a slot-fetch failure is visible and recoverable.

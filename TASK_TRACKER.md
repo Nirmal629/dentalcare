@@ -2,6 +2,7 @@
 
 | Task | Status | Evidence |
 |---|---|---|
+| Front Desk simulated visit-payment success (REQ-010/014) | VERIFIED | Local/testing simulation, tenant/clinic permissions, idempotency, rollback and synthetic Front Desk browser replay passed; separate from real ledger. Real QR/settlement and concurrent InnoDB validation remain open. |
 | Configurable booking policy and follow-up/membership acceptance | IN PROGRESS | 34 focused tests, isolated signed-follow-up and membership-controller races plus sampled browser checks passed. Snapshot migration applied to local database. Reverse races and broader acceptance remain. |
 | Consultation input and atomic outbox continuation (REQ-004–009) | IN PROGRESS | Treatment entry, optional-row validation, atomic outbox and current clinic-scope checks implemented; 39 focused and 165 full-suite tests passed, with sampled synthetic doctor/other-doctor UAT. Complete acceptance and real email remain open. |
 | REQ-001–003 booking and check-in validation | IN PROGRESS | Per-doctor holds and follow-up checks implemented; 158 isolated SQLite tests pass. Synthetic browser checks and InnoDB public-booking race passed; a synthetic SQL doctor-deactivation-before-booking test passed. Actual membership-controller/follow-up races, full follow-up UAT and configurable policies remain open. User requested synthetic schedules for testing, not real clinic changes. |

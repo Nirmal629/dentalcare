@@ -6,6 +6,7 @@ use App\Models\AppointmentRequest;
 use App\Models\Organization;
 use App\Models\SecurityAuditLog;
 use App\Services\PaymentDayGuard;
+use App\Services\IntegrationManager;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -50,9 +51,13 @@ class VisitPaymentController extends Controller
         $receipts = $payments->latest('id')->paginate(20)->withQueryString();
         $membership = $organization->users()->whereKey($request->user()->id)->firstOrFail()->pivot;
         $clinics = $organization->clinics()->where('status', 'active')->when($membership->clinic_id, fn ($q) => $q->whereKey($membership->clinic_id))->orderBy('name')->get();
+        $simulationClinics = $collect ? $clinics->filter(fn ($clinic) => app(IntegrationManager::class)->simulationEnabledFor($organization, 'razorpay', $clinic))->modelKeys() : [];
+        $counterSimulations = $this->scoped(DB::table('counter_payment_simulations'), $organization, $request)
+            ->where('created_at', '>=', $day->utc())->where('created_at', '<', $day->addDay()->utc())
+            ->latest('id')->limit(20)->get();
         $closings = DB::table('payment_day_closings')->where('organization_id', $organization->id)->when($membership->clinic_id, fn ($q) => $q->where('clinic_id', $membership->clinic_id))->latest('closing_date')->limit(10)->get();
 
-        return response()->view('payments.index', compact('organization','day','zone','visits','receipts','total','productTotal','productCount','openLinks','simulations','clinics','closings'))
+        return response()->view('payments.index', compact('organization','day','zone','visits','receipts','total','productTotal','productCount','openLinks','simulations','counterSimulations','simulationClinics','clinics','closings'))
             ->header('Cache-Control', 'private, no-store');
     }
 

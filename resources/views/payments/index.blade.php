@@ -38,7 +38,7 @@
     @endforeach
 </section>
 @endif
-@if($simulations->isNotEmpty())
+@if($simulations->isNotEmpty() || $counterSimulations->isNotEmpty())
 <section class="dashboard-card admin-section" aria-labelledby="simulation-activity-heading">
     <div class="dashboard-card-heading"><h2 id="simulation-activity-heading">Simulated checkout activity</h2></div>
     <p role="note">Demonstration records only. These amounts are not payments, collections, receipts or day-close totals.</p>
@@ -49,6 +49,12 @@
             <tr><td>{{ $simulation->reference }}</td>
                 <td>INR {{ intdiv($simulation->amount_paise, 100) }}.{{ sprintf('%02d', $simulation->amount_paise % 100) }}</td>
                 <td>Simulation · {{ str_replace('_', ' ', $simulation->status) }}</td>
+                <td>{{ \Carbon\Carbon::parse($simulation->created_at, 'UTC')->setTimezone($zone)->format('H:i') }}</td></tr>
+        @endforeach
+        @foreach($counterSimulations as $simulation)
+            <tr><td>{{ $simulation->reference }}</td>
+                <td>INR {{ intdiv($simulation->amount_paise, 100) }}.{{ sprintf('%02d', $simulation->amount_paise % 100) }}</td>
+                <td>Counter simulation &middot; success</td>
                 <td>{{ \Carbon\Carbon::parse($simulation->created_at, 'UTC')->setTimezone($zone)->format('H:i') }}</td></tr>
         @endforeach
         </tbody>
@@ -87,6 +93,13 @@
                     <small>Check the amount before issuing. Issued charges cannot be edited here.</small>
                     <button class="button button-secondary button-small">Issue charge without collecting cash</button>
                 </form>
+            @endif
+            @if($visit->charge_paise > 0 && in_array($visit->clinic_id, $simulationClinics))
+            <form method="post" action="{{ route('payments.simulate-counter', [$organization->slug, $visit->id]) }}" class="lead-assign-form">
+                @csrf
+                <p>Simulation only: no QR is generated and no money is collected. The visit remains unpaid.</p>
+                <button class="button button-secondary button-small" type="submit">Simulate successful counter payment</button>
+            </form>
             @endif
             <form class="lead-assign-form" method="post" action="{{ route('payments.store',[$organization->slug,$visit->id]) }}">
                 @csrf
