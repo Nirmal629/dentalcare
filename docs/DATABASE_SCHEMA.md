@@ -6,7 +6,7 @@
 - `organizations`, `clinics`: tenant hierarchy; clinic slug unique within organization.
 - `roles`, `permissions`, `permission_role`, `organization_user`: organization roles, permission catalog/grants and active membership with optional clinic scope. Composite foreign key protects organization/clinic consistency.
 - `security_audit_logs`: actor, action, subject, metadata and IP; organization scoped.
-- `appointment_requests`: consent timestamp, preferred date/time, status, handler, assigned doctor, confirmation and check-in timestamps; organization/clinic scoped.
+- `appointment_requests`: consent timestamp, preferred date/time, status, handler, assigned doctor, confirmation and check-in timestamps; organization/clinic scoped. Nullable `booking_duration_minutes` and `booking_timezone` snapshot booking policy; legacy null duration uses 30 minutes. Migration applied locally on 2026-12-29.
 - `patients`: organization/clinic scoped patient number, name, phone, email and status; no clinical notes are stored here. Appointment requests link with a composite tenant/clinic foreign key.
 - `leads`, `lead_call_logs`: consented website enquiries, source URL, caller assignment/status, append-only call outcome notes and selected clinic; organization and clinic/user relationships use composite tenant constraints.
 - `notifications`: Laravel database notifications; doctor receives check-in event.
@@ -36,7 +36,7 @@ Uploaded source video is kept on Laravel's private `local` disk. Only an approve
 
 ## Consultation records
 
-`consultations` stores one record per appointment request (`appointment_request_id` unique), organization, clinic, assigned doctor, diagnosis, recommendations, medicines, completion state and timestamp. Indexes support organization/doctor and organization/clinic views. Clinical content is intentionally excluded from security audit metadata. Medication fields are unstructured at present; prescription entities are not implemented.
+`consultations` stores one record per appointment request (`appointment_request_id` unique), organization, clinic, assigned doctor, diagnosis, recommendations, medicine notes, structured prescription items, treatment items, completion state and timestamp. Indexes support organization/doctor and organization/clinic views. Clinical content is intentionally excluded from security audit metadata. Prescription items are stored on the consultation, not as separate prescription entities.
 
 ## Follow-up appointment request
 

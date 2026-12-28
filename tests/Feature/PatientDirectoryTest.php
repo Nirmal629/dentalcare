@@ -339,6 +339,7 @@ class PatientDirectoryTest extends TestCase
 
     public function test_accountant_export_requires_permission_and_scopes_clinic_receipts(): void
     {
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-28 19:00:00', 'UTC'));
         [$org, $clinic, $staff] = $this->tenant();
         $patient = $this->profile($org, $clinic);
         $visit = $this->appointment($org, $clinic, ['patient_id' => $patient->id, 'status' => 'completed']);
@@ -351,11 +352,12 @@ class PatientDirectoryTest extends TestCase
         $role = Role::create(['organization_id' => $org->id, 'key' => 'chartered-accountant', 'name' => 'Accountant']);
         $accountant = User::factory()->create();
         $org->users()->attach($accountant, ['role_id' => $role->id, 'clinic_id' => $clinic->id, 'is_active' => true]);
-        $url = route('payments.export', [$org->slug, 'from' => today()->toDateString(), 'to' => today()->toDateString()]);
+        $url = route('payments.export', [$org->slug, 'from' => '2026-12-29', 'to' => '2026-12-29']);
         $this->actingAs($accountant)->get($url)->assertForbidden();
         $role->permissions()->attach(Permission::where('key', 'payments.export')->firstOrFail()->id);
         $response = $this->get($url)->assertOk()->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
         $this->assertStringContainsString('125.05', $response->streamedContent());
+        $this->assertStringContainsString('2026-12-29 00:30:00', $response->streamedContent());
         $this->assertDatabaseHas('security_audit_logs', ['action' => 'payment.exported']);
         $otherClinic = $org->clinics()->create(['name' => 'Other clinic', 'slug' => 'other-clinic']);
         $other = $this->profile($org, $otherClinic, ['patient_number' => 'PT-OTHER001']);

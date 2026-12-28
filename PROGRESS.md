@@ -1,5 +1,11 @@
 # Progress
 
+## 2026-12-29 — Consultation and regression continuation
+
+- Applied only `2026_12_28_000001_add_booking_policy_snapshots_to_appointment_requests.php` to the configured local MariaDB `dental` database; before/after count remained one appointment and both snapshot columns and migration record were verified. No schedules or clinical data were changed.
+- Payment CSV failures were caused by tests requesting UTC `today()` while the export uses the organization's Asia/Kolkata billing date. Tests now freeze a cross-midnight instant and assert the local receipt date/time. The two affected suites passed 18 tests / 254 assertions. An isolated full-suite run started before subsequent consultation edits passed 162 tests / 1,422 assertions; rerun required after those edits.
+- Consultation work in progress: blank optional treatment/prescription rows and absent optional follow-up consent no longer block a normal save; added treatment/procedure entry. Consultation, appointment and message-outbox creation now commit together, with visible retry guidance on an outbox storage failure. A doctor moved to a different clinic is denied access to old assigned visits, and displayed history respects the current clinic scope. Focused booking/consultation suites passed 39 tests / 272 assertions. Synthetic browser: doctor opened the queue, saved two treatments and a prescription, reopened the values and printed a summary; another doctor received 404. One simulated summary was recorded and redispatch found zero; no email was sent. UAT server and synthetic database removed. Final isolated full suite: **165 passed / 1,448 assertions / 0 failed**.
+
 ## 2026-12-29 — Booking policy validation checkpoint
 
 - Clinic policy now controls duration, public horizon and timezone; follow-up forms and server validation use clinic-local dates with their existing 12-month horizon. A failed date/conflict preserves the patient's entered values. Snapshot migration remains unapplied to the configured database and is required before using this code there.

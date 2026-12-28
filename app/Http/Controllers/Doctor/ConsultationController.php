@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Doctor;
 
-use App\Jobs\SendConsultationSummary;
 use App\Http\Controllers\Controller;
 use App\Models\AppointmentRequest;
 use App\Models\Consultation;
@@ -10,9 +9,11 @@ use App\Models\Organization;
 use App\Models\Role;
 use App\Models\SecurityAuditLog;
 use App\Services\BookingSlots;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -22,7 +23,7 @@ class ConsultationController extends Controller
 {
     public function edit(Organization $organization, AppointmentRequest $appointmentRequest, BookingSlots $slots): View
     {
-        $this->authorizeAppointment($organization, $appointmentRequest);
+        $clinicScope = $this->authorizeAppointment($organization, $appointmentRequest);
         return view('doctor.consultation', [
             'organization' => $organization,
             'appointmentRequest' => $appointmentRequest,
@@ -30,6 +31,7 @@ class ConsultationController extends Controller
             'consultation' => Consultation::where('appointment_request_id', $appointmentRequest->id)->first(),
             'patientHistory' => $appointmentRequest->patient_id
                 ? Consultation::query()->where('doctor_user_id', auth()->id())
+                    ->when($clinicScope, fn ($query) => $query->where('clinic_id', $clinicScope))
                     ->where('appointment_request_id', '!=', $appointmentRequest->id)
                     ->whereHas('appointmentRequest', fn ($query) => $query->where('patient_id', $appointmentRequest->patient_id)->where('organization_id', $organization->id))
                     ->with(['appointmentRequest.clinic'])
@@ -42,22 +44,30 @@ class ConsultationController extends Controller
     public function store(Request $request, Organization $organization, AppointmentRequest $appointmentRequest, BookingSlots $slots): RedirectResponse
     {
         $this->authorizeAppointment($organization, $appointmentRequest);
-        $data = $request->validate([
+        $input = $request->all();
+        foreach (['treatments', 'prescriptions'] as $field) {
+            if (isset($input[$field]) && is_array($input[$field])) {
+                $input[$field] = array_filter($input[$field], fn ($item) => ! is_array($item) || collect($item)->contains(fn ($value) => filled($value)));
+            }
+        }
+        $data = Validator::make($input, [
             'diagnosis' => ['required', 'string', 'max:20000'],
             'treatments' => ['nullable', 'array', 'max:20'],
-            'treatments.*.name' => ['required_with:treatments', 'string', 'max:160'],
+            'treatments.*' => ['array'],
+            'treatments.*.name' => ['required', 'string', 'max:160'],
             'treatments.*.notes' => ['nullable', 'string', 'max:500'],
             'recommendations' => ['nullable', 'string', 'max:20000'],
             'medicines' => ['nullable', 'string', 'max:20000'],
             'prescriptions' => ['nullable', 'array', 'max:20'],
-            'prescriptions.*.name' => ['required_with:prescriptions', 'string', 'max:160'],
+            'prescriptions.*' => ['array'],
+            'prescriptions.*.name' => ['required', 'string', 'max:160'],
             'prescriptions.*.dosage' => ['nullable', 'string', 'max:80'],
             'prescriptions.*.frequency' => ['nullable', 'string', 'max:80'],
             'prescriptions.*.duration' => ['nullable', 'string', 'max:80'],
             'follow_up_date' => ['nullable', 'date'],
             'follow_up_time' => ['nullable', 'date_format:H:i', 'required_with:follow_up_date'],
-            'follow_up_consent' => ['nullable', 'accepted'],
-        ]);
+            'follow_up_consent' => ['sometimes', 'accepted'],
+        ])->validate();
         if (! empty($data['follow_up_date'])) {
             $data['follow_up_date'] = \Carbon\CarbonImmutable::parse($data['follow_up_date'])->toDateString();
         }
@@ -170,19 +180,24 @@ class ConsultationController extends Controller
                     'ip_address' => $request->ip(),
                 ]);
             }
+            if ($lockedAppointment->patient_email && ! DB::table('consultation_message_outbox')->where('consultation_id', $visit->id)->exists()) {
+                try {
+                    DB::table('consultation_message_outbox')->insert([
+                        'organization_id' => $organization->id,
+                        'consultation_id' => $visit->id,
+                        'recipient' => $lockedAppointment->patient_email,
+                        'status' => 'queued',
+                        'queued_at' => now(),
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                } catch (QueryException $exception) {
+                    Log::error('Consultation message could not be queued.', ['appointment_id' => $lockedAppointment->id, 'organization_id' => $organization->id]);
+                    throw ValidationException::withMessages(['consultation' => 'The consultation was not saved because its message could not be queued. Please retry or contact an administrator.']);
+                }
+            }
         });
 
-        if ($appointmentRequest->patient_email) {
-            DB::table('consultation_message_outbox')->insertOrIgnore([
-                'organization_id' => $organization->id,
-                'consultation_id' => Consultation::where('appointment_request_id', $appointmentRequest->id)->value('id'),
-                'recipient' => $appointmentRequest->patient_email,
-                'status' => 'queued',
-                'queued_at' => now(),
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-        }
         return redirect()->route('doctor.consultations.edit', [$organization->slug, $appointmentRequest->id])->with('status', 'Consultation saved.');
     }
     public function print(Organization $organization, AppointmentRequest $appointmentRequest): View
@@ -192,11 +207,15 @@ class ConsultationController extends Controller
         return view('doctor.prescription-print', compact('organization','appointmentRequest','consultation'));
     }
 
-    private function authorizeAppointment(Organization $organization, AppointmentRequest $appointmentRequest): void
+    private function authorizeAppointment(Organization $organization, AppointmentRequest $appointmentRequest): ?int
     {
         abort_unless($appointmentRequest->organization_id === $organization->id, 404);
         abort_unless($appointmentRequest->doctor_user_id === auth()->id(), 404);
+        $membership = $organization->users()->whereKey(auth()->id())->wherePivot('is_active', true)->firstOrFail()->pivot;
+        abort_if($membership->clinic_id && (int) $membership->clinic_id !== (int) $appointmentRequest->clinic_id, 404);
         abort_unless(in_array($appointmentRequest->status, ['present', 'completed'], true), 409, 'The patient must be checked in before consultation.');
+
+        return $membership->clinic_id ? (int) $membership->clinic_id : null;
     }
 }
 

@@ -398,15 +398,18 @@ document.querySelector('[data-chart-period]')?.addEventListener('change', event 
     });
 });
 
-document.querySelectorAll('[data-prescriptions]').forEach(list => {
-    const renumber = () => list.querySelectorAll('.prescription-row').forEach((row, index) => row.querySelectorAll('input').forEach(input => input.name = input.name.replace(/prescriptions\[\d+\]/, 'prescriptions[' + index + ']')));
-    list.parentElement.querySelector('[data-add-prescription]')?.addEventListener('click', () => {
-        if (list.children.length >= 20) return;
-        const row = list.firstElementChild.cloneNode(true);
-        row.querySelectorAll('input').forEach(input => input.value = '');
-        list.append(row); renumber();
+[['prescriptions', 'prescription'], ['treatments', 'treatment']].forEach(([field, singular]) => {
+    document.querySelectorAll('[data-' + field + ']').forEach(list => {
+        const rowSelector = '.' + singular + '-row';
+        const renumber = () => list.querySelectorAll(rowSelector).forEach((row, index) => row.querySelectorAll('input').forEach(input => input.name = input.name.replace(new RegExp(field + '\\[\\d+\\]'), field + '[' + index + ']')));
+        list.parentElement.querySelector('[data-add-' + singular + ']')?.addEventListener('click', () => {
+            if (list.children.length >= 20) return;
+            const row = list.firstElementChild.cloneNode(true);
+            row.querySelectorAll('input').forEach(input => input.value = '');
+            list.append(row); renumber();
+        });
+        list.addEventListener('click', event => { if (event.target.matches('[data-remove-' + singular + ']') && list.children.length > 1) { event.target.closest(rowSelector).remove(); renumber(); } });
     });
-    list.addEventListener('click', event => { if (event.target.matches('[data-remove-prescription]') && list.children.length > 1) { event.target.closest('.prescription-row').remove(); renumber(); } });
 });
 const slotDate = document.querySelector('[data-slot-date]');
 const slotTime = document.querySelector('[data-slot-time]');

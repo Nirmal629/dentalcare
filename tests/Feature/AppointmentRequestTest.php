@@ -308,6 +308,70 @@ class AppointmentRequestTest extends TestCase
         $this->assertDatabaseHas('consultations', ['appointment_request_id' => $booking->id, 'diagnosis' => 'Final synthetic diagnosis']);
     }
 
+    public function test_doctor_cannot_access_an_assigned_consultation_outside_current_clinic_scope(): void
+    {
+        [$organization, $clinic, , $doctor] = $this->setupTenant();
+        $otherClinic = $organization->clinics()->create(['name' => 'Other Clinic', 'slug' => 'other-clinic']);
+        $booking = AppointmentRequest::create([
+            'organization_id' => $organization->id, 'clinic_id' => $clinic->id, 'doctor_user_id' => $doctor->id,
+            'reference' => 'AR-DOCTOR-SCOPE', 'patient_name' => 'Synthetic Patient', 'patient_phone' => '1234567890',
+            'preferred_date' => today(), 'preferred_time' => '10:00', 'status' => 'present', 'contact_consent_at' => now(),
+        ]);
+        $url = route('doctor.consultations.edit', [$organization->slug, $booking->id]);
+        $this->actingAs($doctor)->post($url, ['diagnosis' => 'Synthetic'])->assertSessionHasNoErrors();
+        $this->get($url)->assertOk();
+        $organization->users()->updateExistingPivot($doctor->id, ['clinic_id' => $otherClinic->id]);
+        $this->get($url)->assertNotFound();
+        $this->get(route('doctor.consultations.print', [$organization->slug, $booking->id]))->assertNotFound();
+        $this->post($url, ['diagnosis' => 'Unauthorized update'])->assertNotFound();
+        $this->assertDatabaseHas('consultations', ['appointment_request_id' => $booking->id, 'diagnosis' => 'Synthetic']);
+    }
+
+    public function test_consultation_form_accepts_empty_optional_rows_and_validates_partial_rows(): void
+    {
+        [$organization, $clinic, , $doctor] = $this->setupTenant();
+        $booking = AppointmentRequest::create([
+            'organization_id' => $organization->id, 'clinic_id' => $clinic->id, 'doctor_user_id' => $doctor->id,
+            'reference' => 'AR-FORM-ROWS', 'patient_name' => 'Synthetic Patient', 'patient_phone' => '1234567890',
+            'preferred_date' => today(), 'preferred_time' => '10:00', 'status' => 'present', 'contact_consent_at' => now(),
+        ]);
+        $url = route('doctor.consultations.store', [$organization->slug, $booking->id]);
+        $this->actingAs($doctor)->post($url, ['diagnosis' => 'Synthetic', 'prescriptions' => [['name' => '', 'dosage' => 'one']]])
+            ->assertSessionHasErrors('prescriptions.0.name');
+        $this->post($url, ['diagnosis' => 'Synthetic', 'treatments' => [['name' => '', 'notes' => 'notes']]])
+            ->assertSessionHasErrors('treatments.0.name');
+        $this->assertDatabaseCount('consultations', 0);
+        $this->post($url, ['diagnosis' => 'Synthetic', 'prescriptions' => [['name' => '', 'dosage' => '', 'frequency' => '', 'duration' => '']], 'treatments' => [['name' => 'Cleaning', 'notes' => 'Routine']]])
+            ->assertSessionHasNoErrors();
+        $consultation = Consultation::where('appointment_request_id', $booking->id)->firstOrFail();
+        $this->assertSame([], $consultation->prescription_items);
+        $this->assertSame([['name' => 'Cleaning', 'notes' => 'Routine']], $consultation->treatment_items);
+        $this->get(route('doctor.consultations.edit', [$organization->slug, $booking->id]))->assertOk()->assertSee('Cleaning');
+    }
+
+    public function test_consultation_and_message_outbox_commit_together_and_retry_once(): void
+    {
+        [$organization, $clinic, , $doctor] = $this->setupTenant();
+        $booking = AppointmentRequest::create([
+            'organization_id' => $organization->id, 'clinic_id' => $clinic->id, 'doctor_user_id' => $doctor->id,
+            'reference' => 'AR-OUTBOX-ROLLBACK', 'patient_name' => 'Synthetic Patient', 'patient_phone' => '1234567890',
+            'patient_email' => 'patient@example.test', 'preferred_date' => today(), 'preferred_time' => '10:00',
+            'status' => 'present', 'contact_consent_at' => now(),
+        ]);
+        $url = route('doctor.consultations.store', [$organization->slug, $booking->id]);
+        \Illuminate\Support\Facades\DB::unprepared("CREATE TRIGGER fail_consultation_outbox BEFORE INSERT ON consultation_message_outbox BEGIN SELECT RAISE(FAIL, 'synthetic outbox failure'); END");
+        $this->actingAs($doctor)->post($url, ['diagnosis' => 'Synthetic'])->assertSessionHasErrors('consultation');
+        $this->assertDatabaseCount('consultations', 0);
+        $this->assertDatabaseCount('consultation_message_outbox', 0);
+        $this->assertSame('present', $booking->fresh()->status);
+        \Illuminate\Support\Facades\DB::unprepared('DROP TRIGGER fail_consultation_outbox');
+        $this->post($url, ['diagnosis' => 'Synthetic'])->assertSessionHasNoErrors();
+        $this->post($url, ['diagnosis' => 'Synthetic'])->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('consultations', 1);
+        $this->assertDatabaseCount('consultation_message_outbox', 1);
+        $this->assertSame('completed', $booking->fresh()->status);
+    }
+
     public function test_consultation_follow_up_uses_clinic_local_date_bounds(): void
     {
         $this->travelTo(\Carbon\Carbon::parse('2027-01-02 01:00:00', 'UTC'));

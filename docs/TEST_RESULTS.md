@@ -4,6 +4,14 @@ Date: 2026-12-25 (Asia/Calcutta)
 
 Current results are recorded first. Older sections are checkpoint history; the former direct Razorpay sandbox checkout/reconciliation behavior was removed on 2026-12-27 and is not current.
 
+## Consultation continuation and local migration — 2026-12-29
+
+- `C:\xampp\php\php.exe artisan test`: **165 passed / 1,448 assertions / 0 failed** with isolated SQLite `:memory:`. Booking/consultation suites: **39 passed / 272 assertions**. The previously failing payment-export fixtures now freeze an instant crossing UTC/local midnight and assert Asia/Kolkata's date and time.
+- Consultation form handles blank and incomplete optional rows, accepts a visit with no follow-up, and persists treatments. An induced outbox insert failure rolls back the consultation and appointment, displays retry guidance, and succeeds once on retry. Current doctor clinic scope is enforced for view/print/write. Synthetic browser UAT exercised doctor queue, two treatment rows, prescription, reopen and print, and other-doctor 404. One simulated email outcome was stored; a second dispatch found zero queued messages and no actual email was sent.
+- `npm.cmd run build`, `artisan view:cache` and `git diff --check` passed. The initial focused run failed two tests due to absent optional follow-up consent being treated as required; this was fixed and rerun. Browser's first attempt encountered the existing modal container, then successfully opened it. Test server and synthetic data were removed.
+- Applied only the additive booking snapshot migration to the verified local MariaDB database; before/after appointment count was one, both columns exist and migration is recorded. No actual clinic schedule or medical data was modified.
+- Reverse membership/writer races, broader REQ-004–009 acceptance, production readiness and live email remain open. Synthetic UAT is not clinic-owner acceptance.
+
 ## Configurable booking policy — 2026-12-29
 
 - Isolated SQLite: `C:\xampp\php\php.exe artisan test tests\Feature\AppointmentRequestTest.php tests\Feature\AppointmentReminderTest.php` **34 passed / 240 assertions**. Includes clinic-local date boundaries for doctor and patient follow-ups, policy snapshots and DST. Initial run had one test assertion mismatch on SQLite date storage, corrected before this rerun.

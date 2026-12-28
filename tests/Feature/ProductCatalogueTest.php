@@ -111,6 +111,7 @@ class ProductCatalogueTest extends TestCase
 
     public function test_product_invoice_is_separate_and_scoped_to_visit_and_clinic(): void
     {
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-28 19:00:00', 'UTC'));
         $org = Organization::create(['name' => 'First', 'slug' => 'first']);
         $other = Organization::create(['name' => 'Other', 'slug' => 'other']);
         $clinic = $org->clinics()->create(['name' => 'Clinic', 'slug' => 'clinic']);
@@ -140,10 +141,11 @@ class ProductCatalogueTest extends TestCase
         $this->get(route('payments.index', $org->slug))->assertOk()->assertSee('250.10');
         $role->permissions()->attach(Permission::where('key', 'payments.export')->firstOrFail()->id);
         $export = route('payments.export', [$org->slug,
-            'from' => today()->toDateString(), 'to' => today()->toDateString()]);
+            'from' => '2026-12-29', 'to' => '2026-12-29']);
         $csv = $this->get($export)->assertOk()->streamedContent();
         $this->assertStringContainsString('product,'.$invoice->reference, $csv);
         $this->assertStringContainsString('250.10', $csv);
+        $this->assertStringContainsString('2026-12-29 00:30:00', $csv);
         $this->assertDatabaseHas('security_audit_logs', ['action' => 'product.invoice_paid']);
         $this->assertDatabaseHas('product_invoice_items', ['product_invoice_id' => $invoice->id, 'product_name' => 'Brush', 'quantity' => 2, 'unit_paise' => 12505, 'total_paise' => 25010]);
         $this->post(route('product-invoices.refund', [$org->slug, $invoice->reference]), ['reason' => 'Patient returned item'])->assertRedirect();
