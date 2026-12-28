@@ -3,10 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Clinic;
+use App\Models\AppointmentRequest;
 use App\Models\DoctorAvailability;
 use App\Models\Role;
 use App\Models\ClinicClosure;
 use App\Models\Organization;
+use App\Models\SecurityAuditLog;
+use App\Services\BookingSlots;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,7 +22,7 @@ class OrganizationClinicController extends Controller
     public function index(Organization $organization): View
     {
         $doctors = $organization->users()->wherePivot('is_active', true)->wherePivot('role_id', Role::where('organization_id', $organization->id)->where('key', 'doctor')->value('id'))->orderBy('name')->get();
-        return view('organization.clinics', ['organization' => $organization, 'clinics' => $organization->clinics()->orderBy('name')->get(), 'doctors' => $doctors, 'availability' => DoctorAvailability::where('organization_id',$organization->id)->with(['clinic'])->orderBy('weekday')->orderBy('starts_at')->get(), 'closures' => ClinicClosure::where('organization_id',$organization->id)->with('clinic')->orderBy('closed_on')->get()]);
+        return view('organization.clinics', ['organization' => $organization, 'membership' => $organization->users()->whereKey(auth()->id())->firstOrFail()->pivot, 'clinics' => $organization->clinics()->orderBy('name')->get(), 'doctors' => $doctors, 'availability' => DoctorAvailability::where('organization_id',$organization->id)->with(['clinic'])->orderBy('weekday')->orderBy('starts_at')->get(), 'closures' => ClinicClosure::where('organization_id',$organization->id)->with('clinic')->orderBy('closed_on')->get()]);
     }
 
     public function store(Request $request, Organization $organization): RedirectResponse
@@ -49,6 +52,47 @@ class OrganizationClinicController extends Controller
         }, 3);
 
         return back()->with('status', 'Clinic updated.');
+    }
+
+    public function bookingPolicy(Request $request, Organization $organization, Clinic $clinic, BookingSlots $slots): RedirectResponse
+    {
+        abort_unless($clinic->organization_id === $organization->id, 404);
+        $data = $request->validate([
+            'booking_duration_minutes' => ['required', 'integer', 'min:5', 'max:180'],
+            'booking_horizon_months' => ['required', 'integer', 'min:1', 'max:24'],
+            'booking_timezone' => ['required', 'string', 'max:64', 'timezone'],
+        ]);
+        DB::transaction(function () use ($request, $organization, $clinic, $data, $slots): void {
+            Organization::whereKey($organization->id)->lockForUpdate()->firstOrFail();
+            $locked = $organization->clinics()->lockForUpdate()->findOrFail($clinic->id);
+            abort_unless($request->user()->hasPermissionInOrganization('clinics.manage', $organization->id), 403);
+            $membership = $organization->users()->whereKey($request->user()->id)->wherePivot('is_active', true)->firstOrFail()->pivot;
+            abort_unless(! $membership->clinic_id || (int) $membership->clinic_id === (int) $locked->id, 404);
+            $previousZone = $slots->timezone($locked);
+            if ($previousZone !== $data['booking_timezone']) {
+                if (AppointmentRequest::where('organization_id', $organization->id)->where('clinic_id', $locked->id)->whereIn('status', ['pending', 'confirmed', 'present'])->exists()) {
+                    throw ValidationException::withMessages(['booking_timezone' => 'Resolve pending, confirmed and checked-in appointments before changing the timezone.']);
+                }
+                AppointmentRequest::where('organization_id', $organization->id)->where('clinic_id', $locked->id)->whereNull('booking_timezone')->update(['booking_timezone' => $previousZone]);
+            }
+            $before = ['booking_duration_minutes' => $slots->duration($locked), 'booking_horizon_months' => (int) data_get($locked->settings, 'booking_horizon_months', 6), 'booking_timezone' => $previousZone];
+            $settings = $locked->settings ?? [];
+            $settings['booking_duration_minutes'] = (int) $data['booking_duration_minutes'];
+            $settings['booking_horizon_months'] = (int) $data['booking_horizon_months'];
+            $settings['booking_timezone'] = $data['booking_timezone'];
+            $locked->update(['settings' => $settings]);
+            SecurityAuditLog::create([
+                'organization_id' => $organization->id,
+                'actor_user_id' => $request->user()->id,
+                'action' => 'clinic.booking_policy_updated',
+                'subject_type' => 'Clinic',
+                'subject_id' => (string) $locked->id,
+                'metadata' => ['before' => $before, 'after' => array_intersect_key($settings, $before)],
+                'ip_address' => $request->ip(),
+            ]);
+        }, 3);
+
+        return back()->with('status', 'Booking policy updated.');
     }
 
     public function availability(Request $request, Organization $organization): RedirectResponse

@@ -2,6 +2,7 @@
 
 | Task | Status | Evidence |
 |---|---|---|
+| Configurable booking policy and follow-up/membership acceptance | IN PROGRESS | 34 focused tests passed; isolated signed-follow-up and membership-controller races plus sampled browser checks passed. Full regression: 160 passed, 2 payment-export failures. Reverse races and broader acceptance remain. Migration not applied to configured database. |
 | REQ-001–003 booking and check-in validation | IN PROGRESS | Per-doctor holds and follow-up checks implemented; 158 isolated SQLite tests pass. Synthetic browser checks and InnoDB public-booking race passed; a synthetic SQL doctor-deactivation-before-booking test passed. Actual membership-controller/follow-up races, full follow-up UAT and configurable policies remain open. User requested synthetic schedules for testing, not real clinic changes. |
 | Reported 403 experience and access controls | VERIFIED | User identified Front Desk; its default/repaired grants do not include Users & Roles access. Fixed verified navigation/control mismatches and added a safe 403 page; 43 affected tests passed and three synthetic roles were browser-tested. Navigation path was not known. |
 | Payment day closure integrity and feedback | IN PROGRESS | Sequential isolated SQLite tests and synthetic browser checks passed for closed-day posting guards and feedback. MySQL concurrent close/post tests and historical timezone reconciliation remain outstanding; do not rely on closure for production reconciliation yet. |

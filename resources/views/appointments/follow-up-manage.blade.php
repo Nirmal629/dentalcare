@@ -21,8 +21,8 @@
             <form method="post" action="{{ URL::temporarySignedRoute('appointments.followups.reschedule', $appointmentRequest->preferred_date->copy()->endOfDay()->addDays(2), ['organization' => $organization->slug, 'appointmentRequest' => $appointmentRequest->id, 'version' => $appointmentRequest->reminder_token_version], false) }}">
                 @csrf
                 <div class="booking-datetime">
-                    <label>Preferred date<input name="preferred_date" type="date" required min="{{ now()->toDateString() }}" max="{{ now()->addMonths(12)->toDateString() }}"></label>
-                    <label>Preferred time<input name="preferred_time" type="time" required></label>
+                    <label>Preferred date<input name="preferred_date" type="date" required min="{{ $followUpDateBounds[0] }}" max="{{ $followUpDateBounds[1] }}" value="{{ old('preferred_date') }}"></label>
+                    <label>Preferred time<input name="preferred_time" type="time" required value="{{ old('preferred_time') }}"></label>
                 </div>
                 @error('preferred_date')<p class="form-error">{{ $message }}</p>@enderror
                 @error('preferred_time')<p class="form-error">{{ $message }}</p>@enderror

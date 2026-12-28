@@ -1,5 +1,18 @@
 # Progress
 
+## 2026-12-29 — Booking policy validation checkpoint
+
+- Clinic policy now controls duration, public horizon and timezone; follow-up forms and server validation use clinic-local dates with their existing 12-month horizon. A failed date/conflict preserves the patient's entered values. Snapshot migration remains unapplied to the configured database and is required before using this code there.
+- Isolated MariaDB/InnoDB contention: two signed follow-ups for one doctor/time produced one reschedule with three lock waits; membership deactivation through the actual administrator endpoint completed before a waiting Front Desk cancellation, which returned 404 without changing the appointment. Reverse ordering and other writer combinations remain untested.
+- Isolated synthetic browser: administrator saved a 45-minute/four-month UTC policy and could not change timezone with active bookings; conflicting patient reschedule showed an error and retained entered values, valid reschedule succeeded and invalidated the old link; Front Desk confirmed the rescheduled request and received 403 on clinic settings. No live provider or configured database used. Synthetic workers and database were stopped and removed.
+- `C:\xampp\php\php.exe artisan test tests\Feature\AppointmentRequestTest.php tests\Feature\AppointmentReminderTest.php`: **34 passed / 240 assertions**. Initial run had one new assertion failure because SQLite stores the date with a time component; corrected the assertion. Full isolated `artisan test`: **160 passed, 2 failed / 1,401 assertions**; the two payment CSV tests returned no receipts at the known UTC/Asia-Kolkata date boundary. This remains unresolved and the suite is not passing. Blade compilation and diff whitespace check passed. Pint check passed for the service but reported formatting issues in both existing test files.
+
+## 2026-12-29 — Configurable booking policy implementation in progress
+
+- Implemented clinic-scoped duration (5–180 minutes), public booking horizon (1–24 months), and IANA timezone settings under Clinics with authorization and audit. New requests snapshot duration/timezone; previous 30-minute requests retain their duration. Timezone changes are blocked while a clinic has pending, confirmed or checked-in appointments and preserve legacy historical timezone values before the change. Ambiguous/nonexistent daylight-saving local times are not offered.
+- Added migration `2026_12_28_000001_add_booking_policy_snapshots_to_appointment_requests.php`; it has only been applied to isolated automated SQLite tests, not the configured application database. Do not use the updated booking code against a database until the additive migration is applied safely.
+- Initial focused run after policy work: **32 passed / 222 assertions**. Additional clinic-scope test added afterward; rerun pending. InnoDB follow-up/membership races and isolated browser UAT remain in progress. No real clinic data or provider has been changed.
+
 ## 2026-12-28 — Per-doctor booking continuation
 
 - Public requests now select a doctor. The shared slot policy checks 30-minute pending, confirmed and present holds, including overlapping times across clinics/timezones; unassigned legacy holds conservatively block the same clinic. Doctor follow-up creation and signed rescheduling use the same policy and reject unavailable slots without partial updates. Staff may confirm different doctors at the same time.

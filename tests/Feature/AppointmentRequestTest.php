@@ -308,6 +308,30 @@ class AppointmentRequestTest extends TestCase
         $this->assertDatabaseHas('consultations', ['appointment_request_id' => $booking->id, 'diagnosis' => 'Final synthetic diagnosis']);
     }
 
+    public function test_consultation_follow_up_uses_clinic_local_date_bounds(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2027-01-02 01:00:00', 'UTC'));
+        [$organization, $clinic, , $doctor] = $this->setupTenant();
+        $clinic->update(['settings' => ['booking_timezone' => 'America/Los_Angeles']]);
+        $permission = Permission::firstOrCreate(['key' => 'consultations.manage'], ['description' => 'Manage consultations']);
+        $role = $organization->users()->whereKey($doctor->id)->firstOrFail()->pivot->role_id;
+        Role::findOrFail($role)->permissions()->syncWithoutDetaching([$permission->id]);
+        $booking = AppointmentRequest::create([
+            'organization_id' => $organization->id, 'clinic_id' => $clinic->id, 'doctor_user_id' => $doctor->id,
+            'reference' => 'AR-LOCAL-DATE', 'patient_name' => 'Synthetic Patient', 'patient_phone' => '1234567890',
+            'preferred_date' => '2027-01-01', 'preferred_time' => '16:00', 'status' => 'present', 'contact_consent_at' => now(),
+        ]);
+        \App\Models\DoctorAvailability::create(['organization_id' => $organization->id, 'clinic_id' => $clinic->id, 'doctor_user_id' => $doctor->id, 'weekday' => 5, 'starts_at' => '18:00', 'ends_at' => '20:00']);
+        $this->actingAs($doctor)->get(route('doctor.consultations.edit', [$organization->slug, $booking->id]))
+            ->assertOk()->assertSee('min="2027-01-01"', false)->assertSee('max="2028-01-01"', false);
+        $url = route('doctor.consultations.store', [$organization->slug, $booking->id]);
+        $data = ['diagnosis' => 'Synthetic diagnosis', 'follow_up_time' => '18:00', 'follow_up_consent' => 'yes'];
+        $this->post($url, $data + ['follow_up_date' => '2026-12-31'])->assertSessionHasErrors('follow_up_date');
+        $this->assertDatabaseCount('consultations', 0);
+        $this->post($url, $data + ['follow_up_date' => '2027-01-01'])->assertSessionHasNoErrors();
+        $this->assertSame('2027-01-01', AppointmentRequest::where('parent_appointment_request_id', $booking->id)->firstOrFail()->preferred_date->toDateString());
+    }
+
     public function test_booking_revalidates_schedule_closure_and_membership(): void
     {
         [$organization, $clinic, $staff, $doctor] = $this->setupTenant();
@@ -324,6 +348,64 @@ class AppointmentRequestTest extends TestCase
         $this->getJson(route('appointments.slots', [$organization->slug, $clinic->slug, 'date' => $date, 'doctor_user_id' => $doctor->id]))->assertJson(['slots' => []]);
         $this->post($url, $payload)->assertSessionHasErrors('preferred_time');
         $this->assertDatabaseCount('appointment_requests', 0);
+    }
+
+    public function test_clinic_booking_policy_preserves_existing_appointments_and_enforces_new_rules(): void
+    {
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2030-01-02 18:31:00', 'UTC'));
+        [$organization, $clinic, $staff, $doctor] = $this->setupTenant();
+        $role = Role::create(['organization_id' => $organization->id, 'name' => 'Policy Admin', 'key' => 'policy-admin']);
+        $role->permissions()->attach(Permission::firstOrCreate(['key' => 'clinics.manage'], ['description' => 'Manage clinics']));
+        $admin = User::factory()->create();
+        $organization->users()->attach($admin, ['role_id' => $role->id, 'clinic_id' => null, 'is_active' => true]);
+        $clinic->update(['settings' => ['unrelated' => 'preserved']]);
+        $historical = AppointmentRequest::create(['organization_id' => $organization->id, 'clinic_id' => $clinic->id, 'reference' => 'AR-HISTORY-POLICY', 'patient_name' => 'Synthetic', 'patient_phone' => '1234567890', 'preferred_date' => '2029-12-01', 'preferred_time' => '10:00', 'status' => 'completed', 'contact_consent_at' => now()]);
+        $url = route('organization.clinics.booking-policy', [$organization->slug, $clinic->id]);
+        $policy = ['booking_duration_minutes' => 45, 'booking_horizon_months' => 2, 'booking_timezone' => 'Asia/Kolkata'];
+        $this->actingAs($staff)->put($url, $policy)->assertForbidden();
+        $otherClinic = $organization->clinics()->create(['name' => 'Other Clinic', 'slug' => 'other-policy-clinic']);
+        $organization->users()->updateExistingPivot($admin->id, ['clinic_id' => $otherClinic->id]);
+        $this->actingAs($admin)->put($url, $policy)->assertNotFound();
+        $organization->users()->updateExistingPivot($admin->id, ['clinic_id' => null]);
+        $this->actingAs($admin)->put($url, array_merge($policy, ['booking_duration_minutes' => 0]))->assertSessionHasErrors('booking_duration_minutes');
+        $this->put($url, array_merge($policy, ['booking_timezone' => 'Not/A_Timezone']))->assertSessionHasErrors('booking_timezone');
+        $this->put($url, $policy)->assertSessionHasNoErrors();
+        $this->assertSame(config('app.timezone'), $historical->fresh()->booking_timezone);
+        $this->assertSame('preserved', $clinic->fresh()->settings['unrelated']);
+        $this->assertDatabaseHas('security_audit_logs', ['action' => 'clinic.booking_policy_updated', 'subject_id' => (string) $clinic->id]);
+        $this->get(route('appointments.create', [$organization->slug, $clinic->slug]))->assertSee('min="2030-01-03"', false)->assertSee('max="2030-03-03"', false);
+        $date = '2030-01-05';
+        $this->schedule($organization, $clinic, $doctor, $date);
+        $payload = ['patient_name' => 'Synthetic', 'patient_phone' => '1234567890', 'preferred_date' => $date, 'preferred_time' => '09:00', 'contact_consent' => 'yes', 'doctor_user_id' => $doctor->id];
+        $this->post(route('appointments.store', [$organization->slug, $clinic->slug]), array_merge($payload, ['preferred_date' => '2030-03-04']))->assertSessionHasErrors('preferred_date');
+        $this->post(route('appointments.store', [$organization->slug, $clinic->slug]), $payload)->assertSessionHasNoErrors();
+        $booking = AppointmentRequest::where('status', 'pending')->firstOrFail();
+        $this->assertSame(45, (int) $booking->booking_duration_minutes);
+        $this->assertSame('Asia/Kolkata', $booking->booking_timezone);
+        $this->put($url, array_merge($policy, ['booking_timezone' => 'UTC']))->assertSessionHasErrors('booking_timezone');
+        $this->put($url, array_merge($policy, ['booking_duration_minutes' => 30]))->assertSessionHasNoErrors();
+        $times = $this->getJson(route('appointments.slots', [$organization->slug, $clinic->slug, 'date' => $date, 'doctor_user_id' => $doctor->id]))->assertOk()->json('slots');
+        $this->assertNotContains('09:30', $times);
+        $this->assertContains('10:00', $times);
+        $this->actingAs($staff)->put(route('organization.appointments.update', [$organization->slug, $booking->id]), ['status' => 'confirmed', 'doctor_user_id' => $doctor->id])->assertSessionHasNoErrors();
+        $this->assertSame('confirmed', $booking->fresh()->status);
+    }
+
+    public function test_booking_slots_exclude_ambiguous_and_nonexistent_dst_times(): void
+    {
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2030-01-01 00:00:00', 'UTC'));
+        [$organization, $clinic, , $doctor] = $this->setupTenant();
+        $clinic->update(['settings' => ['booking_timezone' => 'America/New_York']]);
+        DoctorAvailability::create(['organization_id' => $organization->id, 'clinic_id' => $clinic->id, 'doctor_user_id' => $doctor->id, 'weekday' => 0, 'starts_at' => '00:00', 'ends_at' => '04:00']);
+        $slots = app(\App\Services\BookingSlots::class);
+        $spring = $slots->available($organization, $clinic, '2030-03-10', $doctor->id);
+        $this->assertNotContains('02:00', $spring);
+        $this->assertNotContains('02:30', $spring);
+        $this->assertContains('03:00', $spring);
+        $autumn = $slots->available($organization, $clinic, '2030-11-03', $doctor->id);
+        $this->assertNotContains('01:00', $autumn);
+        $this->assertNotContains('01:30', $autumn);
+        $this->assertContains('02:00', $autumn);
     }
 
     public function test_clinic_schedule_uses_the_organizations_doctor_role_and_rejects_other_staff(): void

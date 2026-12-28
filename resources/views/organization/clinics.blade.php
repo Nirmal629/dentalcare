@@ -10,6 +10,23 @@
 <section class="dashboard-card admin-section"><div class="dashboard-card-heading"><div><p class="eyebrow">Location setup</p><h2>Add a clinic</h2></div></div>
     <form class="admin-form" method="post" action="{{ route('organization.clinics.store', $organization->slug) }}">@csrf<div class="admin-field-grid admin-field-grid-three"><label>Clinic name<input name="name" required maxlength="160" placeholder="Clinic location name"></label><label>URL key<input name="slug" required pattern="[A-Za-z0-9_-]+" maxlength="100" placeholder="location-key"><small>Used in clinic booking URLs.</small></label><label>Status<select name="status"><option value="active">Active</option><option value="inactive">Inactive</option></select></label></div><button class="button button-primary" type="submit">Add clinic</button></form>
 </section>
+<section class="dashboard-card admin-section">
+    <div class="dashboard-card-heading"><div><p class="eyebrow">Booking controls</p><h2>Booking policies</h2></div></div>
+    <p class="workspace-note">Duration and booking horizon apply to new requests. The timezone cannot be changed while appointments are pending, confirmed or checked in. Existing appointment times are preserved.</p>
+    @foreach($clinics as $clinic)
+        @if(! $membership->clinic_id || (int) $membership->clinic_id === (int) $clinic->id)
+        <form class="workspace-form" method="post" action="{{ route('organization.clinics.booking-policy', [$organization->slug, $clinic->id]) }}">
+            @csrf @method('put')
+            <h3>{{ $clinic->name }}</h3>
+            <label>Slot duration (minutes)<input type="number" name="booking_duration_minutes" min="5" max="180" required value="{{ data_get($clinic->settings, 'booking_duration_minutes', 30) }}"></label>
+            <label>Public booking horizon (months)<input type="number" name="booking_horizon_months" min="1" max="24" required value="{{ data_get($clinic->settings, 'booking_horizon_months', 6) }}"></label>
+            <label>Clinic timezone<input name="booking_timezone" list="booking-timezones" maxlength="64" required value="{{ data_get($clinic->settings, 'booking_timezone', config('app.timezone')) }}"><small>Use an IANA timezone, for example Asia/Kolkata.</small></label>
+            <button class="button button-small button-secondary" type="submit">Save booking policy</button>
+        </form>
+        @endif
+    @endforeach
+    <datalist id="booking-timezones">@foreach(timezone_identifiers_list() as $timezone)<option value="{{ $timezone }}">@endforeach</datalist>
+</section>
 <section class="dashboard-card admin-section"><div class="dashboard-card-heading"><div><p class="eyebrow">Organization locations</p><h2>Configured clinics</h2></div><span class="admin-count">{{ $clinics->count() }} locations</span></div>
     <div class="clinic-admin-list">@forelse($clinics as $clinic)<form class="clinic-admin-row" method="post" action="{{ route('organization.clinics.update', [$organization->slug, $clinic->id]) }}">@csrf @method('put')<div class="clinic-row-title"><span class="clinic-monogram">{{ mb_substr($clinic->name, 0, 1) }}</span><span><strong>{{ $clinic->name }}</strong><small>/book/{{ $organization->slug }}/{{ $clinic->slug }}</small></span></div><label>Clinic name<input name="name" value="{{ $clinic->name }}" required maxlength="160"></label><label>URL key<input name="slug" value="{{ $clinic->slug }}" required pattern="[A-Za-z0-9_-]+" maxlength="100"></label><label>Status<select name="status"><option value="active" @selected($clinic->status === 'active')>Active</option><option value="inactive" @selected($clinic->status === 'inactive')>Inactive</option></select></label><button class="button button-small button-secondary" type="submit">Save changes</button></form>@empty<div class="dashboard-empty"><strong>No clinics configured</strong><p>Add a clinic location to set up its workspace.</p></div>@endforelse</div>
 </section>

@@ -4,6 +4,13 @@ Date: 2026-12-25 (Asia/Calcutta)
 
 Current results are recorded first. Older sections are checkpoint history; the former direct Razorpay sandbox checkout/reconciliation behavior was removed on 2026-12-27 and is not current.
 
+## Configurable booking policy — 2026-12-29
+
+- Isolated SQLite: `C:\xampp\php\php.exe artisan test tests\Feature\AppointmentRequestTest.php tests\Feature\AppointmentReminderTest.php` **34 passed / 240 assertions**. Includes clinic-local date boundaries for doctor and patient follow-ups, policy snapshots and DST. Initial run had one test assertion mismatch on SQLite date storage, corrected before this rerun.
+- Full `C:\xampp\php\php.exe artisan test`: **160 passed, 2 failed / 1,401 assertions**. The accountant and product payment-export tests found no receipts in their CSV at the known UTC/Asia-Kolkata date boundary; root cause remains to be confirmed. Blade compilation and `git diff --check` passed. Pint reported formatting issues in both test files; it passed for `BookingSlots.php`.
+- Isolated MariaDB/InnoDB: two signed follow-ups competing for one slot yielded one reschedule with three lock waits; actual administrator membership deactivation before a waiting Front Desk cancellation returned 404 and left the appointment pending. Reverse order and other mutation combinations remain untested.
+- Synthetic browser UAT: authorized policy save and timezone-change rejection with active appointments; patient conflict, retained input, successful reschedule and old-link denial; Front Desk confirmation and clinic-settings 403. Test processes and fixtures removed. No configured database or live provider was used. Migration remains unapplied to configured database.
+
 ## Per-doctor booking continuation — 2026-12-28
 
 - `C:\xampp\php\php.exe artisan test tests\Feature\AppointmentRequestTest.php tests\Feature\AppointmentReminderTest.php`: **30 passed / 192 assertions / 0 failed**, SQLite `:memory:`. Covers different doctors at one time, overlap across clinic timezones, legacy unassigned holds, rejected follow-up conflicts with rollback, rescheduling and existing authorization checks.

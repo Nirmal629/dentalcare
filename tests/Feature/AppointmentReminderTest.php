@@ -179,6 +179,26 @@ class AppointmentReminderTest extends TestCase
         $this->get($wrongTenant)->assertNotFound();
     }
 
+    public function test_rescheduling_uses_clinic_local_date_bounds(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2027-01-02 01:00:00', 'UTC'));
+        [$organization, $clinic] = $this->tenant();
+        $clinic->update(['settings' => ['booking_timezone' => 'America/Los_Angeles']]);
+        $followUp = $this->followUp($organization, $clinic);
+        $role = \App\Models\Role::create(['organization_id' => $organization->id, 'name' => 'Doctor', 'key' => 'doctor']);
+        $doctor = \App\Models\User::factory()->create();
+        $organization->users()->attach($doctor, ['role_id' => $role->id, 'clinic_id' => $clinic->id, 'is_active' => true]);
+        $followUp->update(['doctor_user_id' => $doctor->id]);
+        \App\Models\DoctorAvailability::create(['organization_id' => $organization->id, 'clinic_id' => $clinic->id, 'doctor_user_id' => $doctor->id, 'weekday' => 5, 'starts_at' => '18:00', 'ends_at' => '20:00']);
+        $this->get($this->manageUrl($organization, $followUp, 'appointments.followups.manage'))
+            ->assertOk()->assertSee('min="2027-01-01"', false)->assertSee('max="2028-01-01"', false);
+        $url = $this->manageUrl($organization, $followUp, 'appointments.followups.reschedule');
+        $this->post($url, ['preferred_date' => '2026-12-31', 'preferred_time' => '18:00'])->assertSessionHasErrors('preferred_date');
+        $this->post($url, ['preferred_date' => '2028-01-02', 'preferred_time' => '18:00'])->assertSessionHasErrors('preferred_date');
+        $this->post($url, ['preferred_date' => '2027-01-01', 'preferred_time' => '18:00'])->assertSessionHasNoErrors();
+        $this->assertSame('2027-01-01', $followUp->fresh()->preferred_date->toDateString());
+    }
+
     private function tenant(): array
     {
         $organization = Organization::create(['name' => 'Synthetic Group', 'slug' => 'synthetic-group']);

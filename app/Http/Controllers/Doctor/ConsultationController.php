@@ -20,12 +20,13 @@ use Illuminate\View\View;
 
 class ConsultationController extends Controller
 {
-    public function edit(Organization $organization, AppointmentRequest $appointmentRequest): View
+    public function edit(Organization $organization, AppointmentRequest $appointmentRequest, BookingSlots $slots): View
     {
         $this->authorizeAppointment($organization, $appointmentRequest);
         return view('doctor.consultation', [
             'organization' => $organization,
             'appointmentRequest' => $appointmentRequest,
+            'followUpDateBounds' => $slots->followUpDateBounds($appointmentRequest->clinic),
             'consultation' => Consultation::where('appointment_request_id', $appointmentRequest->id)->first(),
             'patientHistory' => $appointmentRequest->patient_id
                 ? Consultation::query()->where('doctor_user_id', auth()->id())
@@ -53,7 +54,7 @@ class ConsultationController extends Controller
             'prescriptions.*.dosage' => ['nullable', 'string', 'max:80'],
             'prescriptions.*.frequency' => ['nullable', 'string', 'max:80'],
             'prescriptions.*.duration' => ['nullable', 'string', 'max:80'],
-            'follow_up_date' => ['nullable', 'date', 'after_or_equal:today', 'before_or_equal:+12 months'],
+            'follow_up_date' => ['nullable', 'date'],
             'follow_up_time' => ['nullable', 'date_format:H:i', 'required_with:follow_up_date'],
             'follow_up_consent' => ['nullable', 'accepted'],
         ]);
@@ -95,13 +96,18 @@ class ConsultationController extends Controller
 
             $followUpRecorded = false;
             if (! empty($data['follow_up_date'])) {
+                [$minDate, $maxDate] = $slots->followUpDateBounds($clinic);
+                if ($data['follow_up_date'] < $minDate || $data['follow_up_date'] > $maxDate) {
+                    throw ValidationException::withMessages(['follow_up_date' => "Choose a date between $minDate and $maxDate."]);
+                }
                 $followUp = AppointmentRequest::where('parent_appointment_request_id', $lockedAppointment->id)->lockForUpdate()->first();
                 $followUpDateChanged = ! $followUp
                     || $followUp->preferred_date->toDateString() !== $data['follow_up_date']
                     || substr($followUp->preferred_time, 0, 5) !== $data['follow_up_time'];
                 abort_if($followUp && $followUp->status !== 'pending' && $followUpDateChanged, 409, 'This follow-up has already been confirmed or handled. Ask Front Desk to arrange a change.');
                 if (! $followUp || $followUp->status === 'pending') {
-                    $available = $slots->available($organization, $clinic, $data['follow_up_date'], $request->user()->id, $followUp?->id);
+                    $duration = $followUp && ! $followUpDateChanged ? ($followUp->booking_duration_minutes ?? 30) : $slots->duration($clinic);
+                    $available = $slots->available($organization, $clinic, $data['follow_up_date'], $request->user()->id, $followUp?->id, $duration);
                     if ($clinic->status !== 'active' || ! in_array($data['follow_up_time'], $available, true)) {
                         throw ValidationException::withMessages(['follow_up_time' => 'The doctor is not available at that follow-up time.']);
                     }
@@ -128,6 +134,12 @@ class ConsultationController extends Controller
                         'preferred_time' => $data['follow_up_time'],
                         'contact_consent_at' => now(),
                     ]);
+                    if ($followUpDateChanged) {
+                        $followUp->fill([
+                            'booking_duration_minutes' => $slots->duration($clinic),
+                            'booking_timezone' => $slots->timezone($clinic),
+                        ]);
+                    }
                     $followUp->save();
                     $visit->update([
                         'follow_up_date' => $data['follow_up_date'],

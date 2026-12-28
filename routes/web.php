@@ -102,6 +102,7 @@ Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordC
         Route::get('/', [OrganizationClinicController::class, 'index'])->name('index');
         Route::post('/', [OrganizationClinicController::class, 'store'])->name('store');
         Route::put('/{clinic}', [OrganizationClinicController::class, 'update'])->name('update');
+    Route::put('/{clinic}/booking-policy', [OrganizationClinicController::class, 'bookingPolicy'])->name('booking-policy');
     Route::post('/availability', [OrganizationClinicController::class, 'availability'])->name('availability');
     Route::put('/availability/{availability}/status', [OrganizationClinicController::class, 'availabilityStatus'])->name('availability.status');
     Route::delete('/availability/{availability}', [OrganizationClinicController::class, 'availabilityDelete'])->name('availability.delete');

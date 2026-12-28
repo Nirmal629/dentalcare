@@ -15,11 +15,13 @@ use Illuminate\View\View;
 
 class PatientFollowUpActionController extends Controller
 {
-    public function show(Request $request, Organization $organization, AppointmentRequest $appointmentRequest): View
+    public function show(Request $request, Organization $organization, AppointmentRequest $appointmentRequest, BookingSlots $slots): View
     {
         $this->authorizeLink($request, $organization, $appointmentRequest);
 
-        return view('appointments.follow-up-manage', compact('organization', 'appointmentRequest'));
+        $followUpDateBounds = $slots->followUpDateBounds($appointmentRequest->clinic);
+
+        return view('appointments.follow-up-manage', compact('organization', 'appointmentRequest', 'followUpDateBounds'));
     }
 
     public function cancel(Request $request, Organization $organization, AppointmentRequest $appointmentRequest): RedirectResponse
@@ -39,7 +41,7 @@ class PatientFollowUpActionController extends Controller
     public function reschedule(Request $request, Organization $organization, AppointmentRequest $appointmentRequest, BookingSlots $slots): RedirectResponse
     {
         $data = $request->validate([
-            'preferred_date' => ['required', 'date', 'after_or_equal:today', 'before_or_equal:+12 months'],
+            'preferred_date' => ['required', 'date'],
             'preferred_time' => ['required', 'date_format:H:i'],
         ]);
         $data['preferred_date'] = CarbonImmutable::parse($data['preferred_date'])->toDateString();
@@ -49,6 +51,10 @@ class PatientFollowUpActionController extends Controller
             $clinic = $organization->clinics()->lockForUpdate()->findOrFail($appointmentRequest->clinic_id);
             $locked = AppointmentRequest::whereKey($appointmentRequest->id)->lockForUpdate()->firstOrFail();
             $this->authorizeLink($request, $organization, $locked);
+            [$minDate, $maxDate] = $slots->followUpDateBounds($clinic);
+            if ($data['preferred_date'] < $minDate || $data['preferred_date'] > $maxDate) {
+                throw ValidationException::withMessages(['preferred_date' => "Choose a date between $minDate and $maxDate."]);
+            }
             $available = $locked->doctor_user_id
                 ? $slots->available($organization, $clinic, $data['preferred_date'], $locked->doctor_user_id, $locked->id)
                 : [];
@@ -60,6 +66,8 @@ class PatientFollowUpActionController extends Controller
             $locked->update([
                 'preferred_date' => $data['preferred_date'],
                 'preferred_time' => $data['preferred_time'],
+                'booking_duration_minutes' => $slots->duration($clinic),
+                'booking_timezone' => $slots->timezone($clinic),
                 'status' => 'pending',
                 'confirmed_at' => null,
                 'handled_by' => null,

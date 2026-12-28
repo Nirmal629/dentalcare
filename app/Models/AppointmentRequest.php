@@ -9,7 +9,7 @@ class AppointmentRequest extends Model
 {
     protected $attributes = ['reminder_token_version' => 0];
 
-    protected $fillable = ['organization_id', 'clinic_id', 'patient_id', 'doctor_user_id', 'reference', 'request_type', 'parent_appointment_request_id', 'reminder_action', 'reminder_action_at', 'reminder_token_version', 'patient_name', 'patient_email', 'patient_phone', 'service_key', 'preferred_date', 'preferred_time', 'status', 'contact_consent_at', 'confirmed_at', 'checked_in_at', 'handled_by'];
+    protected $fillable = ['organization_id', 'clinic_id', 'patient_id', 'doctor_user_id', 'reference', 'request_type', 'parent_appointment_request_id', 'reminder_action', 'reminder_action_at', 'reminder_token_version', 'patient_name', 'patient_email', 'patient_phone', 'service_key', 'preferred_date', 'preferred_time', 'booking_duration_minutes', 'booking_timezone', 'status', 'contact_consent_at', 'confirmed_at', 'checked_in_at', 'handled_by'];
 
     protected function casts(): array
     {

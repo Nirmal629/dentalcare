@@ -75,7 +75,7 @@ class OrganizationAppointmentRequestController extends Controller
                 abort_unless(in_array($locked->status, ['pending', 'confirmed'], true), 409, 'Only pending or confirmed appointments can be cancelled.');
             } else {
                 abort_unless($locked->status === 'confirmed', 409, 'Only confirmed appointments can be marked as no-show.');
-                $timezone = data_get($clinic->settings, 'booking_timezone', config('app.timezone'));
+                $timezone = $locked->booking_timezone ?? $slots->timezone($clinic);
                 $scheduled = CarbonImmutable::parse($locked->preferred_date->toDateString().' '.substr($locked->preferred_time, 0, 5), $timezone);
                 if (now($timezone)->lessThanOrEqualTo($scheduled)) {
                     throw ValidationException::withMessages(['status' => 'An appointment can only be marked as no-show after its scheduled time.']);
@@ -89,7 +89,7 @@ class OrganizationAppointmentRequestController extends Controller
                 if (! $doctorMembership || ($doctorMembership->pivot->clinic_id && (int) $doctorMembership->pivot->clinic_id !== (int) $clinic->id)) {
                     throw ValidationException::withMessages(['doctor_user_id' => 'Select an active doctor assigned to this clinic.']);
                 }
-                $available = $slots->available($organization, $clinic, $locked->preferred_date->toDateString(), (int) $data['doctor_user_id'], $locked->id);
+                $available = $slots->available($organization, $clinic, $locked->preferred_date->toDateString(), (int) $data['doctor_user_id'], $locked->id, $locked->booking_duration_minutes ?? 30);
                 if ($clinic->status !== 'active' || ! in_array(substr($locked->preferred_time, 0, 5), $available, true)) {
                     throw ValidationException::withMessages(['doctor_user_id' => 'The doctor or clinic is not available at that time.']);
                 }
@@ -152,12 +152,12 @@ class OrganizationAppointmentRequestController extends Controller
             : 'Appointment status updated.');
     }
 
-    public function checkIn(Request $request, Organization $organization, AppointmentRequest $appointmentRequest): RedirectResponse
+    public function checkIn(Request $request, Organization $organization, AppointmentRequest $appointmentRequest, BookingSlots $slots): RedirectResponse
     {
         abort_unless($appointmentRequest->organization_id === $organization->id, 404);
         $membership = $organization->users()->whereKey($request->user()->id)->firstOrFail()->pivot;
         abort_unless(! $membership->clinic_id || (int) $membership->clinic_id === (int) $appointmentRequest->clinic_id, 404);
-        DB::transaction(function () use ($appointmentRequest, $request, $organization): void {
+        DB::transaction(function () use ($appointmentRequest, $request, $organization, $slots): void {
             Organization::whereKey($organization->id)->lockForUpdate()->firstOrFail();
             $clinic = $organization->clinics()->lockForUpdate()->findOrFail($appointmentRequest->clinic_id);
             $lockedRequest = AppointmentRequest::whereKey($appointmentRequest->id)->lockForUpdate()->firstOrFail();
@@ -166,7 +166,7 @@ class OrganizationAppointmentRequestController extends Controller
             abort_unless(Role::whereKey($membership->role_id)->where('organization_id', $organization->id)->whereIn('key', ['front-desk', 'super-admin'])->exists()
                 && $request->user()->hasPermissionInOrganization('appointments.checkin', $organization->id), 403);
             abort_unless($lockedRequest->status === 'confirmed' && $lockedRequest->doctor_user_id, 409, 'Only a confirmed appointment assigned to a doctor can be checked in.');
-            $timezone = data_get($clinic->settings, 'booking_timezone', config('app.timezone'));
+            $timezone = $lockedRequest->booking_timezone ?? $slots->timezone($clinic);
             if ($lockedRequest->preferred_date->toDateString() > now($timezone)->toDateString()) {
                 throw ValidationException::withMessages(['check_in' => 'Check-in is available on or after the appointment date.']);
             }
