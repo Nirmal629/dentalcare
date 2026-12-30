@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\EditorialArticle;
 use App\Models\Organization;
 use App\Models\SocialPost;
 use App\Services\CmsResolver;
@@ -55,6 +56,10 @@ class ContentPageController extends Controller
     public function blog(): View
     {
         $organization = Organization::forWebsite(request()->getHost());
+        $articles = $organization
+            ? EditorialArticle::query()->where('organization_id', $organization->id)->where('status', 'published')
+                ->with('clinic')->latest('published_at')->get()
+            : collect();
         $reels = $organization && Schema::hasTable('social_posts') && Schema::hasTable('social_publication_targets')
             ? SocialPost::query()
                 ->where('organization_id', $organization->id)
@@ -64,12 +69,23 @@ class ContentPageController extends Controller
                 ->get()
             : collect();
 
-        return $this->render('blog', $this->websitePages()['blog_page'] ?? [], compact('reels'));
+        return $this->render('blog', $this->websitePages()['blog_page'] ?? [], compact('articles', 'reels'));
     }
 
     public function guide(string $slug): View
     {
         $organization = Organization::forWebsite(request()->getHost());
+        $editorialArticle = $organization
+            ? EditorialArticle::query()->where('organization_id', $organization->id)->where('slug', $slug)
+                ->where('status', 'published')->with('clinic')->first()
+            : null;
+        if ($editorialArticle) {
+            return $this->render('blog', $this->websitePages()['blog_page'] ?? [], [
+                'editorialArticle' => $editorialArticle,
+                'reels' => collect(),
+            ]);
+        }
+
         $guide = collect($this->resolvedGuides($organization))->firstWhere('slug', $slug);
         abort_unless(is_array($guide), 404);
 
@@ -149,6 +165,10 @@ class ContentPageController extends Controller
             default => $type,
         };
         $content = CmsResolver::merge($content, data_get($pages, $contentPath, []));
+        if (isset($extra['editorialArticle'])) {
+            $content['seo']['title'] = $extra['editorialArticle']->title;
+            $content['seo']['description'] = $extra['editorialArticle']->summary;
+        }
 
         foreach (['hero_title', 'hero_description', 'title', 'description', 'hero_image', 'hero_image_alt'] as $field) {
             if (isset($resolved['content'][$type.'.'.$field])) {

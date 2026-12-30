@@ -1,8 +1,18 @@
 # Development Progress
 
+## REQ-027 editorial workflow — 2026-12-30
+
+Replaced the previous “no dedicated editorial lifecycle” gap with tenant/clinic-scoped editorial article records and a distinct Doctor → independent Super Admin review → explicit publication lifecycle. Draft, submission, review, rejection/resubmission, approval and publication are transactional and audited; self-approval is denied. Public listing/detail queries expose only `published` articles and set article-specific title/description metadata. Blog counts, category/search filter and mobile layout include editorial entries.
+
+Validation: `php artisan test --filter='EditorialArticleTest|ContentPageTest'` passed 8 / 158 after the final metadata and cross-tenant test additions; full `php artisan test` passed 172 / 1,547 before those final additions. `php artisan view:cache`, changed-file Pint and `git diff --check` passed. Isolated browser UAT used a freshly migrated synthetic SQLite database and synthetic Doctor, Super Admin and Front Desk accounts. The Doctor draft was not public before publication, the independent Super Admin approved and separately published it, the published page/listing rendered, article title/description metadata matched content, Front Desk received 403 with no Editorial menu, search/category worked, and a 390px viewport had no horizontal overflow. Migration `2026_12_29_000003` also applied to configured local MariaDB after status confirmed it was the only pending migration. No real content, payments or external publishing occurred. Clinic policy approval and product-owner acceptance remain operational.
+
 ## Counter payment simulation — 2026-12-29
 
 Local/testing Front Desk simulation records success separately from actual receipts and leaves the visit unpaid. It rechecks active membership and payment permissions under the organization lock, scopes the clinic/visit, prevents live-checkout and paid-visit conflicts, and rolls back on storage failure. Four focused tests and synthetic Front Desk browser replay passed; the full SQLite suite passed 169 tests / 1,492 assertions. The additive migration was applied locally. This is not a QR, real payment or settlement; concurrent InnoDB testing and full REQ-010 acceptance remain open.
+
+## Payment closing and signed refunds — 2026-12-29
+
+Ran four close/post and close/refund orderings on a new isolated MariaDB 10.4.32 database. Clinic locks serialize both orderings: close-first rejects the late posting/refund; posting/refund-first includes exact amounts in closing. Found and fixed a data-integrity issue by making net closing signed; refund-only close stores/displays a negative net. Related payment suites: 23 passed / 306 assertions. Read-only local check found zero existing closings, then signed-net migration was applied to configured local `dental`; its closing row count remained zero. Production historical timezone reconciliation remains open. See `TEST_RESULTS.md`.
 
 ## Per-doctor booking continuation — 2026-12-28
 

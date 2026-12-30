@@ -36,6 +36,10 @@ Publishing routes require authenticated active organization membership and `clin
 
 Automated security tests cover role denial, foreign clinic access, private/unpublished media, self-approval denial, duplicate publication and target retry. Browser UAT used synthetic content and isolated SQLite. Remaining review items: confirm provider-specific video constraints and content/consent policy, test a valid playable media file, configure production private/public storage and domains, apply/review migration 000006 on the deployment database, and perform a full production security review before any live publication.
 
+## REQ-027 editorial workflow security update — 2026-12-30
+
+Editorial routes require active organization membership and server-side `editorial.view`, `editorial.draft` or `editorial.review` permissions. Article queries and writes include organization and current clinic scope; the database enforces organization/clinic and organization/member foreign keys. Authors may update only their own draft/rejected content, cannot review their own submission, and cannot publish unless they were the approving reviewer. State changes are transactionally locked and audited; public queries expose only published records. Automated and isolated browser tests verified Doctor, Super Admin and Front Desk behavior and public privacy. Clinical claim validation, owner acceptance and production review remain outstanding.
+
 ## Appointment workflow update — 2026-12-25
 
 Appointment request list, update and check-in verify organization membership and clinic scope. Confirmation requires an active doctor membership in the organization and clinic match (or an organization-wide doctor). Check-in accepts only confirmed assigned requests, takes a row lock, records actor/time, creates a database notification for the assigned doctor and records an audit event. Automated coverage includes cross-organization and cross-clinic denial plus wrong-clinic doctor assignment. MFA is implemented; administrative session revocation and production enrollment remain outstanding. Synthetic browser UAT now includes patient denial of staff Payments.

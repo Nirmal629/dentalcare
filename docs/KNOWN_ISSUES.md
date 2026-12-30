@@ -30,8 +30,8 @@ Periodic message queueing is currently a dry run. It creates outbox rows for opt
 
 Browser/mobile UAT and real concurrent MySQL submissions remain unverified. Existing CMS/config testimonials remain the fallback if no approved/published database reviews exist. This workflow does not import or synchronize Google reviews. Guests submit website-wide reviews for organization-wide moderation; clinic-assigned staff cannot moderate these unassigned records. Basic rate limiting and a honeypot are present; advanced bot detection is not implemented.
 
-## Blog editorial limitations — 2026-12-27
-Local guide/article links and pages work, and staff can edit configured guide records in Website CMS → Homepage and articles. REQ-027 remains PARTIALLY IMPLEMENTED: the CMS does not provide the required Doctor draft → Super Admin review/approval → publish history workflow or dedicated article records. Website video publishing is separately managed under Workspace → Publishing; YouTube/Instagram outcomes are simulation-only. Authenticated editor browser UAT remains pending.
+## Blog editorial workflow — 2026-12-30
+The Doctor → independent Super Admin review → explicit publication lifecycle and public listing/detail are implemented and verified with automated and isolated synthetic browser UAT. Legacy tenant guide CMS remains available. The application does not validate clinical claims or decide which content policy is acceptable; clinic governance and owner acceptance remain necessary. Website video publication is separate; YouTube/Instagram remain simulation-only.
 2026-12-27 RBAC: broad built-in demo role over-grants repaired and audited; original source of existing grants remains unconfirmed. Patient staff-route bypass regression is covered. Authenticated multi-role sidebar browser UAT remains pending.
 
 ## Patient cart missing profile — 2026-12-27

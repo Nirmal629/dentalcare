@@ -39,6 +39,7 @@
                 ['permission' => 'loyalty.view', 'label' => 'Loyalty', 'route' => 'loyalty.index', 'active' => 'loyalty.*'],
                 ['permission' => 'messages.view', 'label' => 'Messages', 'route' => 'messages.index', 'active' => 'messages.*'],
                 ['permission' => 'seo.view', 'label' => 'SEO pipeline', 'route' => 'seo.pipeline.index', 'active' => 'seo.pipeline.*'],
+                ['permission' => 'editorial.view', 'label' => 'Editorial', 'route' => 'organization.editorial.index', 'active' => 'organization.editorial.*'],
                 ['permission' => 'leads.view', 'label' => 'Lead queue', 'route' => 'organization.leads.index', 'active' => 'organization.leads.*'],
                 ['permission' => 'audit.view', 'label' => 'Security activity', 'route' => 'organization.access.audit', 'active' => 'organization.access.audit'],
                 ['permission' => 'integrations.manage', 'label' => 'Integrations', 'route' => 'organization.integrations.index', 'active' => 'organization.integrations.*'],
@@ -60,7 +61,7 @@
         $groups = collect($dashboardNavItems)->unique('url')->groupBy(fn ($item) => match ($item['label']) {
             'Products', 'Payments', 'Loyalty' => 'Products & billing',
             'Messages', 'SEO pipeline', 'Lead queue' => 'Outreach',
-            'Clinics', 'Users & roles', 'Security activity', 'Integrations', 'Public website', 'CMS', 'Publishing' => 'Administration',
+            'Clinics', 'Users & roles', 'Security activity', 'Integrations', 'Public website', 'CMS', 'Publishing', 'Editorial' => 'Administration',
             default => 'Operations',
         });
     @endphp

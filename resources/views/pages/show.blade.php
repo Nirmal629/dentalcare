@@ -481,10 +481,13 @@
                         </div>
                         <h2>{{ data_get($pageCopy, 'blog.category') }}</h2>
                         <div class="page-blog-categories" role="group" aria-label="{{ data_get($pageCopy, 'blog.category_aria') }}">
-                            <button type="button" data-blog-category="all" aria-pressed="true">{{ data_get($pageCopy, 'blog.all_articles') }} <span>{{ count($homepage['guides']) }}</span></button>
+                            <button type="button" data-blog-category="all" aria-pressed="true">{{ data_get($pageCopy, 'blog.all_articles') }} <span>{{ count($homepage['guides']) + (isset($articles) ? $articles->count() : 0) }}</span></button>
                             @foreach (collect($homepage['guides'])->pluck('category')->unique() as $category)
                                 <button type="button" data-blog-category="{{ strtolower($category) }}" aria-pressed="false">{{ $category }} <span>{{ collect($homepage['guides'])->where('category', $category)->count() }}</span></button>
                             @endforeach
+                            @if (isset($articles) && $articles->isNotEmpty())
+                                <button type="button" data-blog-category="clinician-reviewed" aria-pressed="false">Clinician-reviewed <span>{{ $articles->count() }}</span></button>
+                            @endif
                         </div>
                         <div class="page-blog-question">
                             <p>{{ data_get($pageCopy, 'blog.question') }}</p>
@@ -522,7 +525,18 @@
                                 </div>
                             </section>
                         @endif
-                        @if (isset($guide))
+                        @if (isset($editorialArticle))
+                            <article class="page-blog-article">
+                                <p class="guide-category">{{ $editorialArticle->clinic->name }}</p>
+                                <h1>{{ $editorialArticle->title }}</h1>
+                                <p class="page-blog-meta">Clinic editorial team <span>{{ $editorialArticle->published_at->format('d M Y') }}</span></p>
+                                <p>{{ $editorialArticle->summary }}</p>
+                                @foreach (preg_split('/\R\s*\R/', $editorialArticle->body) as $paragraph)
+                                    <p>{{ $paragraph }}</p>
+                                @endforeach
+                                <a href="{{ route('blog') }}">Back to all articles</a>
+                            </article>
+                        @elseif (isset($guide))
                             <article class="page-blog-article">
                                 <p class="guide-category">{{ $guide['category'] }}</p>
                                 <h1>{{ $guide['title'] }}</h1>
@@ -537,8 +551,22 @@
                         @else
                         <div class="page-blog-heading">
                             <h2>{{ data_get($pageCopy, 'blog.latest') }}</h2>
-                            <p>{{ str_replace('{count}', count($homepage['guides']), data_get($pageCopy, 'blog.article_count')) }}</p>
+                            <p>{{ str_replace('{count}', count($homepage['guides']) + (isset($articles) ? $articles->count() : 0), data_get($pageCopy, 'blog.article_count')) }}</p>
                         </div>
+                        @if (isset($articles) && $articles->isNotEmpty())
+                            <section class="page-blog-grid" aria-label="Clinician-reviewed articles">
+                                @foreach ($articles as $publishedArticle)
+                                    <article class="guide-card page-blog-card" data-blog-card data-category="clinician-reviewed" data-search-text="{{ strtolower($publishedArticle->title.' '.$publishedArticle->summary) }}">
+                                        <div class="guide-content">
+                                            <p class="guide-category">{{ $publishedArticle->clinic->name }}</p>
+                                            <h2><a href="{{ route('blog.guides.show', $publishedArticle->slug) }}">{{ $publishedArticle->title }}</a></h2>
+                                            <p>{{ $publishedArticle->summary }}</p>
+                                            <p class="page-blog-meta">Clinic editorial team <span>{{ $publishedArticle->published_at->format('d M Y') }}</span></p>
+                                        </div>
+                                    </article>
+                                @endforeach
+                            </section>
+                        @endif
                         <div class="page-blog-grid">
                     @foreach ($homepage['guides'] as $article)
                         <article class="guide-card page-blog-card" data-blog-card data-category="{{ strtolower($article['category']) }}" data-search-text="{{ strtolower($article['title'].' '.$article['description']) }}">

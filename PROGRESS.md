@@ -1,5 +1,22 @@
 # Progress
 
+## 2026-12-30 — REQ-027 Editorial workflow
+
+- COMPLETED: Added private organization/clinic-scoped Doctor drafts, independent reviewer workflow (submit/approve/reject/resubmit/publish), author/reviewer tracking, transition timestamps and security audit events. Added Super Admin/Doctor permission grants, sidebar navigation, and public listing/detail rendering for published articles only. Blog category/search and article-specific SEO metadata include clinician-reviewed articles.
+- VERIFIED: `php artisan test --filter='EditorialArticleTest|ContentPageTest'`: final 8 passed / 158 assertions, including cross-tenant denial and article-specific metadata. `php artisan test`: 172 passed / 1,547 assertions before the final metadata/cross-tenant additions. `php artisan view:cache`, changed-file Pint and `git diff --check` passed.
+- Isolated synthetic browser UAT: Doctor login saved/submitted a draft; it was absent from the public listing while pending. A separate Super Admin approved then explicitly published it. Front Desk direct access returned 403 and its navigation did not expose Editorial. Public listing/detail, clinician-reviewed category, search and 390px layout were verified. No production content or external publishing was used.
+- Migration `2026_12_29_000003_create_editorial_article_workflow` applied to configured local MariaDB after status confirmed it was the only pending migration. This additive migration created the article table and role grants; no article records or external service calls were created in the configured database.
+- Next: proceed with REQ-028 analytics/browser acceptance. REQ-027 clinical-content review remains a human governance responsibility; no clinical policy is inferred.
+
+## 2026-12-29 — Payment-day integrity in progress
+
+- Inspecting close/post locking on an isolated MariaDB instance. A potential negative-net defect was identified: `combined_paise` is unsigned although refunds can exceed sales on a day. No production-readiness claim until reproduced and fixed.
+
+## 2026-12-29 — Payment-day race and refund net validation
+
+- On a new isolated MariaDB 10.4.32 instance, close-first rejected a waiting cash post; cash-first then close included INR 100.00. Refund-first then close included INR 125.00 refund with a negative signed net; close-first rejected a waiting refund. Each path used separate synthetic clinics and independent worker processes.
+- Added signed `combined_paise` migration; refund-only close and refusal to downgrade while negative values exist passed focused SQLite tests. Payment suites: 23 passed / 306 assertions. Read-only inspection found zero local closing rows; applied the additive migration to configured local MariaDB and verified `combined_paise` is `bigint(20)` with closing count still zero.
+
 ## 2026-12-29 — Counter payment simulation
 
 - Implemented local/testing-only Front Desk simulated success for a charged completed visit, scoped by organization/clinic and payment permissions. Idempotent simulation records and audit are separate from receipts, balances and financial totals; failures show retry guidance and roll back.

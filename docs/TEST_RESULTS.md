@@ -4,12 +4,29 @@ Date: 2026-12-25 (Asia/Calcutta)
 
 Current results are recorded first. Older sections are checkpoint history; the former direct Razorpay sandbox checkout/reconciliation behavior was removed on 2026-12-27 and is not current.
 
+## REQ-027 editorial workflow — 2026-12-30
+
+- `php artisan test --filter=EditorialArticleTest`: 2 passed / 47 assertions / 0 failures.
+- Final `php artisan test --filter='EditorialArticleTest|ContentPageTest'`: 8 passed / 158 assertions / 0 failures after article-specific SEO metadata and cross-tenant denial were covered.
+- Full `php artisan test`: 172 passed / 1,547 assertions / 0 failures.
+- Full-suite run preceded the final metadata-only controller and cross-tenant test additions; the focused regression rerun is 8/158. `php artisan view:cache`: passed. `vendor/bin/pint --test` on changed PHP files: passed. `git diff --check`: passed.
+- Isolated integrated-browser UAT against a fresh synthetic SQLite database: Doctor created/submitted a private draft; a separate Super Admin approved and explicitly published; public blog listing and detail showed only the published article; Front Desk direct request returned 403 and Editorial was absent from its menu; clinician-reviewed category/search worked; 390px layout width was 375px (no horizontal overflow).
+- Migration `2026_12_29_000003_create_editorial_article_workflow` applied to configured local MariaDB after `migrate:status` showed it as the sole pending migration. It creates the article table and role grants. No articles or external services were written there.
+- No clinical articles, payments, messages, external publishing, production deploy, or live credentials were used. Human clinic-content approval and owner acceptance are not claimed.
+
 ## Counter payment simulation — 2026-12-29
 
 - `php artisan test tests\Feature\PatientDirectoryTest.php --filter=counter_simulation`: **4 passed / 43 assertions**. Covers permissions, clinic scope, idempotent replay, no real ledger entry, disabled and production guards, paid/live-checkout conflict, a cash payment after simulation and write-failure rollback/retry. Production environment guard was exercised directly in the controller; it was not a complete production HTTP deployment test.
 - `php artisan test`: **169 passed / 1,492 assertions / 0 failed**, using isolated in-memory SQLite. `php artisan view:cache`, new-file Pint and `git diff --check` passed. The first production HTTP test attempt failed due to test session/CSRF behavior after changing environments; it was replaced with a direct production-mode controller check, then rerun successfully.
 - Synthetic browser UAT on a separate SQLite database: signed in as Front Desk, opened Payments and the charged visit, simulated success twice, and saw the same synthetic reference, unpaid visit and zero cash receipts/totals. Database counts were one simulation, one execution and zero visit payments. Test server was stopped and its named fixture/database removed.
 - Additive `2026_12_29_000001_create_counter_payment_simulations` migration applied to confirmed local MariaDB `dental`; appointment count remained one and the new table contained zero rows. No real payment, QR, provider request or settlement was performed. SQLite replay is not proof of concurrent InnoDB correctness; full REQ-010 acceptance and owner UAT remain open.
+
+## Payment closing and refund races — 2026-12-29
+
+- Initialized a new session-owned MariaDB 10.4.32 datadir, bound only to `127.0.0.1:33393`, created a separate `payment_day_synthetic` schema, and migrated/seeded synthetic demo fixtures. Database identity was checked inside each concurrency worker; configured application database was not used for races.
+- Close-first vs cash: isolated worker held the clinic `FOR UPDATE`; close completed; waiting cash post was rejected with `payment_day`; stored closing was zero and no visit payment existed. Cash-first vs close on a separate clinic: receipt completed, then close; closing recorded exactly INR 100.00. Refund-first vs close: close recorded INR 125.00 refund and `combined_paise=-12500`; close-first vs refund: refund was rejected and invoice stayed paid/unrefunded.
+- Found unsigned `payment_day_closings.combined_paise` could not represent a refund-only or net-negative day. Added additive migration `2026_12_29_000002_allow_negative_payment_day_net.php` to change only the net field to signed BIGINT; down migration refuses to lose negative balances. On isolated SQLite, refund-only close, negative displayed value and safe down-migration refusal pass. On isolated MariaDB, migration ran and `SHOW COLUMNS` returned `bigint(20)`.
+- `php artisan test tests\Feature\ProductCatalogueTest.php tests\Feature\PatientDirectoryTest.php`: **23 passed / 306 assertions**. The first run of the refund-only test caught a redundant global-class import warning; removed and reran. New/related Pint and `git diff --check` pass. Read-only preflight on configured local `dental` found zero payment-day closing rows; additive signed-net migration was applied and verified as Ran, with zero closing rows still. No destructive operation or live payment was performed.
 
 ## Consultation continuation and local migration — 2026-12-29
 

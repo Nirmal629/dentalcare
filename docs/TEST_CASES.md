@@ -1,5 +1,14 @@
 ﻿# Current Workflow Test Cases
 
+## REQ-027 editorial article workflow — 2026-12-30
+
+- Doctor can save a private clinic-scoped draft and submit it for review; drafts and pending articles are absent from public blog/detail routes.
+- The author cannot approve/reject their own article. A separate Super Admin reviewer can approve or reject; approval remains private until the same reviewer explicitly publishes.
+- A rejected author can edit and resubmit; reviewer/status timestamps and transition audit events are retained.
+- Front Desk is denied the editorial menu and direct route. A clinic-scoped Doctor cannot view or mutate another clinic's article; a foreign organization cannot access it.
+- Published content is HTML-escaped, appears on the public listing/detail only after publication, participates in the clinician-reviewed filter/search, and fits a 390px viewport without horizontal overflow.
+- `EditorialArticleTest` covers workflow, error/authorization, audit and tenant cases. Browser UAT uses isolated synthetic SQLite only; no real article or external publication is used.
+
 ## Counter payment simulation — 2026-12-29
 
 - A permitted clinic-scoped Front Desk user simulates success on an issued charge; repeated submission returns the same reference without another execution or real payment.

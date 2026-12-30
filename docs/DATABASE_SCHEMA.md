@@ -3,6 +3,8 @@
 ## Applied schema
 
 - `counter_payment_simulations`: local/testing simulated counter outcomes with one row per visit, unique synthetic reference, amount in paise, integration execution and tenant/clinic/patient/visit composite foreign key. It is separate from `visit_payments` and financial totals. The additive migration was applied to the confirmed local MariaDB database on 2026-12-29.
+- `payment_day_closings.combined_paise`: the net daily total is signed BIGINT because a refund-only day can be negative even though each collected/refunded amount is nonnegative. Migration `2026_12_29_000002_allow_negative_payment_day_net.php` was applied to isolated and configured local MariaDB; the local table had zero closing rows before and after migration. Historical production reconciliation remains an operational gate.
+- `editorial_articles`: organization/clinic-scoped private article drafts with author, independent reviewer, `draft`/`pending_approval`/`approved`/`rejected`/`published` state, timestamps, review notes and tenant-unique slugs. Composite foreign keys constrain clinic and author/reviewer membership. Migration `2026_12_29_000003_create_editorial_article_workflow.php` applied to isolated SQLite and configured local MariaDB on 2026-12-30; Doctor roles receive draft/view grants and Super Admin roles receive review/publish grants.
 - `users`: authenticated accounts, password reset fields, `must_change_password`.
 - `organizations`, `clinics`: tenant hierarchy; clinic slug unique within organization.
 - `roles`, `permissions`, `permission_role`, `organization_user`: organization roles, permission catalog/grants and active membership with optional clinic scope. Composite foreign key protects organization/clinic consistency.
@@ -13,7 +15,7 @@
 - `notifications`: Laravel database notifications; doctor receives check-in event.
 - Existing Laravel cache, jobs and sessions tables remain configured.
 
-The original Tranche 01 snapshot reported sixteen migrations and predates the later booking, invoice and ledger tables. Current migration status must be checked against the configured database; the counter simulation migration is applied locally. No destructive schema operation was run for it.
+The original Tranche 01 snapshot reported sixteen migrations and predates the later booking, invoice and ledger tables. Current migrations through `2026_12_29_000002` are applied to configured local MariaDB. No destructive schema operation was run for the counter or signed-net additions.
 
 ## Integration management — 2026-12-27
 

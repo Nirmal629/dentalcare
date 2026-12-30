@@ -2,12 +2,18 @@
 
 namespace Tests\Feature;
 
+use App\Models\AppointmentRequest;
 use App\Models\Organization;
+use App\Models\Patient;
 use App\Models\Permission;
 use App\Models\Product;
 use App\Models\Role;
 use App\Models\User;
+use Carbon\Carbon;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class ProductCatalogueTest extends TestCase
@@ -16,12 +22,12 @@ class ProductCatalogueTest extends TestCase
 
     public function test_closed_payment_day_rejects_new_cash_postings_but_allows_idempotent_replays(): void
     {
-        $this->travelTo(\Carbon\CarbonImmutable::parse('2026-01-02 19:00:00', 'UTC'));
+        $this->travelTo(CarbonImmutable::parse('2026-01-02 19:00:00', 'UTC'));
         $this->seed();
         $org = Organization::where('slug', 'demo-endocare')->firstOrFail();
         $org->update(['settings' => []]);
         $desk = User::where('email', 'frontdesk@demo.test')->firstOrFail();
-        $visit = \App\Models\AppointmentRequest::where('reference', 'DEMO-APPT-0001')->firstOrFail();
+        $visit = AppointmentRequest::where('reference', 'DEMO-APPT-0001')->firstOrFail();
         $visit->update(['status' => 'completed']);
         $otherVisit = $visit->replicate();
         $otherVisit->reference = 'DEMO-APPT-0002';
@@ -32,12 +38,12 @@ class ProductCatalogueTest extends TestCase
         $payment = ['amount' => '250.00', 'received' => '1'];
         $saleUrl = route('product-invoices.store', $org->slug);
         $sale = ['visit_id' => $visit->id, 'product_id' => $product->id, 'quantity' => 1,
-            'received' => 1, 'request_key' => (string) \Illuminate\Support\Str::uuid()];
+            'received' => 1, 'request_key' => (string) Str::uuid()];
 
         $this->actingAs($desk)->post($paymentUrl, $payment)->assertRedirect();
         $this->post($saleUrl, $sale)->assertRedirect();
-        $invoice = \Illuminate\Support\Facades\DB::table('product_invoices')->first();
-        $receipt = \Illuminate\Support\Facades\DB::table('visit_payments')->first();
+        $invoice = DB::table('product_invoices')->first();
+        $receipt = DB::table('visit_payments')->first();
         $this->post(route('payments.day-close', $org->slug), [
             'clinic_id' => $visit->clinic_id, 'closing_date' => '2026-01-04',
         ])->assertSessionHasErrors('closing_date');
@@ -53,7 +59,7 @@ class ProductCatalogueTest extends TestCase
         $this->post($paymentUrl, $payment)->assertRedirect(route('payments.receipt', [$org->slug, $receipt->receipt]));
         $this->post($saleUrl, $sale)->assertRedirect(route('product-invoices.show', [$org->slug, $invoice->reference]));
         $this->post(route('payments.store', [$org->slug, $otherVisit->id]), $payment)->assertSessionHasErrors('payment_day');
-        $this->post($saleUrl, array_replace($sale, ['request_key' => (string) \Illuminate\Support\Str::uuid()]))->assertSessionHasErrors('payment_day');
+        $this->post($saleUrl, array_replace($sale, ['request_key' => (string) Str::uuid()]))->assertSessionHasErrors('payment_day');
         $invoiceUrl = route('product-invoices.show', [$org->slug, $invoice->reference]);
         $this->from($invoiceUrl)->post(route('product-invoices.refund', [$org->slug, $invoice->reference]), ['reason' => 'Synthetic return'])
             ->assertRedirect($invoiceUrl)->assertSessionHasErrors('payment_day');
@@ -67,12 +73,46 @@ class ProductCatalogueTest extends TestCase
         $this->assertSame(9, $product->fresh()->stock_quantity);
         $this->assertDatabaseHas('payment_day_closings', ['clinic_id' => $visit->clinic_id, 'combined_paise' => 37500]);
 
-        $this->travelTo(\Carbon\CarbonImmutable::parse('2026-01-03 19:00:00', 'UTC'));
+        $this->travelTo(CarbonImmutable::parse('2026-01-03 19:00:00', 'UTC'));
         $this->post(route('product-invoices.refund', [$org->slug, $invoice->reference]), ['reason' => 'Synthetic return'])->assertRedirect();
         $this->post(route('payments.store', [$org->slug, $otherVisit->id]), $payment)->assertRedirect();
         $this->assertSame(10, $product->fresh()->stock_quantity);
-        $this->post($saleUrl, array_replace($sale, ['request_key' => (string) \Illuminate\Support\Str::uuid()]))->assertRedirect();
+        $this->post($saleUrl, array_replace($sale, ['request_key' => (string) Str::uuid()]))->assertRedirect();
         $this->assertSame(9, $product->fresh()->stock_quantity);
+    }
+
+    public function test_refund_only_payment_day_can_close_with_a_negative_net(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-01-02 19:00:00', 'UTC'));
+        $this->seed();
+        $org = Organization::where('slug', 'demo-endocare')->firstOrFail();
+        $desk = User::where('email', 'frontdesk@demo.test')->firstOrFail();
+        $visit = AppointmentRequest::where('reference', 'DEMO-APPT-0001')->firstOrFail();
+        $visit->update(['status' => 'completed']);
+        $product = Product::where('sku', 'DEMO-BRUSH')->firstOrFail();
+        $product->update(['stock_quantity' => 5]);
+        $sale = [
+            'visit_id' => $visit->id, 'product_id' => $product->id, 'quantity' => 1, 'received' => 1,
+            'request_key' => (string) Str::uuid(),
+        ];
+        $this->actingAs($desk)->post(route('product-invoices.store', $org->slug), $sale)->assertRedirect();
+        $invoice = DB::table('product_invoices')->firstOrFail();
+
+        $this->travelTo(CarbonImmutable::parse('2026-01-03 19:00:00', 'UTC'));
+        $this->post(route('product-invoices.refund', [$org->slug, $invoice->reference]), ['reason' => 'Synthetic return'])->assertRedirect();
+        $this->post(route('payments.day-close', $org->slug), [
+            'clinic_id' => $visit->clinic_id, 'closing_date' => '2026-01-04',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('payment_day_closings', [
+            'clinic_id' => $visit->clinic_id, 'closing_date' => '2026-01-04',
+            'product_paise' => 0, 'refund_paise' => $invoice->total_paise,
+            'combined_paise' => -$invoice->total_paise,
+        ]);
+        $this->get(route('payments.index', $org->slug))->assertOk()->assertSee('-125.00');
+        $this->expectException(\RuntimeException::class);
+        $migration = require base_path('database/migrations/2026_12_29_000002_allow_negative_payment_day_net.php');
+        $migration->down();
     }
 
     public function test_stock_adjustment_is_authorized_scoped_and_audited(): void
@@ -81,7 +121,8 @@ class ProductCatalogueTest extends TestCase
         $other = Organization::create(['name' => 'Other org', 'slug' => 'other-org']);
         $role = Role::create(['organization_id' => $org->id, 'name' => 'Manager', 'key' => 'manager']);
         $role->permissions()->attach(Permission::whereIn('key', ['products.view', 'products.manage', 'payments.view', 'payments.collect'])->pluck('id'));
-        $user = User::factory()->create(); $org->users()->attach($user, ['role_id' => $role->id, 'is_active' => true]);
+        $user = User::factory()->create();
+        $org->users()->attach($user, ['role_id' => $role->id, 'is_active' => true]);
         $product = Product::create(['organization_id' => $org->id, 'sku' => 'STOCK', 'name' => 'Stock item', 'price_paise' => 100, 'stock_quantity' => 5, 'is_available' => true]);
         $url = route('organization.products.stock', [$org->slug, $product->id]);
         $this->actingAs($user)->post($url, ['quantity_delta' => 3, 'reason' => 'delivery'])->assertRedirect();
@@ -111,14 +152,14 @@ class ProductCatalogueTest extends TestCase
 
     public function test_product_invoice_is_separate_and_scoped_to_visit_and_clinic(): void
     {
-        $this->travelTo(\Carbon\Carbon::parse('2026-12-28 19:00:00', 'UTC'));
+        $this->travelTo(Carbon::parse('2026-12-28 19:00:00', 'UTC'));
         $org = Organization::create(['name' => 'First', 'slug' => 'first']);
         $other = Organization::create(['name' => 'Other', 'slug' => 'other']);
         $clinic = $org->clinics()->create(['name' => 'Clinic', 'slug' => 'clinic']);
         $otherClinic = $org->clinics()->create(['name' => 'Other clinic', 'slug' => 'other-clinic']);
-        $patient = \App\Models\Patient::create(['organization_id' => $org->id, 'clinic_id' => $clinic->id,
+        $patient = Patient::create(['organization_id' => $org->id, 'clinic_id' => $clinic->id,
             'patient_number' => 'PT-TEST', 'full_name' => 'Synthetic Patient', 'phone' => '1234567890']);
-        $visit = \App\Models\AppointmentRequest::create(['organization_id' => $org->id, 'clinic_id' => $clinic->id,
+        $visit = AppointmentRequest::create(['organization_id' => $org->id, 'clinic_id' => $clinic->id,
             'patient_id' => $patient->id, 'reference' => 'AR-PRODUCT-01', 'patient_name' => 'Synthetic Patient',
             'patient_phone' => '1234567890', 'preferred_date' => today(), 'preferred_time' => '10:00',
             'contact_consent_at' => now(), 'status' => 'completed']);
@@ -130,9 +171,9 @@ class ProductCatalogueTest extends TestCase
         $org->users()->attach($staff, ['role_id' => $role->id, 'clinic_id' => $clinic->id, 'is_active' => true]);
         $url = route('product-invoices.store', $org->slug);
         $payload = ['visit_id' => $visit->id, 'product_id' => $product->id, 'quantity' => 2,
-            'received' => 1, 'request_key' => (string) \Illuminate\Support\Str::uuid()];
+            'received' => 1, 'request_key' => (string) Str::uuid()];
         $this->actingAs($staff)->post($url, $payload)->assertRedirect();
-        $invoice = \Illuminate\Support\Facades\DB::table('product_invoices')->first();
+        $invoice = DB::table('product_invoices')->first();
         $this->post($url, $payload)->assertRedirect(route('product-invoices.show', [$org->slug, $invoice->reference]));
         $this->assertDatabaseCount('product_invoices', 1);
         $this->post($url, array_merge($payload, ['quantity' => 3]))->assertConflict();
@@ -153,7 +194,7 @@ class ProductCatalogueTest extends TestCase
         $this->assertSame(100, $product->fresh()->stock_quantity);
         $this->get(route('product-invoices.show', [$org->slug, $invoice->reference]))->assertOk()->assertSee('250.10');
         $product->update(['price_paise' => 30000]);
-        $this->assertSame(12505, \Illuminate\Support\Facades\DB::table('product_invoices')->first()->unit_paise);
+        $this->assertSame(12505, DB::table('product_invoices')->first()->unit_paise);
         $this->post($url, array_merge($payload, ['quantity' => 0]))->assertSessionHasErrors('quantity');
         $org->users()->updateExistingPivot($staff->id, ['clinic_id' => $otherClinic->id]);
         $this->get(route('product-invoices.show', [$org->slug, $invoice->reference]))->assertNotFound();

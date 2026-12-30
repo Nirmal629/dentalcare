@@ -176,6 +176,18 @@ Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordC
         Route::post('/{lead}/calls', [OrganizationLeadController::class, 'logCall'])->middleware('organization.permission:leads.manage')->name('calls.store');
     });
 
+Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordChange::class, EnsureOrganizationMembership::class, 'organization.permission:editorial.view'])
+    ->prefix('/workspace/{organization:slug}/editorial')->name('organization.editorial.')
+    ->controller(\App\Http\Controllers\EditorialArticleController::class)->group(function (): void {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->middleware('organization.permission:editorial.draft')->name('store');
+        Route::put('/{article}', 'update')->whereNumber('article')->middleware('organization.permission:editorial.draft')->name('update');
+        Route::post('/{article}/submit', 'submit')->whereNumber('article')->middleware('organization.permission:editorial.draft')->name('submit');
+        Route::post('/{article}/approve', 'approve')->whereNumber('article')->middleware('organization.permission:editorial.review')->name('approve');
+        Route::post('/{article}/reject', 'reject')->whereNumber('article')->middleware('organization.permission:editorial.review')->name('reject');
+        Route::post('/{article}/publish', 'publish')->whereNumber('article')->middleware('organization.permission:editorial.review')->name('publish');
+    });
+
 Route::get('/', HomeController::class)->name('home');
 Route::get('/appointments/{organization:slug}/{clinic:slug}/slots', [PublicAppointmentRequestController::class, 'slots'])->name('appointments.slots');
 Route::get('/appointments/{organization:slug}/{clinic:slug}/calendar', [\App\Http\Controllers\AvailabilityCalendarController::class,'public'])->name('appointments.calendar');

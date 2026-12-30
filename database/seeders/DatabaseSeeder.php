@@ -49,7 +49,7 @@ class DatabaseSeeder extends Seeder
             }
             $grants = [
                 'front-desk' => ['appointments.view', 'appointments.checkin', 'patients.view', 'patients.manage', 'payments.view', 'payments.collect', 'products.view'],
-                'doctor' => ['consultations.manage'],
+                'doctor' => ['consultations.manage', 'editorial.view', 'editorial.draft'],
                 'lead-executive' => ['leads.view', 'leads.manage'],
                 'seo-executive' => ['seo.view', 'seo.manage'],
                 'chartered-accountant' => ['payments.view', 'payments.export'],

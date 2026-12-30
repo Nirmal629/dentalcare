@@ -20,5 +20,8 @@ return [
         ['key' => 'leads.view', 'description' => 'View organization lead enquiries'],
         ['key' => 'leads.manage', 'description' => 'Assign leads and record follow-up calls'],
         ['key' => 'integrations.manage', 'description' => 'Configure organization integrations and view their execution history'],
+        ['key' => 'editorial.view', 'description' => 'View the organization editorial workflow'],
+        ['key' => 'editorial.draft', 'description' => 'Create and edit own editorial drafts'],
+        ['key' => 'editorial.review', 'description' => 'Review, approve and publish editorial articles'],
     ],
 ];
