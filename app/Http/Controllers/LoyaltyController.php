@@ -1,8 +1,41 @@
 <?php
+
 namespace App\Http\Controllers;
-use App\Models\Organization; use App\Models\SecurityAuditLog; use Illuminate\Http\Request; use Illuminate\Support\Facades\DB;
-class LoyaltyController extends Controller {
- public function index(Request $request, Organization $organization){$clinic=$organization->users()->whereKey($request->user()->id)->firstOrFail()->pivot->clinic_id;$accounts=DB::table('loyalty_accounts')->join('patients','patients.id','=','loyalty_accounts.patient_id')->where('loyalty_accounts.organization_id',$organization->id)->when($clinic,fn($q)=>$q->where('patients.clinic_id',$clinic))->select('loyalty_accounts.*','patients.full_name','patients.patient_number')->orderByDesc('points')->paginate(25);$settings=$organization->settings??[];return view('organization.loyalty',compact('organization','accounts','settings'));}
- public function update(Request $request,Organization $organization){$data=$request->validate(['points_per_100_paise'=>['required','integer','min:0','max:100'],'redemption_paise_per_point'=>['required','integer','min:1','max:10000']]);$settings=$organization->settings??[];$settings['loyalty']=array_map('intval',$data);$organization->update(['settings'=>$settings]);SecurityAuditLog::create(['organization_id'=>$organization->id,'actor_user_id'=>$request->user()->id,'action'=>'loyalty.settings_updated','subject_type'=>'Organization','subject_id'=>(string)$organization->id,'metadata'=>$data,'ip_address'=>$request->ip()]);return back()->with('status','Loyalty settings saved.');}
- public function redeem(Request $request, Organization $organization){$data=$request->validate(['patient_id'=>'required|integer','points'=>'required|integer|min:1','reason'=>'required|string|max:200']);$membership=$organization->users()->whereKey($request->user()->id)->firstOrFail()->pivot;$result=DB::transaction(function()use($request,$organization,$membership,$data){$account=DB::table('loyalty_accounts')->where(['organization_id'=>$organization->id,'patient_id'=>$data['patient_id']])->lockForUpdate()->first();abort_unless($account && (!$membership->clinic_id || (int)$account->clinic_id===(int)$membership->clinic_id),404);abort_if($account->points < $data['points'],422,'Insufficient loyalty points.');$rate=(int)data_get($organization->settings,'loyalty.redemption_paise_per_point',100);$value=$data['points']*$rate;DB::table('loyalty_accounts')->whereKey($account->id)->decrement('points',$data['points']);$redemption=DB::table('loyalty_redemptions')->insertGetId(['organization_id'=>$organization->id,'clinic_id'=>$account->clinic_id,'patient_id'=>$account->patient_id,'redeemed_by'=>$request->user()->id,'points'=>$data['points'],'value_paise'=>$value,'reason'=>$data['reason'],'created_at'=>now(),'updated_at'=>now()]);DB::table('loyalty_transactions')->insert(['organization_id'=>$organization->id,'patient_id'=>$account->patient_id,'source_id'=>$redemption,'source_type'=>'redemption','points'=>-$data['points'],'reason'=>'Loyalty redemption','created_at'=>now(),'updated_at'=>now()]);SecurityAuditLog::create(['organization_id'=>$organization->id,'actor_user_id'=>$request->user()->id,'action'=>'loyalty.points_redeemed','subject_type'=>'LoyaltyRedemption','subject_id'=>(string)$redemption,'metadata'=>['points'=>$data['points'],'value_paise'=>$value,'reason'=>$data['reason']],'ip_address'=>$request->ip()]);return $value;});return back()->with('status','Redeemed '.$data['points'].' points (INR '.number_format($result/100,2).').');}
+
+use App\Models\Organization;
+use App\Models\SecurityAuditLog;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class LoyaltyController extends Controller
+{
+    public function index(Request $request, Organization $organization)
+    {
+        $clinic = $organization->users()->whereKey($request->user()->id)->firstOrFail()->pivot->clinic_id;
+        $accounts = DB::table('loyalty_accounts')->join('patients', 'patients.id', '=', 'loyalty_accounts.patient_id')->where('loyalty_accounts.organization_id', $organization->id)->when($clinic, fn ($q) => $q->where('patients.clinic_id', $clinic))->select('loyalty_accounts.*', 'patients.full_name', 'patients.patient_number')->orderByDesc('points')->paginate(25);
+        $settings = $organization->settings ?? [];
+
+        return view('organization.loyalty', compact('organization', 'accounts', 'settings'));
+    }
+
+    public function update(Request $request, Organization $organization)
+    {
+        abort_if($request->user()->activeOrganizations()->whereKey($organization->id)->firstOrFail()->pivot->clinic_id, 403);
+        $data = $request->validate(['points_per_100_paise' => 'required|integer|between:0,100', 'redemption_paise_per_point' => 'required|integer|between:1,10000', 'starts' => 'nullable|date_format:Y-m-d', 'ends' => 'nullable|date_format:Y-m-d', 'cap_bps' => 'required|integer|between:0,10000', 'product' => 'sometimes|boolean', 'treatment' => 'sometimes|boolean']);
+        abort_if(! empty($data['starts']) && ! empty($data['ends']) && $data['ends'] < $data['starts'], 422);
+        DB::transaction(function () use ($organization, $request, $data) {
+            $org = Organization::lockForUpdate()->findOrFail($organization->id);
+            $settings = $org->settings ?? [];
+            $settings['loyalty'] = $data;
+            $org->update(['settings' => $settings]);
+            SecurityAuditLog::create(['organization_id' => $org->id, 'actor_user_id' => $request->user()->id, 'action' => 'loyalty.settings_updated', 'subject_type' => 'Organization', 'subject_id' => (string) $org->id, 'metadata' => $data]);
+        });
+
+        return back()->with('status', 'Loyalty settings saved.');
+    }
+
+    public function redeem()
+    {
+        return back()->withErrors(['points' => 'Apply points when recording the visit or product payment.']);
+    }
 }

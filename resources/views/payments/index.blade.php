@@ -103,8 +103,9 @@
             @endif
             <form class="lead-assign-form" method="post" action="{{ route('payments.store',[$organization->slug,$visit->id]) }}">
                 @csrf
-                <label>Full amount (INR) <input @if($visit->charge_paise !== null) readonly value="{{ intdiv($visit->charge_paise,100) }}.{{ sprintf('%02d',$visit->charge_paise%100) }}" @endif type="number" name="amount" min="0.01" max="99999999.99" step="0.01" required></label>
-                <label><input type="checkbox" name="received" value="1" required> I received this amount in cash for this visit.</label>
+                @include('payments.discount',['kind'=>'treatment'])
+<label>Original charge (INR) <input @if($visit->charge_paise !== null) readonly value="{{ intdiv($visit->charge_paise,100) }}.{{ sprintf('%02d',$visit->charge_paise%100) }}" @endif type="number" name="amount" min="0.01" max="99999999.99" step="0.01" required></label>
+                <label><input type="checkbox" name="received" value="1" required> I received the net amount after discounts in cash for this visit.</label>
                 <button class="button button-primary button-small">Record cash and open receipt</button>
             </form>
         </details>

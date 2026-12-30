@@ -2,6 +2,8 @@
 @section('title', 'Cash receipt')
 @section('heading', 'Payment received')
 @section('content')
+@if($payment->discount_points)<p>Loyalty discount INR {{ number_format($payment->discount_paise/100,2) }} ({{ $payment->discount_points }} points)</p>@endif
+
 <section class="dashboard-card admin-section">
     <p class="eyebrow">Cash receipt ? {{ $payment->receipt }}</p>
     <h2>{{ $payment->clinic_name }}</h2>

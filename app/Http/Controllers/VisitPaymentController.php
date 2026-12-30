@@ -5,18 +5,22 @@ namespace App\Http\Controllers;
 use App\Models\AppointmentRequest;
 use App\Models\Organization;
 use App\Models\SecurityAuditLog;
-use App\Services\PaymentDayGuard;
+use App\Services\BillDiscount;
 use App\Services\IntegrationManager;
+use App\Services\PaymentDayGuard;
+use App\Services\VisitRevenueSplit;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class VisitPaymentController extends Controller
 {
     private function scoped($query, Organization $organization, Request $request)
     {
         $clinic = $organization->users()->whereKey($request->user()->id)->firstOrFail()->pivot->clinic_id;
+
         return $query->where('organization_id', $organization->id)->when($clinic, fn ($q) => $q->where('clinic_id', $clinic));
     }
 
@@ -57,7 +61,7 @@ class VisitPaymentController extends Controller
             ->latest('id')->limit(20)->get();
         $closings = DB::table('payment_day_closings')->where('organization_id', $organization->id)->when($membership->clinic_id, fn ($q) => $q->where('clinic_id', $membership->clinic_id))->latest('closing_date')->limit(10)->get();
 
-        return response()->view('payments.index', compact('organization','day','zone','visits','receipts','total','productTotal','productCount','openLinks','simulations','counterSimulations','simulationClinics','clinics','closings'))
+        return response()->view('payments.index', compact('organization', 'day', 'zone', 'visits', 'receipts', 'total', 'productTotal', 'productCount', 'openLinks', 'simulations', 'counterSimulations', 'simulationClinics', 'clinics', 'closings'))
             ->header('Cache-Control', 'private, no-store');
     }
 
@@ -73,10 +77,12 @@ class VisitPaymentController extends Controller
 
     private function record(Request $request, Organization $organization, int $visit, bool $charge)
     {
-        $data = $request->validate(['amount' => ['required','string','regex:/^(0|[1-9][0-9]{0,7})(\.[0-9]{1,2})?$/D'], 'received' => $charge ? 'prohibited' : 'accepted']);
+        $data = $request->validate(['discount_points' => 'nullable|integer|between:0,1000000', 'cash_inr' => 'nullable|string|max:15', 'amount' => ['required', 'string', 'regex:/^(0|[1-9][0-9]{0,7})(\.[0-9]{1,2})?$/D'], 'received' => $charge ? 'prohibited' : 'accepted']);
         [$whole, $fraction] = array_pad(explode('.', $data['amount']), 2, '');
         $paise = (int) $whole * 100 + (int) str_pad($fraction, 2, '0');
-        if (! $paise) return back()->withErrors(['amount' => 'Enter an amount greater than zero.']);
+        if (! $paise) {
+            return back()->withErrors(['amount' => 'Enter an amount greater than zero.']);
+        }
         $clinicId = $this->visits($organization, $request)->whereKey($visit)->value('clinic_id');
         abort_if($clinicId === null, 404);
         $receipt = DB::transaction(function () use ($request, $organization, $visit, $paise, $charge, $clinicId) {
@@ -85,7 +91,7 @@ class VisitPaymentController extends Controller
             $record = $this->visits($organization, $request)->where('clinic_id', $clinicId)->whereKey($visit)->lockForUpdate()->firstOrFail();
             $existing = DB::table('visit_payments')->where('appointment_request_id', $record->id)->first();
             if ($record->charge_paise !== null && (int) $record->charge_paise !== $paise) {
-                throw \Illuminate\Validation\ValidationException::withMessages(['amount' => 'Amount does not match the issued charge.']);
+                throw ValidationException::withMessages(['amount' => 'Amount does not match the issued charge.']);
             }
             if (! $charge && DB::table('gateway_links')->where('appointment_request_id', $record->id)
                 ->where('is_simulated', false)->whereIn('status', ['open', 'paid'])->exists()) {
@@ -93,23 +99,30 @@ class VisitPaymentController extends Controller
             }
             if ($charge) {
                 abort_if($existing, 409, 'Visit already paid.');
-                if ($record->charge_paise !== null) return null;
+                if ($record->charge_paise !== null) {
+                    return null;
+                }
                 $record->forceFill(['charge_paise' => $paise, 'charged_at' => now()])->save();
                 SecurityAuditLog::create([
                     'organization_id' => $organization->id, 'actor_user_id' => $request->user()->id,
                     'action' => 'payment.charge_issued', 'subject_type' => 'AppointmentRequest',
                     'subject_id' => (string) $record->id, 'metadata' => ['amount_paise' => $paise], 'ip_address' => $request->ip(),
                 ]);
+
                 return null;
             }
             if ($existing) {
-                abort_unless((int) $existing->amount_paise === $paise && $existing->channel === 'cash', 409, 'Payment already recorded.');
+                abort_unless((int) $existing->amount_paise + (int) $existing->discount_paise === $paise && (int) $existing->discount_points === (int) request('discount_points', 0) && $existing->channel === 'cash', 409, 'Payment already recorded.');
+
                 return $existing->receipt;
             }
             $guard->assertOpen($organization, $clinicId, $postedAt);
             $receipt = (string) Str::uuid();
-            $id = DB::table('visit_payments')->insertGetId([
-                ...\App\Services\VisitRevenueSplit::snapshot($record, $paise),
+            $discount = BillDiscount::apply($organization, $record, 'treatment', $paise, $receipt);
+            $paise -= $discount['discount_paise'];
+            BillDiscount::confirm($paise);
+            $id = DB::table('visit_payments')->insertGetId([...$discount,
+                ...VisitRevenueSplit::snapshot($record, $paise),
                 'organization_id' => $organization->id, 'clinic_id' => $record->clinic_id, 'patient_id' => $record->patient_id,
                 'appointment_request_id' => $record->id, 'recorded_by' => $request->user()->id,
                 'patient_name' => $record->patient_name, 'clinic_name' => $record->clinic->name,
@@ -119,16 +132,25 @@ class VisitPaymentController extends Controller
             ]);
             $rate = (int) data_get($organization->settings, 'loyalty.points_per_100_paise', 1);
             $points = intdiv($paise, 100) * $rate;
-            if ($points > 0) { DB::table('loyalty_accounts')->insertOrIgnore(['organization_id'=>$organization->id,'clinic_id'=>$record->clinic_id,'patient_id'=>$record->patient_id,'points'=>0,'created_at'=>now(),'updated_at'=>now()]); DB::table('loyalty_accounts')->where(['organization_id'=>$organization->id,'patient_id'=>$record->patient_id])->increment('points',$points,['updated_at'=>now()]); DB::table('loyalty_transactions')->insertOrIgnore(['organization_id'=>$organization->id,'patient_id'=>$record->patient_id,'source_id'=>$id,'source_type'=>'visit_payment','points'=>$points,'reason'=>'Visit payment','created_at'=>now(),'updated_at'=>now()]); }
+            abort_if($points > 2147483647, 422, 'Points exceed transaction limit.');
+            if ($points > 0) {
+                DB::table('loyalty_accounts')->insertOrIgnore(['organization_id' => $organization->id, 'clinic_id' => $record->clinic_id, 'patient_id' => $record->patient_id, 'points' => 0, 'created_at' => now(), 'updated_at' => now()]);
+                DB::table('loyalty_accounts')->where(['organization_id' => $organization->id, 'patient_id' => $record->patient_id])->increment('points', $points, ['updated_at' => now()]);
+                DB::table('loyalty_transactions')->insertOrIgnore(['organization_id' => $organization->id, 'patient_id' => $record->patient_id, 'source_id' => $id, 'source_type' => 'visit_payment', 'points' => $points, 'reason' => 'Visit payment', 'created_at' => now(), 'updated_at' => now()]);
+            }
             SecurityAuditLog::create([
                 'organization_id' => $organization->id, 'actor_user_id' => $request->user()->id,
                 'action' => 'payment.cash_received', 'subject_type' => 'VisitPayment', 'subject_id' => (string) $id,
                 'metadata' => ['receipt' => $receipt, 'amount_paise' => $paise], 'ip_address' => $request->ip(),
             ]);
+
             return $receipt;
         }, 3);
 
-        if ($charge) return back()->with('status', 'Visit charge issued.');
+        if ($charge) {
+            return back()->with('status', 'Visit charge issued.');
+        }
+
         return redirect()->route('payments.receipt', [$organization->slug, $receipt]);
     }
 

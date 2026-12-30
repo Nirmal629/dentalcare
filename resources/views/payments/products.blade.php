@@ -15,10 +15,11 @@
             @foreach($visits as $visit)<option value="{{ $visit->id }}">{{ $visit->reference }} · {{ $visit->patient_name }}</option>@endforeach
         </select></label>
         <label>Product <select name="product_id" required><option value="">Select product</option>
-            @foreach($products as $product)<option value="{{ $product->id }}">{{ $product->name }} · INR {{ intdiv($product->price_paise,100) }}.{{ sprintf('%02d',$product->price_paise%100) }}</option>@endforeach
+            @foreach($products as $product)<option data-price="{{ $product->price_paise }}" value="{{ $product->id }}">{{ $product->name }} · INR {{ intdiv($product->price_paise,100) }}.{{ sprintf('%02d',$product->price_paise%100) }}</option>@endforeach
         </select></label>
         <label>Quantity <input name="quantity" type="number" min="1" max="100" value="1" required></label>
-        <label class="cash-confirm"><input type="checkbox" name="received" value="1" required> <span>I received the full product price in cash.</span></label>
+        @include('payments.discount',['kind'=>'product'])
+<label class="cash-confirm"><input type="checkbox" name="received" value="1" required> <span>I received the net product total including tax in cash.</span></label>
         <button class="button button-primary button-small sale-submit">Record sale and open invoice</button>
     </form></dialog>
 </section>

@@ -445,3 +445,20 @@ if (slotDate && slotTime && slotFeedback && slotDoctor) {
 }
 const calendar = document.querySelector('[data-calendar]');
 if (calendar) { let month = new Date(); const render = async () => { const start = new Date(month.getFullYear(),month.getMonth(),1).toISOString().slice(0,10); const end = new Date(month.getFullYear(),month.getMonth()+1,0).toISOString().slice(0,10); const events = await fetch(calendar.dataset.endpoint+'?start='+start+'&end='+end).then(r=>r.json()); const byDay = events.reduce((a,e)=>(a[e.start.slice(0,10)]??=[]).push(e)&&a,{}); calendar.innerHTML=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(day=>'<div class="calendar-weekday">'+day+'</div>').join(''); const offset=new Date(month.getFullYear(),month.getMonth(),1).getDay(); for(let i=0;i<offset;i++)calendar.insertAdjacentHTML('beforeend','<div class="calendar-day calendar-empty"></div>'); for(let d=1;d<=new Date(month.getFullYear(),month.getMonth()+1,0).getDate();d++){const key=month.getFullYear()+'-'+String(month.getMonth()+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'); const cell=document.createElement('div');cell.className='calendar-day';cell.innerHTML='<b>'+d+'</b>'+(byDay[key]||[]).map(e=>'<span class="'+e.className+'">'+e.title+'</span>').join('');calendar.append(cell)} document.querySelector('[data-calendar-title]').textContent=month.toLocaleString(undefined,{month:'long',year:'numeric'});}; document.querySelector('[data-calendar-prev]')?.addEventListener('click',()=>{month.setMonth(month.getMonth()-1);render()});document.querySelector('[data-calendar-next]')?.addEventListener('click',()=>{month.setMonth(month.getMonth()+1);render()});render(); }
+
+document.querySelectorAll('[data-bill-discount]').forEach(panel => {
+    const form = panel.closest('form');
+    const fields = form.elements;
+    const update = () => {
+        const gross = fields.product_id
+            ? Number(fields.product_id.selectedOptions[0]?.dataset.price) * Number(fields.quantity.value)
+            : Math.round(Number(fields.amount.value) * 100);
+        const discount = Number(fields.discount_points.value) * Number(panel.dataset.rate);
+        const subtotal = gross - discount;
+        const total = subtotal + Math.floor((subtotal * Number(panel.dataset.tax) + 5000) / 10000);
+        fields.cash_inr.required = discount > 0;
+        panel.querySelector('output').textContent = total > 0 ? 'Cash due INR ' + (total / 100).toFixed(2) : '';
+    };
+    form.addEventListener('input', update);
+    update();
+});

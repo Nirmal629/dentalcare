@@ -2,6 +2,8 @@
 @section('title', 'Product invoice')
 @section('heading', 'Product invoice')
 @section('content')
+@if($invoice->discount_points)<p>Loyalty discount INR {{ number_format($invoice->discount_paise/100,2) }} ({{ $invoice->discount_points }} points)</p>@endif
+<p>Subtotal INR {{ number_format($invoice->subtotal_paise/100,2) }} ? Tax INR {{ number_format($invoice->tax_paise/100,2) }} at {{ $invoice->tax_rate_bps/100 }}%</p>
 @if($errors->any())<p role="alert" class="workspace-error">{{ $errors->first() }}</p>@endif
 <section class="dashboard-card admin-section">
     <p class="eyebrow">Invoice {{ $invoice->reference }}</p>
