@@ -25,7 +25,7 @@
                     @csrf
                     <label>Full name<input name="name" autocomplete="name" maxlength="160" required value="{{ old('name') }}"></label>
                     <label>Email address<input type="email" name="email" autocomplete="email" maxlength="255" required value="{{ old('email') }}"></label>
-                    <label>Phone number<input type="tel" name="phone" autocomplete="tel" maxlength="32" required value="{{ old('phone') }}"></label>
+                    <label>Phone with country code<input type="tel" name="phone" placeholder="+91 9876543210" autocomplete="tel" maxlength="32" required value="{{ old('phone') }}"></label>
                     <label>Clinic<select name="clinic_id" required>
                         <option value="">Choose a clinic</option>
                         @foreach ($clinics as $clinic)

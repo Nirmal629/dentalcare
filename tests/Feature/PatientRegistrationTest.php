@@ -78,7 +78,7 @@ class PatientRegistrationTest extends TestCase
         $this->from(route('patient.register'))->post(route('patient.register.store'), [
             'name' => 'Synthetic Patient',
             'email' => 'new-patient@example.test',
-            'phone' => '5550101234',
+            'phone' => '+15550101234',
             'clinic_id' => $otherClinic->id,
             'password' => 'Patient-Password-123',
             'password_confirmation' => 'Patient-Password-123',

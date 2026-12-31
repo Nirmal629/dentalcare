@@ -504,3 +504,52 @@ document.querySelectorAll('.provider-tabs').forEach(nav => {
     });
     select(nav.querySelector('[aria-current]'));
 });
+
+document.querySelectorAll('.access-tabs').forEach(nav => {
+    const links = [...nav.querySelectorAll('a')];
+    const root = nav.closest('.access-settings');
+    nav.setAttribute('role','tablist');
+    function show(link) {
+        links.forEach(item => {
+            const active = item === link;
+            item.setAttribute('role','tab');
+            item.setAttribute('aria-selected',String(active));
+            item.toggleAttribute('aria-current',active);
+            item.tabIndex = active ? 0 : -1;
+            const panel = root.querySelector('#'+item.getAttribute('aria-controls'));
+            if (panel) {
+                panel.hidden = !active;
+                panel.setAttribute('role','tabpanel');
+            }
+        });
+        history.replaceState(history.state,'',link.href);
+    }
+    links.forEach((link,i) => {
+        link.addEventListener('click',event => {
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            show(link);
+        });
+        link.addEventListener('keydown',event => {
+            const index = {Home:0,End:links.length-1,ArrowLeft:(i+links.length-1)%links.length,ArrowRight:(i+1)%links.length}[event.key];
+            if (index === undefined) return;
+            event.preventDefault();
+            show(links[index]); links[index].focus();
+        });
+    });
+    show(nav.querySelector('[aria-current]'));
+});
+
+document.querySelectorAll('[data-edit-account]').forEach(button => {
+    button.addEventListener('click', () => document.getElementById('edit-account-'+button.dataset.editAccount)?.showModal());
+});
+document.querySelectorAll('.access-edit-dialog').forEach(dialog => {
+    dialog.addEventListener('click', event => {
+        if (event.target !== dialog) return;
+        const rect = dialog.getBoundingClientRect();
+        if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
+    });
+});
+document.querySelector('.access-edit-dialog[data-account-reopen]')?.showModal();
+
+document.querySelectorAll('[data-edit-role]').forEach(button=>button.addEventListener('click',()=>document.getElementById('edit-role-'+button.dataset.editRole)?.showModal()));

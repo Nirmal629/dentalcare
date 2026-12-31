@@ -20,6 +20,55 @@ class AuthenticationAndTenantRoutesTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_super_admin_updates_builtin_staff_permissions_and_preserves_boundaries(): void
+    {
+        Artisan::call('db:seed');
+        $admin = User::where('email', 'superadmin@demo.test')->firstOrFail();
+        $org = $admin->activeOrganizations()->firstOrFail();
+        $role = Role::where('organization_id', $org->id)->where('key', 'front-desk')->firstOrFail();
+        $permission = Permission::where('key', 'appointments.view')->firstOrFail();
+        $url = route('organization.access.roles.update', [$org->slug, $role->id]);
+        $this->actingAs($admin)->put($url, ['name' => $role->name, 'permissions' => [$permission->id]])->assertSessionHasNoErrors();
+        $this->assertSame([$permission->id], $role->permissions()->pluck('permissions.id')->all());
+        $desk = User::where('email', 'frontdesk@demo.test')->firstOrFail();
+        $this->assertFalse($desk->hasPermissionInOrganization('payments.view', $org->id));
+        $this->assertTrue($desk->hasPermissionInOrganization('appointments.view', $org->id));
+        foreach (['super-admin', 'patient'] as $key) {
+            $protected = Role::where('organization_id', $org->id)->where('key', $key)->firstOrFail();
+            $this->put(route('organization.access.roles.update', [$org->slug, $protected->id]), ['name' => $protected->name, 'permissions' => []])->assertForbidden();
+        }
+        $this->assertDatabaseHas('security_audit_logs', ['action' => 'role.permissions_updated', 'subject_id' => (string) $role->id]);
+    }
+
+    public function test_user_phone_requires_country_code_and_is_normalized(): void
+    {
+        [$organization, $admin, $role] = $this->makeMember();
+        $data = ['name' => 'Phone Example', 'email' => 'phone@example.test', 'password' => 'Strong-Password-123', 'password_confirmation' => 'Strong-Password-123', 'role_id' => $role->id];
+        $url = route('organization.access.users.store', $organization->slug);
+        $this->actingAs($admin)->post($url, $data)->assertSessionHasErrors('phone');
+        $this->post($url, $data + ['phone' => '9876543210'])->assertSessionHasErrors('phone');
+        $this->post($url, $data + ['phone' => '+91 98765 43210'])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('users', ['email' => 'phone@example.test', 'phone' => '+919876543210']);
+    }
+
+    public function test_access_tabs_select_user_list_and_keep_role_profiles_collapsed(): void
+    {
+        Artisan::call('db:seed');
+        $admin = User::where('email', 'superadmin@demo.test')->firstOrFail();
+        $organization = $admin->activeOrganizations()->firstOrFail();
+        foreach (['users', 'roles', 'add-user', 'add-role'] as $tab) {
+            $this->actingAs($admin)->get(route('organization.access.index', [$organization->slug, 'tab' => $tab]))
+                ->assertOk()
+                ->assertSee('id="access-tab-'.$tab.'"', false)
+                ->assertSee('id="access-panel-'.$tab.'" aria-labelledby="access-tab-'.$tab.'" >', false)
+                ->assertDontSee('class="admin-role-card" open', false);
+        }
+        $this->get(route('organization.access.index', $organization->slug))
+            ->assertSee('id="access-panel-users" aria-labelledby="access-tab-users" >', false)
+            ->assertSee('Assigned users')
+            ->assertSee('Patient Demo');
+    }
+
     public function test_patient_cannot_use_staff_permissions_even_if_granted_by_mistake(): void
     {
         Artisan::call('db:seed');
@@ -83,7 +132,8 @@ class AuthenticationAndTenantRoutesTest extends TestCase
         $this->assertStringContainsString('disabled', $response->getContent());
         $this->get(route('organization.access.audit', $organization->slug))->assertForbidden();
         $this->get(route('organization.integrations.index', $organization->slug))->assertForbidden();
-        $this->put(route('organization.access.users.status', [$organization->slug, $other->id]), ['is_active' => 0])->assertForbidden();
+        $this->put(route('organization.access.users.status', [$organization->slug, $other->id]), [
+            'phone' => '+15550101234', 'is_active' => 0])->assertForbidden();
         $this->assertTrue($other->activeOrganizations()->whereKey($organization->id)->exists());
 
         $admin = User::where('email', 'superadmin@demo.test')->firstOrFail();
@@ -177,7 +227,7 @@ class AuthenticationAndTenantRoutesTest extends TestCase
         $clinic = $organization->clinics()->create(['name' => 'Central', 'slug' => 'central']);
         $doctorRole = Role::create(['organization_id' => $organization->id, 'name' => 'Doctor', 'key' => 'doctor']);
         $url = route('organization.access.users.store', $organization->slug);
-        $payload = ['name' => 'Doctor One', 'email' => 'one@example.test', 'password' => 'Strong-Password-123', 'password_confirmation' => 'Strong-Password-123', 'role_id' => $doctorRole->id, 'clinic_id' => $clinic->id];
+        $payload = ['phone' => '+15550101234', 'name' => 'Doctor One', 'email' => 'one@example.test', 'password' => 'Strong-Password-123', 'password_confirmation' => 'Strong-Password-123', 'role_id' => $doctorRole->id, 'clinic_id' => $clinic->id];
         $this->actingAs($admin)->post($url, $payload)->assertRedirect();
         $payload['name'] = 'Doctor Two';
         $payload['email'] = 'two@example.test';
@@ -251,6 +301,7 @@ class AuthenticationAndTenantRoutesTest extends TestCase
         }
 
         $this->actingAs($user)->post(route('organization.content.save', 'demo-endocare'), [
+            'phone' => '+15550101234',
             'content_key' => 'home.hero_title',
             'title' => 'Synthetic CMS regression test',
             'body' => '',
@@ -357,6 +408,7 @@ class AuthenticationAndTenantRoutesTest extends TestCase
         $role = Role::where('organization_id', $organization->id)->where('key', 'front-desk')->firstOrFail();
 
         $this->post(route('organization.access.users.store', $organization->slug), [
+            'phone' => '+15550101234',
             'name' => 'Synthetic Staff', 'email' => 'staff@example.test', 'password' => 'long-test-password',
             'password_confirmation' => 'long-test-password', 'role_id' => $role->id,
         ])->assertRedirect();
@@ -392,6 +444,7 @@ class AuthenticationAndTenantRoutesTest extends TestCase
         $otherRole = Role::create(['organization_id' => $other->id, 'name' => 'Other Admin', 'key' => 'other-admin']);
 
         $this->actingAs($admin)->post(route('organization.access.users.store', $organization->slug), [
+            'phone' => '+15550101234',
             'name' => 'Synthetic Staff', 'email' => 'staff@example.test', 'password' => 'long-test-password',
             'password_confirmation' => 'long-test-password', 'role_id' => $otherRole->id,
         ])->assertNotFound();
@@ -410,6 +463,7 @@ class AuthenticationAndTenantRoutesTest extends TestCase
         $payload = [
             'name' => 'Synthetic Staff',
             'email' => 'zero-clinic@example.test',
+            'phone' => '+15550101234',
             'password' => 'Long-Password-123',
             'password_confirmation' => 'Long-Password-123',
             'role_id' => $staffRole->id,
@@ -421,6 +475,7 @@ class AuthenticationAndTenantRoutesTest extends TestCase
         $this->assertDatabaseMissing('users', ['email' => 'zero-clinic@example.test']);
 
         $this->put(route('organization.access.users.update', [$organization->slug, $target->id]), [
+            'phone' => '+15550101234',
             'name' => $target->name,
             'email' => $target->email,
             'role_id' => $staffRole->id,
@@ -442,6 +497,7 @@ class AuthenticationAndTenantRoutesTest extends TestCase
         $organization->users()->attach($staff, ['role_id' => $staffRole->id, 'clinic_id' => null, 'is_active' => true]);
 
         $this->actingAs($admin)->put(route('organization.access.users.update', [$organization->slug, $staff->id]), [
+            'phone' => '+15550101234',
             'name' => 'Updated Synthetic Staff',
             'email' => 'updated-staff@example.test',
             'role_id' => $staffRole->id,
@@ -480,6 +536,7 @@ class AuthenticationAndTenantRoutesTest extends TestCase
         [$organization, $admin] = $this->makeMember();
         $patientRole = Role::create(['organization_id' => $organization->id, 'name' => 'Patient', 'key' => 'patient']);
         $this->actingAs($admin)->post(route('organization.access.users.store', $organization->slug), [
+            'phone' => '+15550101234',
             'name' => 'Unlinked Patient',
             'email' => 'unlinked-patient@example.test',
             'password' => 'Long-Password-123',
@@ -516,6 +573,7 @@ class AuthenticationAndTenantRoutesTest extends TestCase
             ->assertSee('name="role_id" value="'.$patientRole->id.'"', false);
 
         $this->put(route('organization.access.users.update', [$organization->slug, $patientUser->id]), [
+            'phone' => '+15550101234',
             'name' => 'Updated Patient',
             'email' => 'updated@example.test',
             'role_id' => $patientRole->id,
@@ -567,6 +625,7 @@ class AuthenticationAndTenantRoutesTest extends TestCase
         ]);
 
         $this->actingAs($admin)->post(route('organization.access.users.store', $organization->slug), [
+            'phone' => '+15550101234',
             'name' => 'Synthetic Organization Admin',
             'email' => 'org-admin@example.test',
             'password' => 'long-test-password',

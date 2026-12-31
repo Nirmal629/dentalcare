@@ -33,6 +33,7 @@ class OrganizationAccessController extends Controller
 
     public function storeRole(Request $request, Organization $organization): RedirectResponse
     {
+        $request->session()->flash('access_tab', 'add-role');
         abort_unless($request->user()->isOrganizationSuperAdmin($organization->id), 403);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
@@ -55,7 +56,9 @@ class OrganizationAccessController extends Controller
 
     public function updateRole(Request $request, Organization $organization, Role $role): RedirectResponse
     {
-        abort_unless($role->organization_id === $organization->id && ! $role->is_system, 404);
+        $request->session()->flash('access_tab', 'roles');
+        abort_unless($role->organization_id === $organization->id, 404);
+        abort_if(in_array($role->key, ['super-admin', 'patient'], true), 403, 'Super Admin and Patient access boundaries are protected.');
         abort_unless($request->user()->isOrganizationSuperAdmin($organization->id), 403);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
@@ -67,9 +70,12 @@ class OrganizationAccessController extends Controller
             Organization::whereKey($organization->id)->lockForUpdate()->firstOrFail();
             abort_unless($request->user()->isOrganizationSuperAdmin($organization->id)
                 && $request->user()->hasPermissionInOrganization('roles.manage', $organization->id), 403);
+            $role = Role::whereKey($role->id)->where('organization_id', $organization->id)->lockForUpdate()->firstOrFail();
+            abort_if(in_array($role->key, ['super-admin', 'patient'], true), 403);
+            $before = $role->permissions()->pluck('permissions.id')->all();
             $role->update(['name' => $data['name']]);
             $role->permissions()->sync($data['permissions'] ?? []);
-            $this->audit($request, $organization, 'role.permissions_updated', Role::class, $role->id, ['permission_ids' => $data['permissions'] ?? []]);
+            $this->audit($request, $organization, 'role.permissions_updated', Role::class, $role->id, ['previous_permission_ids' => $before, 'permission_ids' => $data['permissions'] ?? []]);
         });
 
         return back()->with('status', 'Role permissions updated.');
@@ -77,9 +83,14 @@ class OrganizationAccessController extends Controller
 
     public function storeUser(Request $request, Organization $organization): RedirectResponse
     {
+        if (is_string($request->input('phone'))) {
+            $request->merge(['phone' => preg_replace('/[\\s().-]+/', '', trim($request->input('phone')))]);
+        }
+        $request->session()->flash('access_tab', 'add-user');
         abort_unless($request->user()->isOrganizationSuperAdmin($organization->id), 403);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:160'],
+            'phone' => ['required', 'string', 'regex:/^\\+[1-9][0-9]{6,14}$/D'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:12', 'confirmed'],
             'role_id' => ['required', 'integer', 'exists:roles,id'],
@@ -122,6 +133,7 @@ class OrganizationAccessController extends Controller
             $user = User::create([
                 'name' => $data['name'],
                 'email' => strtolower($data['email']),
+                'phone' => $data['phone'],
                 'password' => Hash::make($data['password']),
                 'must_change_password' => true,
             ]);
@@ -141,11 +153,17 @@ class OrganizationAccessController extends Controller
 
     public function updateUser(Request $request, Organization $organization, User $user): RedirectResponse
     {
+        if (is_string($request->input('phone'))) {
+            $request->merge(['phone' => preg_replace('/[\\s().-]+/', '', trim($request->input('phone')))]);
+        }
+        $request->session()->flash('access_edit_user', $user->id);
+        $request->session()->flash('access_tab', 'users');
         abort_unless($request->user()->isOrganizationSuperAdmin($organization->id), 403);
         abort_if($user->is($request->user()), 422, 'Use account security to manage your own account.');
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:160'],
+            'phone' => ['required', 'string', 'regex:/^\\+[1-9][0-9]{6,14}$/D'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'role_id' => ['required', 'integer'],
             'clinic_id' => ['nullable', 'integer'],
@@ -232,6 +250,12 @@ class OrganizationAccessController extends Controller
                 'updated_at' => now(),
             ]);
             $identityChanges = [];
+            if ($lockedUser->phone !== $data['phone']) {
+                abort_if($lockedUser->organizations()->count() > 1, 422, 'This phone belongs to an account shared across organizations.');
+                $lockedUser->update(['phone' => $data['phone']]);
+                DB::table('patients')->where('organization_id', $organization->id)->where('portal_user_id', $lockedUser->id)->update(['phone' => $data['phone'], 'updated_at' => now()]);
+                $identityChanges[] = 'phone';
+            }
             if ($identityChanged) {
                 $emailChanged = $lockedUser->email !== $newEmail;
                 $lockedUser->name = $newName;
@@ -244,7 +268,7 @@ class OrganizationAccessController extends Controller
                     ->where('organization_id', $organization->id)
                     ->where('portal_user_id', $lockedUser->id)
                     ->update(['full_name' => $newName, 'email' => $newEmail, 'updated_at' => now()]);
-                $identityChanges = ['name', 'email'];
+                $identityChanges = array_merge($identityChanges, ['name', 'email']);
             }
             $this->audit($request, $organization, 'user.membership_updated', User::class, $user->id, [
                 'role_id' => $role->id,
@@ -258,6 +282,7 @@ class OrganizationAccessController extends Controller
 
     public function setUserStatus(Request $request, Organization $organization, User $user): RedirectResponse
     {
+        $request->session()->flash('access_tab', 'users');
         abort_unless($request->user()->isOrganizationSuperAdmin($organization->id), 403);
         $data = $request->validate(['is_active' => ['required', 'boolean']]);
         abort_if($user->is($request->user()) && ! $data['is_active'], 422, 'You cannot deactivate your own account.');

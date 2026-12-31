@@ -73,3 +73,7 @@
 | Concurrent follow-up booking validation | VERIFIED | Seven MariaDB pairs passed with observed lock contention, slot and audit assertions. See tests/followup-race.php |
 | Tabbed integration settings design | COMPLETED | Compact provider tabs and forms, separate activity, responsive styles and preserved selected tab; verification recorded in TEST_RESULTS.md |
 | Integration tabs missing forms regression | VERIFIED | Provider IDs preserved; all ten tabs/panels checked with 131 assertions; Blade cache rebuilt |
+| Tabbed users and role profiles | COMPLETED | User List first, pagination/filter, collapsed role permissions and user tags, separate creation tabs; tests passed; browser visual acceptance pending |
+| User row icons and modal edit | COMPLETED | Icon row actions, dedicated edit/update modal and validation reopening; browser acceptance pending |
+| International phone on user accounts | COMPLETED | Required on create/update/registration/provisioning; normalized storage and linked patient synchronization; legacy missing numbers preserved |
+| Built-in staff role permission editor | COMPLETED | Super Admin modal permission editor, tenant checks, before/after audit and protected patient/admin boundaries |

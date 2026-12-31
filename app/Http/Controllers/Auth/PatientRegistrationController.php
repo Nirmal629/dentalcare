@@ -31,12 +31,15 @@ class PatientRegistrationController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        if (is_string($request->input('phone'))) {
+            $request->merge(['phone' => preg_replace('/[\\s().-]+/', '', trim($request->input('phone')))]);
+        }
         $organization = Organization::forWebsite($request->getHost());
         abort_unless($organization, 404);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:160'],
+            'phone' => ['required', 'string', 'regex:/^\\+[1-9][0-9]{6,14}$/D'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'phone' => ['required', 'string', 'max:32', 'regex:/^\+?[0-9\s().-]{7,32}$/'],
             'clinic_id' => ['required', 'integer'],
             'password' => ['required', 'string', 'min:12', 'confirmed'],
         ]);
@@ -62,6 +65,7 @@ class PatientRegistrationController extends Controller
             $user = User::create([
                 'name' => trim($data['name']),
                 'email' => strtolower($data['email']),
+                'phone' => $data['phone'],
                 'password' => Hash::make($data['password']),
                 'must_change_password' => false,
             ]);
