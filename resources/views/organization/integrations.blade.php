@@ -2,9 +2,15 @@
 
 @section('title', 'Integrations')
 @section('heading', 'Integrations')
-@section('intro', 'Manage provider configuration and safe test activity for '.$organization->name)
+@section('intro', 'Provider settings for '.$organization->name)
 
 @section('content')
+@php
+    $tabs = collect($providers)->mapWithKeys(fn ($provider, $providerKey) => [$providerKey => $provider['name']])->put('activity', 'Recent activity');
+    $selected = session('integration_tab', request()->query('provider'));
+    $selected = is_string($selected) && $tabs->has($selected) ? $selected : $tabs->keys()->first();
+@endphp
+<div class="provider-settings">
     @if (session('status'))
         <p role="status" class="form-success">{{ session('status') }}</p>
     @endif
@@ -18,24 +24,24 @@
         </div>
     @endif
 
-    <section class="dashboard-card admin-section">
-        <h2>Configuration scope</h2>
-        <p>Secrets are encrypted at rest and never returned to the page. A clinic can override organization-wide settings.</p>
-        <form method="get" action="{{ route('organization.integrations.index', $organization->slug) }}" class="cms-form-grid">
-            <div class="cms-field">
-                <label for="integration-clinic">Apply settings to</label>
-                <select id="integration-clinic" name="clinic_id">
+    <form class="provider-scope" method="get" action="{{ route('organization.integrations.index', $organization->slug) }}">
+        <input type="hidden" name="provider" value="{{ $selected }}">
+        <label for="integration-clinic">Settings for</label>
+        <select id="integration-clinic" name="clinic_id">
                     <option value="">Organization-wide defaults</option>
                     @foreach ($organization->clinics()->orderBy('name')->get() as $availableClinic)
                         <option value="{{ $availableClinic->id }}" @selected($clinic?->id === $availableClinic->id)>{{ $availableClinic->name }}</option>
                     @endforeach
                 </select>
-            </div>
-            <div class="cms-field cms-field-actions"><button class="desk-primary" type="submit">Load scope</button></div>
-        </form>
-        <p><strong>Simulation safety:</strong> simulation checks run only in local/testing environments, are explicitly labeled, and never call a provider or create a payment, message, publication, or settlement.</p>
-        <p><strong>Live safety:</strong> live activation is unavailable until a reviewed provider adapter is installed. Existing adapters remain fail-closed.</p>
-    </section>
+        <button>Apply</button>
+        <small>Simulation checks use saved settings and never contact providers.</small>
+    </form>
+    <div class="provider-layout">
+    <nav class="provider-tabs" aria-label="Integration settings">
+        @foreach($tabs as $tab => $name)
+            <a id="tab-{{ $tab }}" href="{{ request()->fullUrlWithQuery(['provider'=>$tab]) }}" aria-controls="panel-{{ $tab }}" @if($selected === $tab) aria-current="page" @endif>{{ $name }}</a>
+        @endforeach
+    </nav>
 
     @foreach ($providers as $key => $provider)
         @php
@@ -46,62 +52,56 @@
             $currentMode = $configuration?->mode ?? ($localSimulationDefault ? 'simulation' : 'disabled');
             $currentEnabled = $configuration?->enabled ?? $localSimulationDefault;
         @endphp
-        <section class="dashboard-card admin-section" aria-labelledby="integration-{{ $key }}">
-            <div class="dashboard-card-heading">
+        <section class="provider-panel" id="panel-{{ $key }}" aria-labelledby="tab-{{ $key }}" @if($selected !== $key) hidden @endif>
+            <div class="provider-heading">
                 <div>
-                    <p class="admin-card-intro">{{ $provider['category'] }}</p>
+                    <p class="provider-category">{{ $provider['category'] }}</p>
                     <h2 id="integration-{{ $key }}">{{ $provider['name'] }}</h2>
                     <p>{{ $provider['description'] }}</p>
-                    @if ($configuration?->last_executed_at)
-                        <p>Last activity: {{ $configuration->last_executed_at->format('Y-m-d H:i') }}
-                            @if ($configuration->last_simulation_at)
-                                · last simulation {{ $configuration->last_simulation_at->format('Y-m-d H:i') }}
-                            @endif
-                            @if ($configuration->last_success_at)
-                                · last live success {{ $configuration->last_success_at->format('Y-m-d H:i') }}
-                            @endif
-                        </p>
-                    @endif
                     @if ($entry['is_inherited'])
                         <p>Using organization-wide settings for this clinic. Saving here creates a clinic-specific override.</p>
                     @endif
                 </div>
-                <span class="status-pill">{{ $currentEnabled ? ucfirst($currentMode).' enabled' : 'Disabled' }}</span>
+                <span class="provider-status">{{ $currentEnabled ? ucfirst($currentMode).' enabled' : 'Disabled' }}</span>
             </div>
 
-            <form method="post" action="{{ route('organization.integrations.update', [$organization->slug, $key]) }}" class="cms-form-grid">
+            <form method="post" action="{{ route('organization.integrations.update', [$organization->slug, $key]) }}" id="save-{{ $key }}" class="provider-form">
                 @csrf
                 @method('put')
                 @if ($clinic)
                     <input type="hidden" name="clinic_id" value="{{ $clinic->id }}">
                 @endif
-                <div class="cms-field">
+                <div class="provider-options">
+                <div class="provider-field">
                     <label for="{{ $key }}-mode">Mode</label>
                     <select id="{{ $key }}-mode" name="mode">
                         @foreach (config('integrations.modes') as $mode)
-                            <option value="{{ $mode }}" @selected($currentMode === $mode)>{{ ucfirst($mode) }}</option>
+                            <option @disabled($mode === 'live' && !$provider['live_adapter_available']) value="{{ $mode }}" @selected($currentMode === $mode)>{{ ucfirst($mode) }}</option>
                         @endforeach
                     </select>
                 </div>
-                <div class="cms-field">
+                <div class="provider-field">
                     <label for="{{ $key }}-enabled">Activation</label>
-                    <label class="cms-checkbox-label">
+                    <label class="provider-check">
                         <input id="{{ $key }}-enabled" type="checkbox" name="enabled" value="1" @checked($currentEnabled)>
-                        Enable this integration
+                        Enabled
                     </label>
                 </div>
-                <div class="cms-field">
+                <div class="provider-field">
                     <label for="{{ $key }}-simulation-scenario">Simulation response</label>
                     <select id="{{ $key }}-simulation-scenario" name="simulation_scenario">
                         @foreach (['success' => 'Simulated success', 'pending' => 'Pending', 'failure' => 'Failure', 'retry' => 'Transient failure then retry'] as $scenario => $label)
                             <option value="{{ $scenario }}" @selected(data_get($configuration?->settings, 'simulation_scenario', 'success') === $scenario)>{{ $label }}</option>
                         @endforeach
                     </select>
-                    <small>Used only for local/testing simulation checks. It never represents a real collection or delivery.</small>
                 </div>
+                </div>
+                <h3>Credentials</h3>
+                <p>Saved values are encrypted. Leave a field blank to keep its current value.</p>
+                <div class="provider-fields">
 
                 @foreach ($provider['fields'] as $field => $definition)
-                    <div class="cms-field">
+                    <div class="provider-field">
                         <label for="{{ $key }}-{{ $field }}">{{ $definition['label'] }}</label>
                         <input
                             id="{{ $key }}-{{ $field }}"
@@ -113,8 +113,8 @@
                             placeholder="{{ isset($configuredFields[$field]) ? 'Saved securely; leave blank to keep' : 'Not configured' }}"
                         >
                         @if (isset($configuredFields[$field]))
-                            <small>A value is saved and encrypted. It is never displayed.</small>
-                            <label class="cms-checkbox-label">
+
+                            <label class="provider-check">
                                 <input type="checkbox" name="clear_credentials[]" value="{{ $field }}">
                                 Remove saved value
                             </label>
@@ -122,30 +122,32 @@
                     </div>
                 @endforeach
 
+                </div>
                 @if ($currentMode === 'live' || $provider['live_adapter_available'])
                     <div class="cms-field cms-field-wide">
                         <label for="{{ $key }}-live-confirmation">Live activation confirmation</label>
                         <input id="{{ $key }}-live-confirmation" name="live_confirmation" type="text" value="" autocomplete="off" placeholder="Type ACTIVATE LIVE">
                     </div>
                 @endif
-                <div class="cms-field cms-field-wide">
-                    <button class="desk-primary" type="submit">Save {{ $provider['name'] }} settings</button>
-                </div>
             </form>
+            <div class="provider-actions">
+                <button class="provider-save" type="submit" form="save-{{ $key }}">Save settings</button>
 
             <form method="post" action="{{ route('organization.integrations.test', [$organization->slug, $key]) }}">
                 @csrf
                 @if ($clinic)
                     <input type="hidden" name="clinic_id" value="{{ $clinic->id }}">
                 @endif
-                <button class="cms-secondary-button" type="submit">
+                <button class="provider-test" type="submit">
                     {{ $currentMode === 'simulation' ? 'Run simulation check' : 'Test configuration' }}
                 </button>
             </form>
+            @if(!$provider['live_adapter_available'])<small>Live mode unavailable</small>@endif
+            </div>
         </section>
     @endforeach
 
-    <section class="dashboard-card admin-section">
+    <section class="provider-panel" id="panel-activity" aria-labelledby="tab-activity" @if($selected !== 'activity') hidden @endif>
         <h2>Recent integration activity</h2>
         <div class="audit-table-wrap">
             <table class="audit-table admin-table">
@@ -169,7 +171,7 @@
                                         @if ($clinic)
                                             <input type="hidden" name="clinic_id" value="{{ $clinic->id }}">
                                         @endif
-                                        <button class="cms-secondary-button" type="submit">Retry</button>
+                                        <button class="provider-test" type="submit">Retry</button>
                                     </form>
                                 </td>
                             @else
@@ -183,4 +185,6 @@
             </table>
         </div>
     </section>
+</div>
+</div>
 @endsection

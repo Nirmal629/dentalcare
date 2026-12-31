@@ -1870,3 +1870,54 @@ body { background:#fbfcfa; color:#173d39; }
     .site-header .primary-navigation > a[aria-label="Patient dashboard"],
     .site-header .primary-navigation > .patient-logout-nav { display: none; }
 }
+
+/* Integration settings */
+.provider-settings { color:#182c42; font-size:13px; max-width:1160px; margin-inline:auto; width:100%; min-width:0; }
+.provider-settings :is(.provider-scope,.provider-panel,.provider-tabs) { background:white; border:1px solid #dce4ec; border-radius:12px; box-shadow:0 2px 5px #10263f05; }
+.provider-settings .provider-scope,.provider-actions,.provider-heading { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.provider-settings .provider-scope { padding:12px 16px; margin:0 0 14px; }
+.provider-settings small,.provider-panel p { color:#54677d; font-size:12px; line-height:1.5; margin:4px 0; }
+.provider-settings small { margin-left:auto; }
+.provider-layout { display:grid; grid-template-columns:185px minmax(0,1fr); gap:16px; align-items:start; }
+.provider-tabs { display:flex; flex-direction:column; padding:7px; gap:2px; }
+.provider-tabs a { color:#40536a; font-weight:600; padding:9px 12px; border-radius:7px; white-space:nowrap; }
+.provider-tabs a:hover { background:#f3f6fa; }
+.provider-tabs a[aria-current] { color:#134696; background:#eaf2ff; box-shadow:inset 3px 0 #2761bd; }
+.provider-tabs a:last-child { border-top:1px solid #dde5ee; margin-top:5px; }
+.provider-panel { padding:20px 22px; min-width:0; }
+.provider-panel[hidden] { display:none; }
+.provider-heading { align-items:flex-start; justify-content:space-between; }
+.provider-heading>div { flex:1 1 240px; }
+.provider-heading .provider-category { color:#45658f; text-transform:uppercase; letter-spacing:.09em; font-size:10px; font-weight:700; margin:0 0 4px; }
+.provider-panel h2 { font-size:20px; margin:0; }
+.provider-panel h3 { font-size:15px; margin:0; }
+.provider-status { background:#eff4fa; border-radius:20px; padding:5px 10px; font-size:11px; font-weight:650; }
+.provider-options,.provider-fields { display:grid; gap:14px; grid-template-columns:repeat(2,minmax(0,1fr)); margin-top:12px; }
+.provider-options { grid-template-columns:1fr .8fr 1.4fr; background:#f6f8fb; padding:14px; border-radius:9px; margin-bottom:18px; }
+.provider-settings label { display:block; font-size:12px; font-weight:600; color:#31475e; }
+.provider-field { display:flex; flex-direction:column; gap:6px; min-width:0; }
+.provider-settings :is(input:not([type=checkbox]),select) { box-sizing:border-box; min-width:0; width:100%; height:37px; padding:0 10px; background:#fff; border:1px solid #cad5e1; border-radius:7px; color:#172d46; font:inherit; }
+.provider-settings .provider-scope select { width:auto; max-width:100%; }
+.provider-settings :is(input,select,button,a):focus-visible { outline:2px solid #3978cc; outline-offset:2px; }
+.provider-settings .provider-check { display:flex; align-items:center; gap:7px; font-weight:500; }
+.provider-options .provider-check { min-height:37px; }
+.provider-check input { width:16px; height:16px; accent-color:#194b93; }
+.provider-actions { margin-top:20px; padding-top:15px; border-top:1px solid #e3e9ef; }
+.provider-settings button { display:inline-flex; align-items:center; justify-content:center; width:auto; height:34px; min-height:0; padding:0 13px; border-radius:7px; background:white; border:1px solid #cbd6e2; font:inherit; font-weight:600; font-size:12px; color:#28425d; cursor:pointer; }
+.provider-settings .provider-save { background:#143969; border-color:#143969; color:white; }
+.provider-settings button:hover { box-shadow:0 0 0 2px #c1d6f1; }
+.provider-settings [role=alert],.provider-settings [role=status] { padding:10px 14px; margin-bottom:12px; border-radius:8px; background:#ecf9f4; }
+.provider-settings [role=alert] { background:#fff1f1; color:#962335; }
+@media(max-width:1000px){
+ .provider-layout { grid-template-columns:minmax(0,1fr); gap:10px; }
+ .provider-tabs { flex-direction:row; overflow-x:auto; }
+ .provider-tabs a:last-child { margin:0; border:0; }
+ .provider-tabs a[aria-current] { box-shadow:inset 0 -3px #2761bd; }
+}
+@media(max-width:640px){
+ .provider-panel { padding:15px; }
+ .provider-fields,.provider-options { grid-template-columns:minmax(0,1fr); gap:10px; }
+ .provider-settings small { margin-left:0; }
+ .provider-settings .provider-scope select { flex:1 1 60%; }
+ .provider-options .provider-check { min-height:24px; }
+}

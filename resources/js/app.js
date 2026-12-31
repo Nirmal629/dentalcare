@@ -462,3 +462,45 @@ document.querySelectorAll('[data-bill-discount]').forEach(panel => {
     form.addEventListener('input', update);
     update();
 });
+
+document.querySelectorAll('.provider-tabs').forEach(nav => {
+    const tabs = [...nav.querySelectorAll('a')];
+    const scope = nav.closest('.provider-settings').querySelector('[name=provider]');
+    const narrow = matchMedia('(max-width:1000px)');
+    nav.setAttribute('role', 'tablist');
+    const orient = () => nav.setAttribute('aria-orientation', narrow.matches ? 'horizontal' : 'vertical');
+    orient();
+    narrow.addEventListener('change', orient);
+    function select(tab) {
+        tabs.forEach(link => {
+            const active = tab === link;
+            const panel = document.getElementById(link.getAttribute('aria-controls'));
+            panel.hidden = !active;
+            panel.setAttribute('role', 'tabpanel');
+            link.setAttribute('role', 'tab');
+            link.setAttribute('aria-selected', String(active));
+            link.toggleAttribute('aria-current', active);
+            link.tabIndex = active ? 0 : -1;
+        });
+        const url = new URL(tab.href);
+        scope.value = url.searchParams.get('provider');
+        history.replaceState(history.state, '', url);
+        if (narrow.matches) nav.scrollLeft = tab.offsetLeft - nav.offsetLeft - 12;
+    }
+    tabs.forEach((tab, i) => {
+        tab.addEventListener('click', event => {
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            select(tab);
+        });
+        tab.addEventListener('keydown', event => {
+            const offsets = narrow.matches ? {ArrowLeft:-1,ArrowRight:1} : {ArrowUp:-1,ArrowDown:1};
+            const index = {Home:0,End:tabs.length-1}[event.key] ?? (i + offsets[event.key] + tabs.length) % tabs.length;
+            if (!tabs[index]) return;
+            event.preventDefault();
+            select(tabs[index]);
+            tabs[index].focus();
+        });
+    });
+    select(nav.querySelector('[aria-current]'));
+});

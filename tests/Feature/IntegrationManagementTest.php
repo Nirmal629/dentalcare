@@ -18,6 +18,22 @@ class IntegrationManagementTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_each_provider_tab_opens_its_matching_configuration_panel(): void
+    {
+        [$organization, , $admin] = $this->makeAdmin();
+        $this->actingAs($admin);
+        foreach (array_keys(config('integrations.providers')) as $provider) {
+            $response = $this->get(route('organization.integrations.index', [$organization->slug, 'provider' => $provider]))->assertOk();
+            foreach (array_keys(config('integrations.providers')) as $tab) {
+                $response->assertSee('id="tab-'.$tab.'"', false);
+            }
+            $response->assertSee('id="panel-'.$provider.'" aria-labelledby="tab-'.$provider.'" >', false);
+            $response->assertSee('id="save-'.$provider.'"', false);
+        }
+        $this->get(route('organization.integrations.index', $organization->slug))
+            ->assertSee('id="panel-razorpay" aria-labelledby="tab-razorpay" >', false);
+    }
+
     public function test_only_organization_super_admin_can_view_and_change_integration_configuration(): void
     {
         [$organization, , $admin] = $this->makeAdmin();

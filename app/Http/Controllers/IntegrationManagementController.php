@@ -52,6 +52,7 @@ class IntegrationManagementController extends Controller
         string $integrationKey,
         IntegrationManager $manager,
     ): RedirectResponse {
+        $request->session()->flash('integration_tab', $integrationKey);
         $provider = $manager->catalog()[$integrationKey] ?? null;
         abort_unless($provider, 404);
 
@@ -107,6 +108,7 @@ class IntegrationManagementController extends Controller
         string $integrationKey,
         IntegrationManager $manager,
     ): RedirectResponse {
+        $request->session()->flash('integration_tab', $integrationKey);
         abort_unless(array_key_exists($integrationKey, $manager->catalog()), 404);
         $data = $request->validate(['clinic_id' => ['nullable', 'integer']]);
         $clinic = $this->selectedClinic($request, $organization, $data['clinic_id'] ?? null);
@@ -139,6 +141,7 @@ class IntegrationManagementController extends Controller
         int $execution,
         IntegrationManager $manager,
     ): RedirectResponse {
+        $request->session()->flash('integration_tab', 'activity');
         $result = $manager->retry(
             $organization,
             $integrationKey,

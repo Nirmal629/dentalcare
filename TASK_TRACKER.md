@@ -70,3 +70,6 @@
 | Owner-authorized local demo patient and clinic setup | VERIFIED | Demo profile linked with audit, both local domains use active demo clinic; cart HTTP 200; 7 tests / 97 assertions |
 | Counter discount and consolidated CSV implementation | COMPLETED | Local migration applied and focused checks passed |
 | Financial acceptance | BLOCKED | Accountant filing and clinic policy confirmation outstanding |
+| Concurrent follow-up booking validation | VERIFIED | Seven MariaDB pairs passed with observed lock contention, slot and audit assertions. See tests/followup-race.php |
+| Tabbed integration settings design | COMPLETED | Compact provider tabs and forms, separate activity, responsive styles and preserved selected tab; verification recorded in TEST_RESULTS.md |
+| Integration tabs missing forms regression | VERIFIED | Provider IDs preserved; all ten tabs/panels checked with 131 assertions; Blade cache rebuilt |
