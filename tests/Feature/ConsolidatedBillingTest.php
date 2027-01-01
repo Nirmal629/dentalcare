@@ -3,30 +3,98 @@
 namespace Tests\Feature;
 
 use App\Models\AppointmentRequest;
+use App\Models\Organization;
+use App\Models\Permission;
 use App\Models\Product;
+use App\Models\Role;
 use App\Models\User;
+use App\Services\VisitRevenueSplit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 class ConsolidatedBillingTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_loyalty_page_renders_for_organization_and_clinic_scoped_members(): void
+    {
+        $this->seed();
+        $organization = Organization::where('slug', 'demo-endocare')->firstOrFail();
+        $admin = User::where('email', 'superadmin@demo.test')->firstOrFail();
+
+        $this->actingAs($admin)->get(route('loyalty.index', $organization->slug))
+            ->assertOk()->assertSee('Programme settings')->assertSee('Patient balances');
+
+        $role = Role::create([
+            'organization_id' => $organization->id,
+            'name' => 'Loyalty Reader',
+            'key' => 'loyalty-reader',
+        ]);
+        $role->permissions()->attach(Permission::where('key', 'loyalty.view')->firstOrFail());
+        $clinic = $organization->clinics()->where('slug', 'central-clinic')->firstOrFail();
+        $reader = User::factory()->create();
+        $organization->users()->attach($reader, [
+            'role_id' => $role->id,
+            'clinic_id' => $clinic->id,
+            'is_active' => true,
+        ]);
+
+        $this->flushSession();
+        $this->actingAs($reader)->get(route('loyalty.index', $organization->slug))
+            ->assertOk()->assertSee('Patient balances')->assertDontSee('Programme settings');
+    }
+
+    public function test_loyalty_history_search_and_totals_respect_clinic_scope(): void
+    {
+        $this->seed();
+        $organization = Organization::where('slug', 'demo-endocare')->firstOrFail();
+        $clinic = $organization->clinics()->where('slug', 'central-clinic')->firstOrFail();
+        $otherClinic = $organization->clinics()->create(['name' => 'Second synthetic clinic', 'slug' => 'second-synthetic']);
+        $visible = DB::table('patients')->where('organization_id', $organization->id)->where('clinic_id', $clinic->id)->firstOrFail();
+        $hiddenId = DB::table('patients')->insertGetId([
+            'organization_id' => $organization->id, 'clinic_id' => $otherClinic->id,
+            'patient_number' => 'PT-HIDDEN', 'full_name' => 'Hidden Synthetic Patient',
+            'phone' => '0000000000', 'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        foreach ([[$visible->id, $clinic->id, 25], [$hiddenId, $otherClinic->id, 75]] as [$patientId, $clinicId, $points]) {
+            DB::table('loyalty_accounts')->insert(['organization_id' => $organization->id, 'clinic_id' => $clinicId, 'patient_id' => $patientId, 'points' => $points, 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('loyalty_transactions')->insert(['organization_id' => $organization->id, 'patient_id' => $patientId, 'source_id' => $patientId, 'source_type' => 'test_credit', 'points' => $points, 'reason' => 'Synthetic credit '.$patientId, 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('loyalty_redemptions')->insert(['organization_id' => $organization->id, 'clinic_id' => $clinicId, 'patient_id' => $patientId, 'redeemed_by' => User::where('email', 'superadmin@demo.test')->value('id'), 'points' => 5, 'value_paise' => 500, 'reason' => 'Synthetic redemption '.$patientId, 'created_at' => now(), 'updated_at' => now()]);
+        }
+        $admin = User::where('email', 'superadmin@demo.test')->firstOrFail();
+        $this->actingAs($admin)->get(route('loyalty.index', $organization->slug))->assertOk()->assertSee('100')->assertSee('PT-HIDDEN');
+        $this->get(route('loyalty.index', [$organization->slug, 'tab' => 'activity']))->assertOk()->assertSee('Point activity')->assertSee('PT-HIDDEN');
+        $this->get(route('loyalty.index', [$organization->slug, 'tab' => 'redemptions']))->assertOk()->assertSee('INR 5.00')->assertSee('PT-HIDDEN');
+        $this->get(route('loyalty.index', [$organization->slug, 'search' => $visible->patient_number]))->assertOk()->assertSee($visible->patient_number)->assertDontSee('PT-HIDDEN');
+
+        $role = Role::create(['organization_id' => $organization->id, 'name' => 'Scoped Loyalty Reader', 'key' => 'scoped-loyalty-reader']);
+        $role->permissions()->attach(Permission::where('key', 'loyalty.view')->firstOrFail());
+        $reader = User::factory()->create();
+        $organization->users()->attach($reader, ['role_id' => $role->id, 'clinic_id' => $clinic->id, 'is_active' => true]);
+        $this->flushSession();
+        $this->actingAs($reader)->get(route('loyalty.index', $organization->slug))->assertOk()->assertSee($visible->patient_number)->assertDontSee('PT-HIDDEN')->assertDontSee('Programme settings');
+        $this->get(route('loyalty.index', [$organization->slug, 'tab' => 'activity']))->assertOk()->assertSee($visible->patient_number)->assertDontSee('PT-HIDDEN');
+        $this->get(route('loyalty.index', [$organization->slug, 'tab' => 'redemptions']))->assertOk()->assertSee($visible->patient_number)->assertDontSee('PT-HIDDEN');
+        $this->get(route('loyalty.index', [$organization->slug, 'tab' => 'activity', 'search' => 'Hidden']))->assertOk()->assertDontSee('PT-HIDDEN');
+        $this->put(route('loyalty.update', $organization->slug), ['points_per_100_paise' => 2, 'redemption_paise_per_point' => 100, 'cap_bps' => 500])->assertForbidden();
+    }
+
     public function test_provider_share_boundaries_and_missing_rate(): void
     {
         $this->seed();
         $visit = AppointmentRequest::whereReference('DEMO-APPT-0001')->firstOrFail();
         $org = $visit->organization;
-        $this->assertArrayNotHasKey('provider_share_paise', \App\Services\VisitRevenueSplit::snapshot($visit, 101));
+        $this->assertArrayNotHasKey('provider_share_paise', VisitRevenueSplit::snapshot($visit, 101));
         foreach ([0 => 0, 5000 => 51, 10000 => 101] as $rate => $share) {
             $org->settings = ['billing' => ['provider_rates' => [$visit->doctor_user_id => $rate]]];
-            $this->assertSame($share, \App\Services\VisitRevenueSplit::snapshot($visit, 101)['provider_share_paise']);
+            $this->assertSame($share, VisitRevenueSplit::snapshot($visit, 101)['provider_share_paise']);
         }
         $org->settings = ['billing' => ['provider_rates' => [$visit->doctor_user_id => 10001]]];
-        $this->expectException(\Symfony\Component\HttpKernel\Exception\HttpException::class);
-        \App\Services\VisitRevenueSplit::snapshot($visit, 101);
+        $this->expectException(HttpException::class);
+        VisitRevenueSplit::snapshot($visit, 101);
     }
 
     public function test_discount_credit_and_export_reconcile()

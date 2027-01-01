@@ -368,6 +368,7 @@ document.querySelector('.desk-dialog[data-reopen]')?.showModal();
 document.querySelectorAll('[data-editorial-open]').forEach(button => {
     button.addEventListener('click', () => document.getElementById(button.dataset.editorialOpen)?.showModal());
 });
+document.querySelector('[data-loyalty-settings]')?.addEventListener('click', () => document.getElementById('loyalty-settings-dialog')?.showModal());
 
 document.querySelectorAll('.clinic-shell .dashboard-card form.workspace-form:not(.product-sale-form):not(.patient-modal-form)').forEach((form) => {
     if (form.closest('dialog') || form.dataset.modalReady) return;

@@ -11,11 +11,33 @@ class LoyaltyController extends Controller
 {
     public function index(Request $request, Organization $organization)
     {
-        $clinic = $organization->users()->whereKey($request->user()->id)->firstOrFail()->pivot->clinic_id;
-        $accounts = DB::table('loyalty_accounts')->join('patients', 'patients.id', '=', 'loyalty_accounts.patient_id')->where('loyalty_accounts.organization_id', $organization->id)->when($clinic, fn ($q) => $q->where('patients.clinic_id', $clinic))->select('loyalty_accounts.*', 'patients.full_name', 'patients.patient_number')->orderByDesc('points')->paginate(25);
+        $filters = $request->validate(['tab' => ['nullable', 'in:balances,activity,redemptions'], 'search' => ['nullable', 'string', 'max:100']]);
+        $clinic = $request->user()->activeOrganizations()->whereKey($organization->id)->firstOrFail()->pivot->clinic_id;
+        $tab = $filters['tab'] ?? 'balances';
+        $search = trim($filters['search'] ?? '');
+        $patients = fn ($query) => $query->join('patients', function ($join) use ($organization, $query) {
+            $join->on('patients.id', '=', $query->from.'.patient_id')
+                ->where('patients.organization_id', '=', $organization->id);
+        })->where($query->from.'.organization_id', $organization->id)
+            ->when($clinic, fn ($q) => $q->where('patients.clinic_id', $clinic));
+        $accountsQuery = $patients(DB::table('loyalty_accounts'));
+        $summary = (clone $accountsQuery)->selectRaw('COUNT(*) as patient_count, COALESCE(SUM(loyalty_accounts.points), 0) as total_points')->first();
+        $filterSearch = fn ($query) => $query->when($search !== '', fn ($q) => $q->where(function ($q) use ($search) {
+            $q->where('patients.full_name', 'like', '%'.$search.'%')->orWhere('patients.patient_number', 'like', '%'.$search.'%');
+        }));
+        $accounts = $tab === 'balances' ? $filterSearch(clone $accountsQuery)
+            ->select('loyalty_accounts.*', 'patients.full_name', 'patients.patient_number')
+            ->orderByDesc('loyalty_accounts.points')->orderBy('patients.full_name')->paginate(20)->withQueryString() : null;
+        $activity = $tab === 'activity' ? $filterSearch($patients(DB::table('loyalty_transactions')))
+            ->select('loyalty_transactions.*', 'patients.full_name', 'patients.patient_number')
+            ->orderByDesc('loyalty_transactions.created_at')->orderByDesc('loyalty_transactions.id')->paginate(20)->withQueryString() : null;
+        $redemptions = $tab === 'redemptions' ? $filterSearch($patients(DB::table('loyalty_redemptions')))
+            ->leftJoin('users', 'users.id', '=', 'loyalty_redemptions.redeemed_by')
+            ->select('loyalty_redemptions.*', 'patients.full_name', 'patients.patient_number', 'users.name as redeemed_by_name')
+            ->orderByDesc('loyalty_redemptions.created_at')->orderByDesc('loyalty_redemptions.id')->paginate(20)->withQueryString() : null;
         $settings = $organization->settings ?? [];
 
-        return view('organization.loyalty', compact('organization', 'accounts', 'settings'));
+        return view('organization.loyalty', compact('organization', 'accounts', 'activity', 'redemptions', 'settings', 'clinic', 'summary', 'tab', 'search'));
     }
 
     public function update(Request $request, Organization $organization)
