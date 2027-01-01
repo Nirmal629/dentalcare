@@ -51,7 +51,7 @@ class DatabaseSeeder extends Seeder
                 'front-desk' => ['appointments.view', 'appointments.checkin', 'patients.view', 'patients.manage', 'payments.view', 'payments.collect', 'products.view'],
                 'doctor' => ['consultations.manage', 'editorial.view', 'editorial.draft'],
                 'lead-executive' => ['leads.view', 'leads.manage'],
-                'seo-executive' => ['seo.view', 'seo.manage'],
+                'seo-executive' => ['seo.view', 'seo.manage', 'seo.propose'],
                 'chartered-accountant' => ['payments.view', 'payments.export'],
                 'patient' => [],
             ];

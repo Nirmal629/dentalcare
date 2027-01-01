@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\CmsReview;
 use App\Models\Organization;
 use App\Services\CmsResolver;
+use App\Services\PublishedSeo;
 use App\Services\WebsiteGuideResolver;
 use Illuminate\Contracts\View\View;
 
@@ -41,6 +42,13 @@ class HomeController extends Controller
         }
         if (isset($resolved['content']['home.hero_description'])) {
             $homepage['hero']['description'] = $resolved['content']['home.hero_description'];
+        }
+        if ($seo = app(PublishedSeo::class)->forPage($siteOrganization, 'home')) {
+            $homepage['seo']['title'] = $seo->meta_title;
+            $homepage['seo']['description'] = $seo->meta_description;
+            $homepage['hero']['display_title_first'] = $seo->public_heading;
+            $homepage['hero']['display_title_second'] = '';
+            $homepage['hero']['description'] = $seo->public_intro;
         }
         foreach ($navigation['primary'] ?? [] as &$item) {
             $legacyLabel = $resolved['content']['menu.'.$item['key'].'.label'] ?? $resolved['content']['menu.'.$item['key']] ?? null;

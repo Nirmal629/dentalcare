@@ -207,6 +207,19 @@ Route::get('/contact/', [ContentPageController::class, 'contact'])->name('contac
 Route::get('/robots.txt', [\App\Http\Controllers\PublicSeoController::class, 'robots'])->name('robots');
 Route::get('/sitemap.xml', [\App\Http\Controllers\PublicSeoController::class, 'sitemap'])->name('sitemap');
 Route::middleware(['auth','auth.session',\App\Http\Middleware\RequirePasswordChange::class,EnsureOrganizationMembership::class,'organization.permission:seo.view'])->prefix('/workspace/{organization:slug}/seo')->name('seo.pipeline.')->group(function(){Route::get('/',[\App\Http\Controllers\SeoPipelineController::class,'index'])->name('index');Route::post('/keywords',[\App\Http\Controllers\SeoPipelineController::class,'keyword'])->middleware('organization.permission:seo.manage')->name('keyword');Route::post('/signals',[\App\Http\Controllers\SeoPipelineController::class,'signal'])->middleware('organization.permission:seo.manage')->name('signal');Route::put('/signals/{signal}',[\App\Http\Controllers\SeoPipelineController::class,'review'])->whereNumber('signal')->middleware('organization.permission:seo.manage')->name('review');});
+Route::put('/workspace/{organization:slug}/seo/keywords/{keyword}', [\App\Http\Controllers\SeoPipelineController::class, 'updateKeyword'])
+    ->middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordChange::class, EnsureOrganizationMembership::class, 'organization.permission:seo.manage'])
+    ->whereNumber('keyword')->name('seo.pipeline.keyword.update');
+Route::middleware(['auth', 'auth.session', \App\Http\Middleware\RequirePasswordChange::class, EnsureOrganizationMembership::class, 'organization.permission:seo.propose'])
+    ->prefix('/workspace/{organization:slug}/seo/proposals')->name('seo.proposals.')->group(function () {
+        Route::post('/', [\App\Http\Controllers\SeoPageProposalController::class, 'store'])->name('store');
+        Route::put('/{proposal}', [\App\Http\Controllers\SeoPageProposalController::class, 'update'])->whereNumber('proposal')->name('update');
+        Route::post('/{proposal}/submit', [\App\Http\Controllers\SeoPageProposalController::class, 'submit'])->whereNumber('proposal')->name('submit');
+        Route::post('/{proposal}/review', [\App\Http\Controllers\SeoPageProposalController::class, 'review'])->whereNumber('proposal')->name('review');
+        Route::post('/{proposal}/publish', [\App\Http\Controllers\SeoPageProposalController::class, 'publish'])->whereNumber('proposal')->name('publish');
+        Route::post('/{proposal}/revert', [\App\Http\Controllers\SeoPageProposalController::class, 'revert'])->whereNumber('proposal')->name('revert');
+        Route::put('/{proposal}/outcome', [\App\Http\Controllers\SeoPageProposalController::class, 'outcome'])->whereNumber('proposal')->name('outcome');
+    });
 
 
 

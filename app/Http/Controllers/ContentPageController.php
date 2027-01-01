@@ -6,6 +6,7 @@ use App\Models\EditorialArticle;
 use App\Models\Organization;
 use App\Models\SocialPost;
 use App\Services\CmsResolver;
+use App\Services\PublishedSeo;
 use App\Services\WebsiteGuideResolver;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
@@ -187,6 +188,13 @@ class ContentPageController extends Controller
             if (isset($resolved['content'][$type.'.seo.'.$field])) {
                 $content['seo'][$field] = $resolved['content'][$type.'.seo.'.$field];
             }
+        }
+        if (! isset($extra['editorialArticle']) && ! isset($extra['guide']) && ! isset($extra['reel'])
+            && ($seo = app(PublishedSeo::class)->forPage($siteOrganization, $type))) {
+            $content['seo']['title'] = $seo->meta_title;
+            $content['seo']['description'] = $seo->meta_description;
+            $content['hero_title'] = $seo->public_heading;
+            $content['hero_description'] = $seo->public_intro;
         }
 
         foreach ($navigation['primary'] ?? [] as &$item) {

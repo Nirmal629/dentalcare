@@ -369,6 +369,10 @@ document.querySelectorAll('[data-editorial-open]').forEach(button => {
     button.addEventListener('click', () => document.getElementById(button.dataset.editorialOpen)?.showModal());
 });
 document.querySelector('[data-loyalty-settings]')?.addEventListener('click', () => document.getElementById('loyalty-settings-dialog')?.showModal());
+document.querySelectorAll('[data-seo-dialog]').forEach(button => button.addEventListener('click', () => document.getElementById(button.dataset.seoDialog)?.showModal()));
+document.querySelectorAll('.seo-dialog [data-close]').forEach(button => {
+    if (button.textContent.trim()) button.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
+});
 
 document.querySelectorAll('.clinic-shell .dashboard-card form.workspace-form:not(.product-sale-form):not(.patient-modal-form)').forEach((form) => {
     if (form.closest('dialog') || form.dataset.modalReady) return;

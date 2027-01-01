@@ -23,7 +23,7 @@ class RepairWorkspaceRoleGrants extends Command
             'doctor' => ['consultations.manage', 'seo.view', 'seo.manage'],
             'front-desk' => ['appointments.view', 'appointments.checkin', 'patients.view', 'patients.manage', 'payments.view', 'payments.collect', 'products.view', 'loyalty.view', 'loyalty.manage', 'messages.view', 'messages.manage'],
             'lead-executive' => ['leads.view', 'leads.manage'],
-            'seo-executive' => ['seo.view', 'seo.manage'],
+            'seo-executive' => ['seo.view', 'seo.manage', 'seo.propose'],
             'chartered-accountant' => ['payments.view', 'payments.export'],
         ];
         DB::transaction(function () use ($organization, $grants) {

@@ -100,7 +100,7 @@
             <div class="container welcome-grid">
                 <div class="welcome-copy">
                     <p class="kicker"><svg class="icon"><use href="#icon-pin"/></svg> {{ $homepage['hero']['eyebrow'] }}</p>
-                    <h1>{{ $homepage['hero']['display_title_first'] }}<br><em>{{ $homepage['hero']['display_title_second'] }}</em></h1>
+                    <h1>{{ $homepage['hero']['display_title_first'] }}@if(!empty($homepage['hero']['display_title_second']))<br><em>{{ $homepage['hero']['display_title_second'] }}</em>@endif</h1>
                     <p class="welcome-description">{{ $homepage['hero']['description'] }}</p>
                     <div class="welcome-actions">
                         <a class="button button-primary" href="{{ $appointmentUrl }}"><svg class="icon"><use href="#icon-calendar"/></svg>{{ $appointmentAvailable ? data_get($homeCopy, 'hero.book') : data_get($homeCopy, 'hero.book_unavailable') }}</a>
