@@ -1978,3 +1978,32 @@ body { background:#fbfcfa; color:#173d39; }
 @media(max-width:540px){ .access-settings .access-edit-dialog .admin-form { grid-template-columns:1fr; } }
 
 .access-role-dialog { width:min(760px,calc(100vw - 32px)); max-height:85vh; border:1px solid #d5dfeb; border-radius:12px; padding:18px; }.access-role-dialog header { display:flex; justify-content:space-between; align-items:center; }.access-role-dialog h2{font-size:18px}.access-role-dialog::backdrop{background:#10243b88}.access-role-list>details>.access-icon{margin:12px 16px}.access-role-dialog .permission-grid{max-height:48vh;overflow:auto}
+
+.clinic-settings .clinic-admin-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px; border:1px solid #dce4ee; border-radius:9px; margin-top:9px; }
+.clinic-settings .clinic-form,.clinic-settings .admin-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.clinic-settings .admin-field-grid { display:contents; }
+.clinic-settings .admin-form label { display:grid; gap:5px; font-size:12px; font-weight:600; }
+.clinic-settings .clinic-form h3,.clinic-settings .workspace-note { grid-column:1/-1; }
+.clinic-settings .clinic-form { padding:14px; background:#f7f9fc; border:1px solid #e0e7ef; border-radius:9px; margin:12px 0; }
+.clinic-settings .clinic-edit-dialog { width:min(640px,calc(100vw - 32px)); max-height:85vh; padding:20px; border:1px solid #d5dfeb; border-radius:12px; }
+.clinic-edit-dialog header { display:flex; justify-content:space-between; align-items:center; }
+.clinic-edit-dialog h2 { font-size:18px; }
+.clinic-edit-dialog .clinic-row-title { grid-column:1/-1; }
+.clinic-edit-dialog::backdrop { background:#10243b88; backdrop-filter:blur(2px); }
+@media(max-width:600px){.clinic-settings .clinic-form,.clinic-settings .admin-form { grid-template-columns:1fr; }}
+
+/* Shared workspace actions, including dialog forms. */
+.workspace-body :is(.clinic-shell,.workspace-panel) :is(button[type="submit"],button:not([type]),.button-primary,.button-secondary,.desk-primary,.desk-secondary,.cms-secondary-button,.provider-save,.provider-test):not(.access-icon) {
+display:inline-flex;align-items:center;justify-content:center;width:auto !important;min-width:0;height:36px !important;min-height:36px !important;padding:0 14px !important;border-radius:7px !important;font-size:12px !important;font-weight:650;line-height:1.2 !important;align-self:start;justify-self:start;white-space:nowrap;
+}
+.workspace-body :is(.clinic-shell,.workspace-panel) :is(button[type="submit"],button:not([type]),.button-primary,.desk-primary,.provider-save):not(.access-icon):not(.button-quiet):not(.danger) {
+background:#173b67 !important;color:#fff !important;border:1px solid #173b67 !important;box-shadow:none !important;
+}
+.workspace-body dialog button[aria-label^="Close"],.workspace-body dialog button[data-close]:not(.button) {
+display:inline-flex !important;align-items:center;justify-content:center;flex:0 0 32px;width:32px !important;height:32px !important;min-height:32px !important;padding:6px !important;border:1px solid #d2deeb !important;border-radius:7px !important;background:#fff !important;color:#294d76 !important;cursor:pointer;
+}
+.workspace-body dialog header{gap:12px}
+.workspace-body button:disabled{opacity:.55;cursor:not-allowed}
+.workspace-body :is(button,a.button):focus-visible{outline:2px solid #457fc3;outline-offset:3px}
+
+.clinic-calendar-picker{display:flex;align-items:center;gap:12px;margin:12px 0;font-size:12px;font-weight:600}.clinic-settings .clinic-calendar-picker select{width:min(320px,100%)}.clinic-calendar-scroll{overflow-x:auto}.clinic-settings .calendar-toolbar{margin-top:18px}.clinic-settings .calendar-grid{min-width:630px}.clinic-settings .calendar-day{min-height:105px}.clinic-settings .calendar-legend{margin-top:12px}@media(max-width:700px){.clinic-settings .calendar-grid{grid-template-columns:repeat(7,1fr)}}

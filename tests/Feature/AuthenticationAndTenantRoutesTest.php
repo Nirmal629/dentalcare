@@ -20,6 +20,27 @@ class AuthenticationAndTenantRoutesTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_clinic_calendar_uses_slug_and_details_preserve_booking_settings(): void
+    {
+        Artisan::call('db:seed');
+        $admin = User::where('email', 'superadmin@demo.test')->firstOrFail();
+        $org = $admin->activeOrganizations()->firstOrFail();
+        $clinic = $org->clinics()->firstOrFail();
+        $clinic->update(['settings' => ['booking_duration_minutes' => 45]]);
+        $this->actingAs($admin)->get(route('organization.calendar', [$org->slug, $clinic->slug]))->assertOk();
+        $this->put(route('organization.clinics.update', [$org->slug, $clinic->id]), ['name' => $clinic->name, 'slug' => $clinic->slug, 'status' => 'active', 'phone' => '+919876543210', 'email' => 'clinic@example.test', 'address' => 'Synthetic street', 'city' => 'Test city'])->assertSessionHasNoErrors();
+        $this->assertEquals(45, $clinic->fresh()->settings['booking_duration_minutes']);
+        $this->assertSame('+919876543210', $clinic->fresh()->settings['phone']);
+        foreach (['users', 'add-user', 'roles', 'add-role', 'closures', 'calendar'] as $tab) {
+            $this->get(route('organization.clinics.index', [$org->slug, 'tab' => $tab]))->assertOk()->assertSee('id="clinic-tab-'.$tab.'"', false);
+        }
+        $this->get(route('organization.clinics.index', [$org->slug, 'tab' => 'calendar']))
+            ->assertOk()
+            ->assertSee('data-calendar data-endpoint=', false)
+            ->assertSee('data-clinic-calendar-select', false)
+            ->assertDontSee('clinic-calendar-frame');
+    }
+
     public function test_super_admin_updates_builtin_staff_permissions_and_preserves_boundaries(): void
     {
         Artisan::call('db:seed');

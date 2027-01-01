@@ -8,7 +8,7 @@
 @if(auth()->user()->hasPermissionInOrganization('payments.collect', $organization->id))
 <section class="dashboard-card admin-section">
     <div class="dashboard-card-heading"><h2>Product invoices</h2><button type="button" class="desk-primary" data-open-sale>+ New product sale</button></div>
-    <dialog class="desk-dialog sale-inline-dialog" id="product-sale-dialog"><form class="workspace-form product-sale-form" method="post" action="{{ route('product-invoices.store', $organization->slug) }}"><header><strong>New product invoice</strong><button type="button" data-close aria-label="Close">×</button></header>
+    <dialog class="desk-dialog sale-inline-dialog" id="product-sale-dialog"><form class="workspace-form product-sale-form" method="post" action="{{ route('product-invoices.store', $organization->slug) }}"><header><strong>New product invoice</strong><button  type="button" data-close aria-label="Close" title="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
         @csrf
         <input type="hidden" name="request_key" value="{{ old('request_key', (string) \Illuminate\Support\Str::uuid()) }}">
         <label>Completed visit <select name="visit_id" required><option value="">Select visit</option>

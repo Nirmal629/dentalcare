@@ -77,3 +77,6 @@
 | User row icons and modal edit | COMPLETED | Icon row actions, dedicated edit/update modal and validation reopening; browser acceptance pending |
 | International phone on user accounts | COMPLETED | Required on create/update/registration/provisioning; normalized storage and linked patient synchronization; legacy missing numbers preserved |
 | Built-in staff role permission editor | COMPLETED | Super Admin modal permission editor, tenant checks, before/after audit and protected patient/admin boundaries |
+| Clinic tabs and calendar repair | COMPLETED | Six tabs, details fields, edit dialog and consistent calendar slug route; regression tests recorded |
+| Consistent workspace save/update actions and close icons | COMPLETED | Shared action style and SVG close controls throughout modal templates/generator; 3 focused tests / 41 assertions; browser visual acceptance pending |
+| Calendar inside Clinics tab | COMPLETED | Inline month calendar and clinic selector stay within Clinics; focused route/view test passed 20 assertions; browser visual acceptance pending |

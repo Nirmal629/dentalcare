@@ -379,7 +379,8 @@ document.querySelectorAll('.clinic-shell .dashboard-card form.workspace-form:not
     close.type = 'button';
     close.dataset.close = '1';
     close.setAttribute('aria-label', 'Close');
-    close.textContent = '×';
+    close.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
+    close.title = 'Close';
     heading.append(label, close);
     const container = form.parentNode;
     container.insertBefore(dialog, form);
@@ -444,7 +445,63 @@ if (slotDate && slotTime && slotFeedback && slotDoctor) {
     if (slotDate.value && slotDoctor.value) loadSlots(slotTime.dataset.selectedTime);
 }
 const calendar = document.querySelector('[data-calendar]');
-if (calendar) { let month = new Date(); const render = async () => { const start = new Date(month.getFullYear(),month.getMonth(),1).toISOString().slice(0,10); const end = new Date(month.getFullYear(),month.getMonth()+1,0).toISOString().slice(0,10); const events = await fetch(calendar.dataset.endpoint+'?start='+start+'&end='+end).then(r=>r.json()); const byDay = events.reduce((a,e)=>(a[e.start.slice(0,10)]??=[]).push(e)&&a,{}); calendar.innerHTML=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(day=>'<div class="calendar-weekday">'+day+'</div>').join(''); const offset=new Date(month.getFullYear(),month.getMonth(),1).getDay(); for(let i=0;i<offset;i++)calendar.insertAdjacentHTML('beforeend','<div class="calendar-day calendar-empty"></div>'); for(let d=1;d<=new Date(month.getFullYear(),month.getMonth()+1,0).getDate();d++){const key=month.getFullYear()+'-'+String(month.getMonth()+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'); const cell=document.createElement('div');cell.className='calendar-day';cell.innerHTML='<b>'+d+'</b>'+(byDay[key]||[]).map(e=>'<span class="'+e.className+'">'+e.title+'</span>').join('');calendar.append(cell)} document.querySelector('[data-calendar-title]').textContent=month.toLocaleString(undefined,{month:'long',year:'numeric'});}; document.querySelector('[data-calendar-prev]')?.addEventListener('click',()=>{month.setMonth(month.getMonth()-1);render()});document.querySelector('[data-calendar-next]')?.addEventListener('click',()=>{month.setMonth(month.getMonth()+1);render()});render(); }
+if (calendar) {
+    let month = new Date();
+    let requestId = 0;
+    const title = document.querySelector('[data-calendar-title]');
+    const render = async () => {
+        const currentRequest = ++requestId;
+        const start = new Date(month.getFullYear(), month.getMonth(), 1).toISOString().slice(0, 10);
+        const end = new Date(month.getFullYear(), month.getMonth() + 1, 0).toISOString().slice(0, 10);
+        calendar.textContent = 'Loading calendar...';
+        try {
+            const response = await fetch(calendar.dataset.endpoint + '?start=' + start + '&end=' + end, {credentials: 'same-origin'});
+            if (!response.ok) throw new Error('Calendar request failed');
+            const events = await response.json();
+            if (currentRequest !== requestId) return;
+            const byDay = events.reduce((days, event) => {
+                (days[event.start.slice(0, 10)] ??= []).push(event);
+                return days;
+            }, {});
+            calendar.replaceChildren();
+            ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].forEach(day => {
+                const heading = document.createElement('div');
+                heading.className = 'calendar-weekday';
+                heading.textContent = day;
+                calendar.append(heading);
+            });
+            const offset = new Date(month.getFullYear(), month.getMonth(), 1).getDay();
+            for (let index = 0; index < offset; index++) {
+                const empty = document.createElement('div');
+                empty.className = 'calendar-day calendar-empty';
+                calendar.append(empty);
+            }
+            const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+            for (let day = 1; day <= daysInMonth; day++) {
+                const date = month.getFullYear() + '-' + String(month.getMonth() + 1).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+                const cell = document.createElement('div');
+                cell.className = 'calendar-day';
+                const number = document.createElement('b');
+                number.textContent = day;
+                cell.append(number);
+                (byDay[date] || []).forEach(event => {
+                    const item = document.createElement('span');
+                    item.className = event.className === 'calendar-available' ? 'calendar-available' : 'calendar-booked';
+                    item.textContent = event.title;
+                    cell.append(item);
+                });
+                calendar.append(cell);
+            }
+            if (title) title.textContent = month.toLocaleString(undefined, {month: 'long', year: 'numeric'});
+        } catch (error) {
+            if (currentRequest === requestId) calendar.textContent = 'Calendar could not load. Please try another month.';
+        }
+    };
+    document.querySelector('[data-calendar-prev]')?.addEventListener('click', () => { month.setMonth(month.getMonth() - 1); render(); });
+    document.querySelector('[data-calendar-next]')?.addEventListener('click', () => { month.setMonth(month.getMonth() + 1); render(); });
+    calendar.addEventListener('calendar:refresh', render);
+    render();
+}
 
 document.querySelectorAll('[data-bill-discount]').forEach(panel => {
     const form = panel.closest('form');
@@ -553,3 +610,7 @@ document.querySelectorAll('.access-edit-dialog').forEach(dialog => {
 document.querySelector('.access-edit-dialog[data-account-reopen]')?.showModal();
 
 document.querySelectorAll('[data-edit-role]').forEach(button=>button.addEventListener('click',()=>document.getElementById('edit-role-'+button.dataset.editRole)?.showModal()));
+
+document.querySelectorAll('[data-clinic-edit]').forEach(button=>button.addEventListener('click',()=>document.getElementById('clinic-edit-'+button.dataset.clinicEdit)?.showModal()));
+
+document.querySelector('[data-clinic-calendar-select]')?.addEventListener('change',event=>{ const calendar=document.querySelector('#clinic-panel-calendar [data-calendar]'); if(calendar){ calendar.dataset.endpoint=event.target.value; calendar.dispatchEvent(new Event('calendar:refresh')); } });
