@@ -28,10 +28,14 @@ class EditorialArticleTest extends TestCase
             'body' => "This synthetic article contains only test material and introduces no treatment advice.\n\n<script>alert('unsafe')</script>",
         ];
 
-        $this->actingAs($doctor)->get(route('organization.editorial.index', $organization->slug))
-            ->assertOk()->assertSee('Write a draft');
+        $index = $this->actingAs($doctor)->get(route('organization.editorial.index', $organization->slug));
+        $index->assertOk()->assertSee('Articles')->assertSee('data-editorial-open="editorial-create-dialog"', false);
+        $this->assertLessThan(strpos($index->getContent(), 'id="editorial-create-dialog"'), strpos($index->getContent(), '<h2>Articles</h2>'));
         $this->post($draftUrl, $articleData)->assertRedirect()->assertSessionHas('status');
         $article = EditorialArticle::firstOrFail();
+        $this->get(route('organization.editorial.index', $organization->slug))->assertOk()
+            ->assertSee('data-editorial-open="editorial-edit-'.$article->id.'"', false)
+            ->assertSee('id="editorial-edit-'.$article->id.'"', false);
         $this->assertSame('draft', $article->status);
         $this->assertDatabaseHas('security_audit_logs', ['action' => 'editorial.article_drafted']);
         $publicUrl = route('blog.guides.show', $article->slug);
@@ -61,6 +65,25 @@ class EditorialArticleTest extends TestCase
         $this->assertDatabaseHas('security_audit_logs', ['action' => 'editorial.article_submitted']);
         $this->assertDatabaseHas('security_audit_logs', ['action' => 'editorial.article_approved']);
         $this->assertDatabaseHas('security_audit_logs', ['action' => 'editorial.article_published']);
+    }
+
+    public function test_invalid_editorial_dialog_submission_reopens_with_entered_values(): void
+    {
+        Artisan::call('db:seed');
+        $organization = Organization::where('slug', 'demo-endocare')->firstOrFail();
+        $doctor = User::where('email', 'doctor@demo.test')->firstOrFail();
+        $clinic = $organization->clinics()->where('slug', 'central-clinic')->firstOrFail();
+        $this->actingAs($doctor)->post(route('organization.editorial.store', $organization->slug), [
+            '_editorial_dialog' => 'editorial-create-dialog',
+            'clinic_id' => $clinic->id,
+            'title' => 'Retained draft title',
+            'summary' => 'Retained summary',
+            'body' => 'short',
+        ])->assertSessionHasErrors('body');
+        $this->get(route('organization.editorial.index', $organization->slug))->assertOk()
+            ->assertSee('id="editorial-create-dialog"', false)
+            ->assertSee('data-reopen', false)
+            ->assertSee('value="Retained draft title"', false);
     }
 
     public function test_rejected_drafts_can_be_revised_and_reviewed_but_roles_and_clinics_remain_scoped(): void

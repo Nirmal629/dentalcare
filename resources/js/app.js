@@ -365,6 +365,9 @@ const refundDialog = document.getElementById('refund-dialog');
 document.querySelector('[data-open-refund]')?.addEventListener('click', () => refundDialog?.showModal());
 refundDialog?.querySelectorAll('[data-close-refund]').forEach(button => button.addEventListener('click', () => refundDialog.close()));
 document.querySelector('.desk-dialog[data-reopen]')?.showModal();
+document.querySelectorAll('[data-editorial-open]').forEach(button => {
+    button.addEventListener('click', () => document.getElementById(button.dataset.editorialOpen)?.showModal());
+});
 
 document.querySelectorAll('.clinic-shell .dashboard-card form.workspace-form:not(.product-sale-form):not(.patient-modal-form)').forEach((form) => {
     if (form.closest('dialog') || form.dataset.modalReady) return;
